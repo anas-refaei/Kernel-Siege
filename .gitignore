@@ -23,3 +23,7 @@
 *.opendb
 *.VC.db
 *.log
+
+# Blender auto-backups and Visual Studio upgrade reports
+*.blend1
+UpgradeLog*.htm
