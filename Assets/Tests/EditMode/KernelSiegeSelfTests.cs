@@ -71,6 +71,38 @@ public static class KernelSiegeSelfTests
         var sparse=campaign.Run(new[]{new ProcessData(1,1000000,30,3)},noTowers,24,20);
         Check(sparse.Turns.Count==25,"campaign idle jump stays compact");
         Reject(()=>campaign.Run(proposal,new List<TowerRuntimeState>{placements[0],placements[0]},24,1),"duplicate placement rejected");
-        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism and campaign.";
+        // Mode 1 trials: each trial must teach the behaviour promised in the proposal.
+        string[] expectedWinners={"SJF,SRTF","Priority","SRTF","SRTF"};
+        for(int i=0;i<TrialCatalog.All.Length;i++)
+        {
+            var trial=TrialCatalog.All[i];
+            var winners=Enum.GetValues(typeof(SchedulingAlgorithm)).Cast<SchedulingAlgorithm>().Where(a=>TrialCatalog.Run(trial,a).Won).Select(a=>a.ToString()).ToArray();
+            Check(string.Join(",",winners)==expectedWinners[i],"trial "+trial.Number+" winners expected "+expectedWinners[i]+", got "+string.Join(",",winners));
+        }
+        Check(TrialCatalog.Run(TrialCatalog.All[0],SchedulingAlgorithm.FCFS).Vault.CrystalsLost==4,"convoy: four scouts breach under FCFS");
+        Check(TrialCatalog.Run(TrialCatalog.All[1],SchedulingAlgorithm.SJF).Vault.Stolen[5]==4,"carrier steals 1 + 3");
+        Check(TrialCatalog.Run(TrialCatalog.All[2],SchedulingAlgorithm.SRTF).Result.Timeline[1].ProcessId==2,"ambush: SRTF preempts for the drone");
+        // Vault rule: in time  <=>  TAT <= turns to vault.
+        foreach(SchedulingAlgorithm algorithm in Enum.GetValues(typeof(SchedulingAlgorithm)))
+        {
+            var r=SchedulerFactory.Create(algorithm).Run(proposal);var v=VaultRules.Evaluate(proposal,r,6);
+            foreach(var p in r.Processes){var job=proposal.First(x=>x.Id==p.ProcessId);Check(v.Breached(p.ProcessId)==(p.TurnaroundTime>EnemyCatalog.TurnsToVault(job,6)),algorithm+" vault rule E"+p.ProcessId);}
+            // Single-tower replay: one frame per time unit, exact HP bookkeeping, final frame complete.
+            var replay=SingleTowerReplay.Build(proposal,r,12,GameMode.CustomWaveLab);
+            Check(replay.Turns.Count==20,algorithm+" replay frames (19 units + final)");
+            Check(replay.Turns.Last().Enemies.All(x=>x.Status==EnemyStatus.Destroyed&&x.RemainingHP==0),algorithm+" replay ends cleared");
+            for(int t=0;t<19;t++)
+            {
+                var frame=replay.Turns[t];var shot=frame.Actions[0].TargetProcessId;
+                Check(frame.Turn==t,algorithm+" frame turn");
+                Check(shot==r.Timeline.First(s=>s.StartTime<=t&&t<s.EndTime).ProcessId,algorithm+" frame runner t"+t);
+                Check(frame.Enemies.Count(x=>x.Status==EnemyStatus.Executing||(x.Status==EnemyStatus.Destroyed&&x.CompletionTime==t+1))<=1,algorithm+" one target per turn");
+            }
+            Check(replay.Turns.Last().CrystalsRemaining==VaultRules.Evaluate(proposal,r,12).CrystalsRemaining,algorithm+" replay crystals");
+        }
+        var gap=SingleTowerReplay.Build(new[]{new ProcessData(1,1000000,1,0)},SchedulerFactory.Create(SchedulingAlgorithm.FCFS).Run(new[]{new ProcessData(1,1000000,1,0)}),12,GameMode.CustomWaveLab);
+        Check(gap.Turns.Count==3,"replay idle gap stays compact");
+        Check(EnemyCatalog.Classify(new ProcessData(1,0,2,0))==EnemyPreset.Scout&&EnemyCatalog.Classify(new ProcessData(1,0,15,3))==EnemyPreset.Boss&&EnemyCatalog.TurnsToVault(new ProcessData(1,0,1,0),7)==4,"enemy catalog");
+        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials and vault rule.";
     }
 }

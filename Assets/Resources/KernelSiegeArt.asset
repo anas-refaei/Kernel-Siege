@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab7a383607c0d5746b44862a4120ca0b, type: 3}
+  m_Name: KernelSiegeArt
+  m_EditorClassIdentifier: Assembly-CSharp::KernelSiege.KernelSiegeArt
+  Sentinel: {fileID: 919132149155446097, guid: 7412ea38d9bc80145ae8cf32659dc7dc, type: 3}
+  Sniper: {fileID: 919132149155446097, guid: db3ed2527c12f5842a94916b2fdef8b1, type: 3}
+  Finisher: {fileID: 919132149155446097, guid: 93a14df20c818614a86bf904d6708b7c, type: 3}
+  Guardian: {fileID: 919132149155446097, guid: b51f8a9ed00fa0645836087cfe8d615e, type: 3}
+  Scout: {fileID: 919132149155446097, guid: 10152f5986cf11a41a15beecfbbfb290, type: 3}
+  Swarm: {fileID: 919132149155446097, guid: a7fd507f457c9e044bd5dd051a902012, type: 3}
+  Carrier: {fileID: 919132149155446097, guid: 126abd48dab37c849913fc5c4f326fa1, type: 3}
+  Tank: {fileID: 919132149155446097, guid: 10fe513f114d2ed4fa6563729f1070e2, type: 3}
+  Boss: {fileID: 919132149155446097, guid: 74a3c516718353f4685437ee6fe566f1, type: 3}
+  DataVault: {fileID: 919132149155446097, guid: dde05de9d9d815a4a84bda90b4141d06, type: 3}
+  SpawnPortal: {fileID: 919132149155446097, guid: 6170dc579d5eef84bbbcdf2b8e64127d, type: 3}
+  TowerSlot: {fileID: 919132149155446097, guid: 65dd64332e81cb14cba58b323ce0acbb, type: 3}
+  PathTile: {fileID: 919132149155446097, guid: 545d1750fd4a04840a1b9020399683f1, type: 3}
+  GroundTile: {fileID: 919132149155446097, guid: b96215cf6a1018148a05957d9456327c, type: 3}
+  Rocks: {fileID: 919132149155446097, guid: f54a51552931228488ce781a48977c72, type: 3}
+  Pylon: {fileID: 919132149155446097, guid: 54e44b622079d40438a8fa159217ab32, type: 3}
+  Crystal: {fileID: 919132149155446097, guid: 5ee599d806f5b9c428d0c2d35b9633de, type: 3}
+  Bolt: {fileID: 919132149155446097, guid: d16bf6f09a535ea4487b29c41ba31bc9, type: 3}
+  RangeRing: {fileID: 919132149155446097, guid: 00f33039dd61ff24f890dfe53df8c133, type: 3}
