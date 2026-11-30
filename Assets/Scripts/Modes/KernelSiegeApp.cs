@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -59,7 +59,7 @@ namespace KernelSiege
             foreach(var camera in previousCameras)if(camera!=null)camera.enabled=true;
             foreach(var light in previousLights)if(light!=null)light.enabled=true;
         }
-        void OnFrame(TurnSnapshot frame){shown=frame;if(World!=null)World.Display(frame);if(soundEnabled&&frame!=null&&frame.Actions.Any(a=>a.TargetProcessId.HasValue)&&audioSource!=null)audioSource.PlayOneShot(turnSound);}
+        void OnFrame(TurnSnapshot frame){shown=frame;if(World!=null)World.Display(frame,Player.SecondsPerTurn);if(soundEnabled&&frame!=null&&frame.Actions.Any(a=>a.TargetProcessId.HasValue)&&audioSource!=null)audioSource.PlayOneShot(turnSound);}
         void SetRows(IEnumerable<ProcessData> wave){rows.Clear();foreach(var p in wave)rows.Add(new InputRow(p));}
         ProcessData[] Parse()
         {
@@ -132,6 +132,19 @@ namespace KernelSiege
             button=new GUIStyle(GUI.skin.button){fontSize=15,fixedHeight=32};
             field=new GUIStyle(GUI.skin.textField){fontSize=16,fixedHeight=30};
         }
+        bool showResults;
+        bool orbiting;
+
+        void HandleBoardCamera(Rect board)
+        {
+            var input=Event.current;
+            bool overBoard=board.Contains(input.mousePosition);
+            if(input.type==EventType.MouseDown && input.button==0 && overBoard){orbiting=true;input.Use();}
+            else if(input.type==EventType.MouseUp && input.button==0){orbiting=false;}
+            else if(input.type==EventType.MouseDrag && input.button==0 && orbiting){World.Orbit(input.delta);input.Use();}
+            else if(input.type==EventType.ScrollWheel && overBoard){World.Zoom(input.delta.y);input.Use();}
+        }
+
         void OnGUI()
         {
             if(!initialized)return;
@@ -145,10 +158,22 @@ namespace KernelSiege
             if(selected!=mode)ChangeMode(selected);
             GUI.Label(new Rect(690,72,width-710,32),"1 turn = 1 CPU unit  |  1 shot = 1 HP  |  Higher priority number wins",small);
             GUILayout.BeginArea(new Rect(16,128,430,710),GUI.skin.box);InputPanel();GUILayout.EndArea();
-            GUI.Label(new Rect(470,122,width-500,28),mode==GameMode.DefenseCampaign?"DEFENSE BOARD  |  finite range, four tower slots":"SCHEDULER VIEW  |  full coverage, no escape",heading);
-            World.DrawLabels(scale);
-            GUILayout.BeginArea(new Rect(465,454,width-481,72),GUI.skin.box);PlaybackPanel();GUILayout.EndArea();
-            GUILayout.BeginArea(new Rect(465,536,width-481,302),GUI.skin.box);ResultsPanel();GUILayout.EndArea();
+            GUI.Label(new Rect(470,126,width-660,28),mode==GameMode.DefenseCampaign?"DEFENSE BOARD  |  finite range, four tower slots":"SCHEDULER VIEW  |  full coverage, no escape",heading);
+            if(GUI.Button(new Rect(width-190,130,158,36),showResults?"Back to arena":"Show results",button))showResults=!showResults;
+            if(showResults)
+            {
+                GUI.color=new Color(.045f,.07f,.10f);
+                GUI.DrawTexture(new Rect(465,174,width-481,578),Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                GUILayout.BeginArea(new Rect(465,174,width-481,578),GUI.skin.box);ResultsPanel();GUILayout.EndArea();
+            }
+            else
+            {
+                HandleBoardCamera(new Rect(455,170,width-471,582));
+                World.DrawLabels(scale);
+                GUI.Label(new Rect(475,717,390,25),"Drag to orbit  |  Scroll to zoom",small);
+            }
+            GUILayout.BeginArea(new Rect(465,763,width-481,72),GUI.skin.box);PlaybackPanel();GUILayout.EndArea();
             GUI.color=error?new Color(1,.55f,.45f):new Color(.6f,1,.85f);
             GUI.Box(new Rect(16,848,width-32,44),message);GUI.color=Color.white;
             if(!string.IsNullOrEmpty(GUI.tooltip))GUI.Label(new Rect(480,820,width-500,25),GUI.tooltip,small);
