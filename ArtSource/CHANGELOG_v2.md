@@ -2,14 +2,14 @@
 
 ## MAP ART
 
-### Handoff note (read first – next session continues from here)
+**Status: finished (tag `art-map-final`).** Branch `map-art` (based on `art-final`, not pushed). Art only –
+nothing was copied into `Assets/`, no C# was changed, the original/v2 scripts and `exports_v2` were not modified.
+Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Background/`, the level data
+`ArtSource/maps/level1_power_on.json`, and preview images in `ArtSource/previews_map/`.
 
-**Branch:** `map-art` (based on `art-final`, not pushed). **Rules:** art only – nothing into `Assets/`,
-no C# changes, never modify existing files (original/v2 scripts and tools, `.blend` files,
-`exports_v2`, `Assets/`), one commit per step, save every step with `versions_map.py`, local
-lightweight tag per step, update the choose sheet, no amend, no push.
-
-**Done**
+**Versions and tags** (each step: one commit, a local lightweight tag, a snapshot folder `ArtSource/versions/<name>/`
+– git-ignored, re-create with `python versions_map.py save <name> --commit <tag>` – and a column in
+`versions/_ChooseSheet.png`, now 51 models × 18 versions)
 
 | Step | Version folder | Tag | Commit | Content |
 |---|---|---|---|---|
@@ -19,16 +19,29 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 | M2b | `map_m2b_road` | `art-map-m2b` | `80e8e41` | less cyan: dimmer road borders (arrows stand out), ground lines/crack and cliff veins only hints; enemy check render |
 | M3 | `map_m3_sky` | `art-map-m3` | `99e018c` | data sky: clouds L/M/S, data mote/streak, far island, server spire, `Sky_DataNight.png`; screen-space background placement |
 | M3b | `map_m3b_sky` | `art-map-m3b` | `b39e5d8` | soft flat cloud banks, calmer layout (fewer banks, 4 dim streaks), navy `Fog_Vignette.png` over the far background |
-| M4 | `map_m4_level1` | `art-map-m4` | (tag) | Level 1 "Power On": 16 × 10 island, 36-tile road, 7 platform spots, `maps/level1_power_on.json`, 4 renders + size report |
+| M4 | `map_m4_level1` | `art-map-m4` | `ad10a6b` | Level 1 "Power On": 16 × 10 island, 36-tile road, 7 platform spots, `maps/level1_power_on.json`, 4 renders + size report |
+| final | – | `art-map-final` | (tag) | this section: models + anchors, JSON format, checklist, C# work list |
+
+**All map models** (FBX, 1 unit = 1 Unity unit, front = Unity +Z, node rotations 0, same export settings as v2)
+
+| Folder | Models | Origin / anchors |
+|---|---|---|
+| `Rocks/` | `Rock_Pillar`, `Rock_Cluster`, `Rock_Mesa` (platforms); `Rock_Broken`, `Rock_Pebbles` (decoration) | ground; platforms have `SlotAnchor` (Pillar 0.562, Cluster 0.712, Mesa 0.512) = TowerSlot origin |
+| `Road/` | `PathTile_Straight`, `PathTile_Corner_L/R`, `PathTile_Merge_L/R` | tile centre, top at 0 (place at `TileY` 0.04); in/out sides below |
+| `Ground/` | `GroundTile_A/B/C` (2 × 2), `IslandEdge_Straight`, `IslandEdge_Straight_B`, `IslandEdge_Corner` | ground tile centre, top 0; edges: on the edge line / corner point at ground level |
+| `Background/` | `Cloud_Large/Medium/Small`, `FX_DataMote`, `FX_DataStreak`, `BG_FarIsland`, `BG_ServerSpire`; textures `Sky_DataNight.png`, `Sky_DataNight_Panorama.png`, `Fog_Vignette.png`, `Fog_Vignette_Playback.png` | clouds/mote: centre; streak: head (front = +Z); far island: top centre; spire: foot |
+
+Reused unchanged from `exports_v2/World/`: `SpawnPortal`, `DataVault`, `TowerSlot` (`BuildAnchor` +0.255), plus towers,
+enemies and rings for the previews.
 
 **Tools** (all in `ArtSource/blender/`, run from there)
 * `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
   palette, `ks.P/E/ring_of`, `ks.finalize`, `ks.export_fbx`, preview renderer; `sys.dont_write_bytecode`
   so no `__pycache__`). Own `mat()` adds map materials to `ks.MATS`. Registry `MAP_ASSETS`
-  (name, function, folder). Writes `exports_map/<Rocks|Road|Background|Levels>/`, `previews_map/`,
+  (name, function, folder). Writes `exports_map/<Rocks|Road|Ground|Background>/`, `previews_map/`,
   `KernelSiege_Map.blend`; prints height, footprint and `SlotAnchor` z per model. A full build re-exports
-  the rocks too (only the FBX timestamp changes): `git checkout -- ArtSource/exports_map/Rocks` and the rock
-  previews before committing a step that did not change them.
+  every model (only the FBX timestamp changes): `git checkout --` the folders/previews a step did not change
+  before committing it.
   `blender -b --factory-startup --python build_map_assets.py [-- --no-render] [-- --only NAME]`
 * `compare_map.py` (Blender) – game-camera helpers copied from `compare_v2.py` (unity_forward,
   unity_to_blender, `game_ortho_size`, `game_camera()`), `find(name)` looks in exports_map then
@@ -36,13 +49,16 @@ lightweight tag per step, update the choose sheet, no amend, no push.
   `--rocks-game`, `--platform-demo` (rock + TowerSlot on `SlotAnchor` + tower on `BuildAnchor`,
   prints the tallest point), `--road-top` (road pieces from above at rotation 0), `--road-game` (test layout +
   pieces lineup at the game camera, transparent background). Helpers `place(name, unity_pos, unity_yaw)`,
-  `tile_yaw(dir_in)` (the board rule). Raw renders → `<temp>/ks_map_raw/`.
+  `tile_yaw(dir_in)` (the board rule); M3: `background_layout(island, look_at, ortho_size)`, `sky_backdrop()`,
+  `--sky-game`. Raw renders → `<temp>/ks_map_raw/`.
+* `level_map.py` (Blender, M4) – the Level 1 definition; `-- --json --sizes --game --top --hero --occlusion`.
+* `make_sky.py` (Pillow) – `Sky_DataNight*.png`, `Fog_Vignette*.png`.
 * `compose_map.py` (Pillow) – builds `previews_map/_GameCamera_Rocks.png`, `_Platform_CloseUp.png`,
   `_GameCamera_Platforms.png`, `_Road_TopDown.png`, `_GameCamera_RoadLayout.png`, `_GameCamera_RoadPieces.png`,
-  `_ContactSheet.png` (`on_sky()` puts transparent renders on dark navy). Add new compositions here for M3–M4.
+  `_Sky_*.png`, `_Level1_*.png`, `_ContactSheet.png` (`on_sky()` / `stack()` put transparent renders on the sky).
 * `versions_map.py` – `save <name> --commit <tag>` (snapshots exports_map + previews_map via
   `versions_v2.save`) and `sheet` (renders v2 + map cells, writes `versions/_ChooseSheet.png`,
-  now 33 models × 13 versions, "scaled" label on scaled cells).
+  "scaled" label on scaled cells).
 * **Axis mapping (fixed in M2, `compare_map.py` only):** Unity (x, y, z) = Blender (x, z, y) for the exported
   models. `compare_v2.py` (not modified) and so all v2 renders and the M1 renders before M2 used Unity +X =
   Blender −X with a mirrored camera: layouts looked right, but **every model appeared mirrored in its own X**.
@@ -65,9 +81,9 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 
 `SlotAnchor` = where the existing `TowerSlot` origin goes (its `BuildAnchor` is +0.255 above).
 Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim cyan, 1.6),
-`KS_Glow_Shard` (dim cyan, 1.3). **Tallest point** tower-on-rock: Cluster + Sniper **2.706**
-(Pillar + Sentinel 2.530, Mesa + Carousel 2.486) → the board framing (`towerPos + 2.0` in
-`KernelSiegeBoard.Build`) must grow by about **+0.7**.
+`KS_Glow_Shard` (dim cyan, 1.3). **Tallest point** tower-on-rock: **2.777** = Cluster + slot + Guardian
+(corrected in M4 – M1 said Cluster + Sniper 2.706, comparing only three pairs) → the board framing
+(`towerPos + 2.0` in `KernelSiegeBoard.Build`) must grow by about **+0.8**.
 
 **Road pieces** (`exports_map/Road/`, 1 × 1, top at 0, place at `TileY` 0.04 like today; darker than the ground)
 
@@ -176,39 +192,52 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 * Road arrows point the way enemies walk on every piece (straight, corners, merges).
 * With bloom/ACES: arrows still brighter than the road borders; ground lines and cliff veins stay faint.
 * Data sky: clouds stay darker than the island, data motes do not look like projectiles or enemy glows.
+* Level 1: corners turn the right way with the `dir_in` rule; enemies (≈ 29–41 px) stay readable, with zoom.
+* Fog overlay sits under the island (not over it) and lines up with the Playback focus.
+* Imported map FBX get the usual `KernelSiegeModelPostprocessor` settings (bake axis conversion).
 
-**M4 placement notes**
-* Road is 1 tile wide but holds 3 enemy lanes 0.27 apart. In a 12 × 8 island, road rows 3 apart leave a
-  2-tile gap: only `Rock_Pillar` (~2.0) fits there; `Rock_Cluster` / `Rock_Mesa` need the wider spots
-  (inside the curves / at the ends). Leave ≥ 0.1 between a rock and a road tile edge.
-* Camera (ortho, 48°, −32°) looks towards Unity +Z and down: anything of height *h* hides about
-  0.9·*h* of ground **behind it** (further +Z, slightly −X). A tower on a rock (≈ 2.5–2.7) can hide
-  ≈ 2.4 units of road behind it → put platforms on the camera side (−Z side) of road segments, or
-  with ≥ 2.5 units of non-road behind them. Check this in the M4 game-camera render and report it.
+**Level JSON format** (`ArtSource/maps/level1_power_on.json`, `"format": "kernel-siege-level/1"`)
 
-**Still to do**
-* ~~M3~~ done (see above). Old brief kept for reference: **M3 – background "data sky"** (`exports_map/Background/`): `Cloud_Large/Medium/Small` (low-poly,
-  dark navy + muted teal, slightly emissive edges, separate models), `FX_DataMote`, `FX_DataStreak`
-  (small cyan dots / short lines), `BG_FarIsland`, `BG_ServerSpire` (faint, low contrast, tiny cyan
-  lights), and `Sky_DataNight.png` (dark navy top → deep teal at the horizon, subtle grid; can be made
-  with Pillow). Check what the game camera actually sees around the island edges (it mostly looks
-  down) and place clouds/far elements to fill those edges. Show the background alone and with the
-  island at the game camera. No purple anywhere.
-* **M4 – Level 1 "Power On"** (Episode 1 "Boot Sequence"): Blender layout preview, island ≈ 12 × 8
-  tiles, SpawnPortal top-left (on screen), S-shaped road ≈ 28 tiles, DataVault bottom-right, 5 rock
-  platforms (Pillar/Cluster + one Mesa) with TowerSlots, the best ones inside the curves (reach two road
-  segments), decoration between road segments (never on the road), island edge cliffs, M3 background;
-  final towers on 2 platforms and a few enemies with tinted rings for the preview. Renders: game
-  camera 1920 × 1080 with `KernelSiegeBoard` framing maths, top-down with tile grid + coordinates,
-  hero shot of the gate and first curve. Check and report: no rock/tower hides any road tile from the
-  game camera; the tallest point. Export `ArtSource/maps/level1_power_on.json` (road waypoints in tile
-  coordinates gate → vault with piece type + rotation per tile, platforms with rock type and position,
-  gate, vault, decoration, background placement; document the coordinate system: x = Unity +X,
-  z = Unity +Z, 1 tile = 1 unit).
-* **At the end:** fill this MAP ART section (models + anchors, JSON format, versions and tags, C# work
-  list – not implemented: build levels from the JSON with waypoint roads and piece rotations,
-  platforms with slots and the +0.7 framing, background and drifting clouds), commit, tag
-  `art-map-final`.
+| Key | Content |
+|---|---|
+| `level` | episode 1 "Boot Sequence", level 1 "Power On", id |
+| `coordinates` | x = Unity +X, z = Unity +Z, 1 tile = 1 unit, tile (x, z) centred on world (x, 0, z), yaw = Unity degrees about +Y |
+| `grid` | `width` 16, `height` 10, cell ranges, `island_rect` (x −0.5..15.5, z −0.5..9.5) |
+| `road` | `length`, `tile_y` 0.04, `placement_rule`, `enemy_lanes`, `waypoints[]`: `i` (0 = gate end), `x`, `z`, `dir_in`, `dir_out`, `piece`, `yaw` |
+| `gate`, `vault` | model, position, yaw, the board rule used (gate = first − dir × 1.15; vault = last + dir × 1.55) |
+| `platforms[]` | `spot` 1–7, `rock`, `position`, `yaw`, `slot_anchor_y`, `build_anchor_y`, `role`, `reach_tiles_within_3_5` (indicator), `road_clearance` |
+| `decorations[]`, `ground[]`, `island_edges[]` | model, position, yaw (decorations also `scale`) |
+| `camera` | rotation (48, −32, 0), ortho size 12.99, look-at, position, framing bounds, today's size 7.65 |
+| `background` | sky texture, fog overlay, layer order, drift hint, `placed_for` (look-at + size), `items[]`: model, position, yaw, scale, `group` near/far |
+| `preview_only` | the towers and enemies of the renders (not level data) |
+| `checks` | tallest point (preview 2.622, worst case 2.777), minimum road clearance 0.14 |
+
+**C# work needed (not implemented)**
+1. **Build levels from the JSON** (a `LevelLayout` loader, e.g. a `TextAsset`; copy the new FBX into
+   `Assets/Art/Models/Map/...` and add `KernelSiegeArt` fields/paths for them):
+   * Road: `points` = waypoints, `dirs` from consecutive points; spawn `piece` at (x, `TileY`, z) with `yaw`.
+     **Corners need `dir_in`** – today's `LookRotation(dirs[i]) * Euler(0, 90, 0)` uses the direction *out* of
+     the tile (fine for straights only). `PathLength` = waypoints − 1; `EnemyPosition` lanes unchanged.
+   * Gate and vault from the JSON (same rules as today); ground tiles and island edges from the JSON
+     instead of `BuildGround`'s grid; decorations from the JSON instead of the random `Deco_Rocks`/`Deco_Pylon`.
+   * Platforms: spawn the rock, the `TowerSlot` on its `SlotAnchor`, a tower on the slot's `BuildAnchor`;
+     the player picks 5–6 of the 7 spots (UI + rules). Tower reach per spot needs a real rule (today
+     `CampaignSimulator` maps `SlotIndex` to a path centre); the JSON's `reach_tiles_within_3_5` is only a hint.
+2. **Camera framing for raised towers:** bounds = island rectangle × y −1.0..tallest point (2.78 worst case)
+   instead of path points + `towerPos + 2.0`; `Frame()` itself is unchanged (Level 1: ortho size ≈ 13.0).
+3. **Camera zoom and pan** (Level 1 is ×1.70 further out than today's board: Swarm ≈ 29 px, Scout ≈ 38 px):
+   mouse wheel → `orthographicSize` between ≈ 0.5 × and 1 × the framed size; drag → move the look-at point in the
+   camera's right/up plane; clamp both so the island always covers the Focus rectangle; pause the automatic
+   `Frame()` lerp while the player controls the view; a "reset view" key/button. Keep `ScreenPoint` for labels.
+4. **Background:** a background camera (depth −1, Background layer) that draws the sky (`Sky_DataNight.png` on a
+   screen quad, or the panorama as a skybox), the **far** items and `Fog_Vignette_Playback.png` (unlit, alpha
+   blended) on top; the board camera clears depth only and draws the island, the board and the **near**
+   clouds. Spawn the items from the JSON (they were placed for the JSON camera; re-run the placement idea if
+   the zoom changes a lot). Drift clouds, motes and streaks slowly along +X (≈ 0.05–0.1 units/s, small
+   per-item variation), wrap them past the frame + 3 units; streaks face their drift (`LookRotation`).
+   If the clouds look too light under the Trilight ambient, add navy fog or a darker background ambient.
+5. Still open from the v2 FINAL list below: enemy rings, per-tower projectiles, the Carousel / Round Robin
+   tower, `FX_Bomb`, the throw-arm swing.
 
 ---
 
