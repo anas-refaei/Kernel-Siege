@@ -26,7 +26,15 @@ def font(size):
 def label(img, text, xy, size=26, fill=(235, 240, 248)):
     ImageDraw.Draw(img).text(xy, text, font=font(size), fill=fill)
 
+def labels():
+    p = os.path.join(RAW, "_labels.txt")
+    if os.path.exists(p):
+        a = [l.strip() for l in open(p, encoding="utf-8")]
+        if len(a) >= 2: return a[0], a[1]
+    return "v1", "v2"
+
 def compare_models():
+    lo, ln = labels()
     for old in sorted(glob.glob(os.path.join(RAW, "*__old.png"))):
         name = os.path.basename(old)[:-len("__old.png")]
         new = old.replace("__old.png", "__new.png")
@@ -36,7 +44,7 @@ def compare_models():
         w, h = a.size
         sheet = Image.new("RGB", (w * 2 + 12, h + 56), BG)
         sheet.paste(a, (0, 56)); sheet.paste(b, (w + 12, 56))
-        label(sheet, name + "   BEFORE (v1)", (16, 14)); label(sheet, "AFTER (v2)", (w + 28, 14), fill=(110, 230, 255))
+        label(sheet, name + "   BEFORE: " + lo, (16, 14), 22); label(sheet, "AFTER: " + ln, (w + 28, 14), 22, fill=(110, 230, 255))
         sheet.save(os.path.join(OUT, "_Compare_" + name + ".png"))
         print("compare", name)
 
@@ -56,8 +64,9 @@ def compare_game():
         a = crop_game(Image.open(old).convert("RGB"))
         sheet = Image.new("RGB", (a.width * 2 + 10, a.height), BG)          # side by side, 100% pixels
         sheet.paste(a, (0, 0)); sheet.paste(b, (a.width + 10, 0))
-        label(sheet, "BEFORE (v1) - game camera, 100%", (14, 10), 22)
-        label(sheet, "AFTER (v2) - game camera, 100%", (a.width + 24, 10), 22, (110, 230, 255))
+        lo, ln = labels()
+        label(sheet, "BEFORE: " + lo + " - game camera, 100%", (14, 10), 20)
+        label(sheet, "AFTER: " + ln + " - game camera, 100%", (a.width + 24, 10), 20, (110, 230, 255))
         sheet.save(os.path.join(OUT, "_Compare_GameCamera.png"))
     print("game camera images")
 

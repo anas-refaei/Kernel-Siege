@@ -24,6 +24,25 @@ light and scale. The game-camera render uses the board camera from `KernelSiegeB
 (orthographic, rotation 48°, −32°, zoom computed with the same framing maths for the Trial 1 board
 at 1920×1080) and is cropped without scaling, so it shows the models at 100 % in-game size.
 
+## Versions (keep every step, choose per model at the end)
+
+Every step is kept three ways:
+
+| Where | What |
+|---|---|
+| Git commit + local tag `art-<step>` | The real history (tags: `art-v1`, `art-step1`, `art-step1b`, `art-step2`, ...). Lightweight tags, not pushed. |
+| `ArtSource/versions/<name>/` (git-ignored, local) | Full FBX set (`Towers/Enemies/World/Items/FX`) + `previews/` + `cells/` for that version. Never overwritten. |
+| `ArtSource/versions/_ChooseSheet.png` | One row per model, one column per version, each cell rendered through the game camera at 100 % size. |
+
+```powershell
+python versions_v2.py save step2_cores                    # snapshot the current exports_v2 + previews_v2
+python versions_v2.py save step1_towers --commit art-step1  # or rebuild a snapshot from any tag/commit
+python versions_v2.py sheet                               # render missing cells, rewrite _ChooseSheet.png
+```
+
+`ArtSource/versions/` is in `.gitignore` (no duplicate files in Git LFS). If the folder is lost, every
+version can be re-created from its tag with `versions_v2.py save <name> --commit art-<step>`.
+
 ## Conventions kept (the game code depends on these)
 
 * File and root names, e.g. `Tower_Sentinel`, `Enemy_Tank`, `DataVault`.

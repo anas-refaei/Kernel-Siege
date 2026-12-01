@@ -28,6 +28,15 @@ R = math.radians
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MODELS = argv[argv.index("--models") + 1].split(",") if "--models" in argv else None
 DO_GAME = "--no-game" not in argv
+CELLS = argv[argv.index("--cells") + 1] if "--cells" in argv else None      # a versions/<name> folder
+if "--old" in argv: OLD = os.path.abspath(argv[argv.index("--old") + 1])     # default: Assets/Art/Models (v1)
+if "--new" in argv: NEW = os.path.abspath(argv[argv.index("--new") + 1])     # default: ArtSource/exports_v2
+
+def label_for(folder):
+    f = os.path.normpath(folder)
+    if f == os.path.normpath(os.path.join(PROJECT, "Assets", "Art", "Models")): return "v1 (Assets/Art/Models)"
+    if f == os.path.normpath(os.path.join(PROJECT, "ArtSource", "exports_v2")): return "current exports_v2"
+    return os.path.basename(f)
 
 def fbx(root, name):
     for sub in SUBS:
@@ -202,8 +211,40 @@ def game_lineup(root, out):
     render(out, 1920, 1080)
     print("[CMP] game camera", root, "ortho size", round(size, 3))
 
+# ------------------------------------------------------------------ choose-sheet cells
+CELL_PX = 260
+def render_cells(folder):
+    """One cell per model of a version folder, seen through the game camera at 100% pixel size.
+    Cached: a cell that already exists is never re-rendered (versions never change)."""
+    out_dir = os.path.join(folder, "cells"); os.makedirs(out_dir, exist_ok=True)
+    size = game_ortho_size()
+    units_per_px = 2 * size * (1920 / 1080) / 1920
+    f = unity_to_blender(unity_forward(48, -32)); u = unity_to_blender(unity_forward(48, -32, (0, 1, 0)))
+    x = unity_to_blender(unity_forward(48, -32, (1, 0, 0)))
+    rot = Matrix((x, u, -f)).transposed().to_4x4()
+    for sub in SUBS:
+        for p in sorted(glob.glob(os.path.join(folder, sub, "*.fbx"))):
+            name = os.path.splitext(os.path.basename(p))[0]
+            out = os.path.join(out_dir, name + ".png")
+            if os.path.exists(out):
+                continue
+            sc, cam = reset(game=True)
+            floor(-0.001, (0.03, 0.045, 0.075))
+            yaw = R(145) if sub == "Towers" else R(115) if sub == "Enemies" else 0.0
+            objs = import_model(p, (0, 0, 0), yaw)
+            lo, hi = bounds(objs)
+            centre = (lo + hi) / 2 if lo.x < 1e8 else Vector((0, 0, 0))
+            cam.matrix_world = Matrix.Translation(centre - f * 60) @ rot
+            cam.data.ortho_scale = CELL_PX * units_per_px
+            render(out, CELL_PX, CELL_PX)
+            print("[CMP] cell", name)
+
 def main():
+    if CELLS:
+        render_cells(CELLS); return
     os.makedirs(RAW, exist_ok=True)
+    with open(os.path.join(RAW, "_labels.txt"), "w", encoding="utf-8") as fh:
+        fh.write(label_for(OLD) + chr(10) + label_for(NEW) + chr(10))
     todo = MODELS or [n for n in names(NEW) if n in names(OLD)]
     for n in todo:
         compare_model(n)
