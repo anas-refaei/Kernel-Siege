@@ -1,5 +1,100 @@
 # Kernel Siege – Art v2 changelog
 
+## MAP ART
+
+### Handoff note (read first – next session continues from here)
+
+**Branch:** `map-art` (based on `art-final`, not pushed). **Rules:** art only – nothing into `Assets/`,
+no C# changes, never modify existing files (original/v2 scripts and tools, `.blend` files,
+`exports_v2`, `Assets/`), one commit per step, save every step with `versions_map.py`, local
+lightweight tag per step, update the choose sheet, no amend, no push.
+
+**Done**
+
+| Step | Version folder | Tag | Commit | Content |
+|---|---|---|---|---|
+| M1 | `map_m1_rocks` | `art-map-m1` | `cdc18b4` | 5 hex-basalt rocks + map tools |
+| M1b | `map_m1b_rocks` | `art-map-m1b` | `2da08db` | rock polish: shade variation, branching veins with dots, base shards, natural tilt |
+
+**Tools** (all in `ArtSource/blender/`, run from there)
+* `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
+  palette, `ks.P/E/ring_of`, `ks.finalize`, `ks.export_fbx`, preview renderer; `sys.dont_write_bytecode`
+  so no `__pycache__`). Own `mat()` adds map materials to `ks.MATS`. Registry `MAP_ASSETS`
+  (name, function, folder). Writes `exports_map/<Rocks|Road|Background|Levels>/`, `previews_map/`,
+  `KernelSiege_Map.blend`; prints height, footprint and `SlotAnchor` z per model.
+  `blender -b --factory-startup --python build_map_assets.py [-- --no-render] [-- --only NAME]`
+* `compare_map.py` (Blender) – game-camera helpers copied from `compare_v2.py` (unity_forward,
+  unity_to_blender, `game_ortho_size`, `game_camera()`), `find(name)` looks in exports_map then
+  exports_v2. Modes: `--cells <versions/name>` (map folders; scaled cells get a `.scaled` marker),
+  `--rocks-game`, `--platform-demo` (rock + TowerSlot on `SlotAnchor` + tower on `BuildAnchor`,
+  prints the tallest point). Raw renders → `<temp>/ks_map_raw/`.
+* `compose_map.py` (Pillow) – builds `previews_map/_GameCamera_Rocks.png`, `_Platform_CloseUp.png`,
+  `_GameCamera_Platforms.png`, `_ContactSheet.png`. Add new compositions here for M2–M4.
+* `versions_map.py` – `save <name> --commit <tag>` (snapshots exports_map + previews_map via
+  `versions_v2.save`) and `sheet` (renders v2 + map cells, writes `versions/_ChooseSheet.png`,
+  now 33 models × 13 versions, "scaled" label on scaled cells).
+* Useful facts: Blender's 6-sided `cyl` has its **corners** at 30°, 90°…; `column()` turns it by 30°, so
+  faces are at 30°, 90°… (`face(i)`). Delete raw renders with `rm -f "${RAW:?}"/*.png` (safe form).
+
+**Rocks** (`exports_map/Rocks/`, origin on the ground, front Unity +Z)
+
+| Model | Top / height | Footprint | Anchor | Use |
+|---|---|---|---|---|
+| `Rock_Pillar` | 0.562 | 2.00 × 2.09 | `SlotAnchor` z 0.562 | compact platform |
+| `Rock_Cluster` | 0.712 | 2.98 × 2.44 | `SlotAnchor` z 0.712 | platform, tallest |
+| `Rock_Mesa` | 0.512 (lower step 0.24) | 2.68 × 2.45 | `SlotAnchor` z 0.512 | big platform |
+| `Rock_Broken` | 0.798 | 1.17 × 0.77 | – | decoration |
+| `Rock_Pebbles` | 0.122 | 0.90 × 0.83 | – | decoration |
+
+`SlotAnchor` = where the existing `TowerSlot` origin goes (its `BuildAnchor` is +0.255 above).
+Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim cyan, 1.6),
+`KS_Glow_Shard` (dim cyan, 1.3). **Tallest point** tower-on-rock: Cluster + Sniper **2.706**
+(Pillar + Sentinel 2.530, Mesa + Carousel 2.486) → the board framing (`towerPos + 2.0` in
+`KernelSiegeBoard.Build`) must grow by about **+0.7**.
+
+**M4 placement notes**
+* Road is 1 tile wide but holds 3 enemy lanes 0.27 apart. In a 12 × 8 island, road rows 3 apart leave a
+  2-tile gap: only `Rock_Pillar` (~2.0) fits there; `Rock_Cluster` / `Rock_Mesa` need the wider spots
+  (inside the curves / at the ends). Leave ≥ 0.1 between a rock and a road tile edge.
+* Camera (ortho, 48°, −32°) looks towards Unity +Z and down: anything of height *h* hides about
+  0.9·*h* of ground **behind it** (further +Z, slightly −X). A tower on a rock (≈ 2.5–2.7) can hide
+  ≈ 2.4 units of road behind it → put platforms on the camera side (−Z side) of road segments, or
+  with ≥ 2.5 units of non-road behind them. Check this in the M4 game-camera render and report it.
+
+**Still to do**
+* **M2 – road pieces** (`exports_map/Road/`): `PathTile_Straight` (keep the existing PathTile look; the
+  arrow must point along local −X like today, because the board turns tiles with
+  `LookRotation(dir) * Euler(0, 90, 0)`), `PathTile_Corner` (90° curve), `PathTile_Merge` (T-junction) –
+  all 1 × 1, top at height 0, darker than the ground, cyan direction marks that follow the curve; define
+  and document each piece's entry/exit sides at rotation 0. `GroundTile` variants (2–3, 2 × 2 like
+  today's `GroundTile`, top at 0, subtle differences). `IslandEdge`: hex-column cliff pieces for the
+  island border (falling away below the ground). Show the pieces + a small test layout with a corner and
+  a merge at the game camera.
+* **M3 – background "data sky"** (`exports_map/Background/`): `Cloud_Large/Medium/Small` (low-poly,
+  dark navy + muted teal, slightly emissive edges, separate models), `FX_DataMote`, `FX_DataStreak`
+  (small cyan dots / short lines), `BG_FarIsland`, `BG_ServerSpire` (faint, low contrast, tiny cyan
+  lights), and `Sky_DataNight.png` (dark navy top → deep teal at the horizon, subtle grid; can be made
+  with Pillow). Check what the game camera actually sees around the island edges (it mostly looks
+  down) and place clouds/far elements to fill those edges. Show the background alone and with the
+  island at the game camera. No purple anywhere.
+* **M4 – Level 1 "Power On"** (Episode 1 "Boot Sequence"): Blender layout preview, island ≈ 12 × 8
+  tiles, SpawnPortal top-left (on screen), S-shaped road ≈ 28 tiles, DataVault bottom-right, 5 rock
+  platforms (Pillar/Cluster + one Mesa) with TowerSlots, the best ones inside the curves (reach two road
+  segments), decoration between road segments (never on the road), island edge cliffs, M3 background;
+  final towers on 2 platforms and a few enemies with tinted rings for the preview. Renders: game
+  camera 1920 × 1080 with `KernelSiegeBoard` framing maths, top-down with tile grid + coordinates,
+  hero shot of the gate and first curve. Check and report: no rock/tower hides any road tile from the
+  game camera; the tallest point. Export `ArtSource/maps/level1_power_on.json` (road waypoints in tile
+  coordinates gate → vault with piece type + rotation per tile, platforms with rock type and position,
+  gate, vault, decoration, background placement; document the coordinate system: x = Unity +X,
+  z = Unity +Z, 1 tile = 1 unit).
+* **At the end:** fill this MAP ART section (models + anchors, JSON format, versions and tags, C# work
+  list – not implemented: build levels from the JSON with waypoint roads and piece rotations,
+  platforms with slots and the +0.7 framing, background and drifting clouds), commit, tag
+  `art-map-final`.
+
+---
+
 ## FINAL (tag `art-final`)
 
 **Chosen version: `step4_projectiles` (tag `art-step4`, commit `fd228fa`) for every model.**
