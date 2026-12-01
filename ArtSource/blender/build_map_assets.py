@@ -85,6 +85,10 @@ def reset():
     mat("Cloud_BankTop", (0.010, 0.019, 0.032), 0.0, 1.0, emit=(0.00, 0.16, 0.20), strength=0.06)
     mat("Cloud_BankRim", (0.010, 0.024, 0.034), 0.0, 1.0, emit=(0.00, 0.40, 0.46), strength=0.20)
     mat("Glow_DataStreak", (0.00, 0.30, 0.42), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.55)
+    # M5 platform pads: dark metal pad, neutral white glow border that Unity tints with the tower colour
+    mat("Pad_Plate",     (0.050, 0.060, 0.080), 0.60, 0.38)
+    mat("Pad_Inset",     (0.032, 0.040, 0.056), 0.50, 0.45)
+    mat("Glow_Pad",      (0.20, 0.21, 0.23), 0.0, 0.35, emit=(1.0, 1.0, 1.0), strength=0.18)  # empty pad: dim neutral
     mat("Far_Body",      (0.008, 0.013, 0.024), 0.0, 0.95)
     mat("Far_Top",       (0.012, 0.020, 0.032), 0.0, 0.95)
     mat("Glow_FarLight", (0.00, 0.30, 0.40), 0.0, 0.3, emit=(0.00, 0.72, 0.95), strength=1.0)
@@ -450,6 +454,78 @@ def edge_corner():
     hang(root, 0.42, 0.05, -0.40, -2.6, 0.22)
     return root
 
+# --------------------------------------------------------------------------- M5 wide platforms with a tintable pad
+def _ring(bm, r0, r1, z0, z1, n=6, turn=R(30)):
+    """Closed n-gon ring band (r0..r1 corner radius, z0..z1) added to a bmesh."""
+    vs = {}
+    for k, (r, z) in enumerate(((r0, z0), (r1, z0), (r1, z1), (r0, z1))):
+        vs[k] = [bm.verts.new((r * math.cos(turn + 2 * math.pi * i / n), r * math.sin(turn + 2 * math.pi * i / n), z)) for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n
+        for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            bm.faces.new((vs[a][i], vs[a][j], vs[b][j], vs[b][i]))
+
+def pad(root, h, r):
+    """Large hex pad on a platform top: dark plate (top h + 0.06), darker inset, and ONE separate child object
+    'PadGlow' (border band, inner ring, six corner ticks) with KS_Glow_Pad - neutral white, Unity tints it."""
+    P("cyl", root, "Pad_Plate", loc=(0, 0, h + 0.03), rot=(0, 0, R(30)), size=(2 * r, 2 * r, 0.06), segs=6, bevel=0.02)
+    P("cyl", root, "Pad_Inset", loc=(0, 0, h + 0.061), rot=(0, 0, R(30)), size=(1.5 * r, 1.5 * r, 0.004), segs=6, bevel=0)
+    top = h + 0.06
+    bm = bmesh.new()
+    _ring(bm, r * 0.90, r * 0.975, top, top + 0.012)                 # border band near the pad edge
+    _ring(bm, r * 0.755, r * 0.78, top, top + 0.008)                 # thin inner ring (around the tower base)
+    for i in range(6):                                               # corner ticks pointing at the corners
+        a = R(30) + 2 * math.pi * i / 6
+        m = Matrix.Translation((math.cos(a) * r * 0.84, math.sin(a) * r * 0.84, top + 0.005)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Diagonal((r * 0.09, 0.035, 0.01, 1))
+        res = bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.transform(bm, matrix=m, verts=res["verts"])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = False
+    me = bpy.data.meshes.new("PadGlow")
+    bm.to_mesh(me); bm.free()
+    me.materials.append(ks.MATS["Glow_Pad"])
+    o = bpy.data.objects.new("PadGlow", me)
+    ks.CURRENT_COLL.objects.link(o)
+    o.parent = root
+    ks.NO_JOIN.add(o)                                                # stays its own object (pivot at its centre)
+    E("BuildAnchor", root, (0, 0, top))                              # tower origin (no TowerSlot needed)
+    return top
+
+def platform_pillar():
+    """Wide basalt pillar (~2.7) with a large hex pad (corner radius 1.25: 2.17 across the flats vs 1.43 tower base)."""
+    root = E("Platform_Pillar", mesh_name="Platform_Pillar_Mesh")
+    h = 0.5
+    bundle(root, 0, 0, h, core_r=1.15, n=16, ring_r=1.12, col_r=0.23,
+           drops=(0, 0.12, 0.05, 0.2, 0, 0.08, 0.16, 0.04), veins=(2, 7, 12))
+    pad(root, h, 1.25)
+    return root
+
+def platform_cluster():
+    """The big one (~3.0): wide pillar + three lower outer columns, pad corner radius 1.3. Top 0.78."""
+    root = E("Platform_Cluster", mesh_name="Platform_Cluster_Mesh")
+    h = 0.72
+    bundle(root, 0, 0, h, core_r=1.2, n=18, ring_r=1.16, col_r=0.24,
+           drops=(0, 0.18, 0.08, 0.26, 0, 0.12, 0.22, 0.05, 0.15), veins=(3, 9, 14))
+    for a, d, hh, rr in ((R(200), 1.2, 0.42, 0.3), (R(290), 1.18, 0.3, 0.26), (R(20), 1.22, 0.36, 0.28)):
+        x, y = math.cos(a) * d, math.sin(a) * d
+        column(root, x, y, hh, rr, turn=a)
+    pad(root, h, 1.3)
+    return root
+
+def platform_mesa():
+    """Stepped hex terrace (~3.0): low wide step, then a pillar with the pad. Top 0.51."""
+    root = E("Platform_Mesa", mesh_name="Platform_Mesa_Mesh")
+    P("cyl", root, "Rock_SlateDark", loc=(0, 0, 0.1), rot=(0, 0, R(30)), size=(3.0, 3.0, 0.2), segs=6, bevel=0.04)
+    P("cyl", root, "Rock_SlateTop", loc=(0, 0, 0.206), rot=(0, 0, R(30)), size=(2.88, 2.88, 0.012), segs=6, bevel=0)
+    for i in range(6):
+        vein(root, 0, 0, 0, face(i), 1.5 * APO, 0.03, 0.17, 0.08 if i % 2 else -0.08)
+    h = 0.45
+    bundle(root, 0, 0, h - 0.2, z0=0.2, core_r=1.12, n=16, ring_r=1.08, col_r=0.2,
+           drops=(0, 0.06, 0, 0.1, 0.03, 0, 0.08, 0.04), veins=(1, 8))
+    pad(root, h, 1.25)
+    return root
+
 # --------------------------------------------------------------------------- M3 data sky
 CLOUD_MATS = ("Cloud_Body", "Cloud_Top", "Cloud_Rim")
 
@@ -609,6 +685,10 @@ MAP_ASSETS = [
     ("IslandEdge_Straight",   lambda: edge_straight("IslandEdge_Straight", 4),   "Ground"),
     ("IslandEdge_Straight_B", lambda: edge_straight("IslandEdge_Straight_B", 11), "Ground"),
     ("IslandEdge_Corner",     edge_corner,         "Ground"),
+    # M5
+    ("Platform_Pillar",  platform_pillar,  "Rocks"),
+    ("Platform_Cluster", platform_cluster, "Rocks"),
+    ("Platform_Mesa",    platform_mesa,    "Rocks"),
     # M3
     ("Cloud_Large",    lambda: cloud_bank("Cloud_Large", 12.0, 6.0, 1.1, 9, 3),  "Background"),   # M3b banks
     ("Cloud_Medium",   lambda: cloud_bank("Cloud_Medium", 7.0, 4.0, 0.8, 6, 7),  "Background"),

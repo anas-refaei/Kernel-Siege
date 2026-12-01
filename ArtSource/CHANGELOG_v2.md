@@ -2,14 +2,14 @@
 
 ## MAP ART
 
-**Status: finished (tag `art-map-final`).** Branch `map-art` (based on `art-final`, not pushed). Art only –
+**Status: finished (tag `art-map-final`), extended by M5 (tag `art-map-m5`, waiting for review).** Branch `map-art` (based on `art-final`, not pushed). Art only –
 nothing was copied into `Assets/`, no C# was changed, the original/v2 scripts and `exports_v2` were not modified.
 Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Background/`, the level data
 `ArtSource/maps/level1_power_on.json`, and preview images in `ArtSource/previews_map/`.
 
 **Versions and tags** (each step: one commit, a local lightweight tag, a snapshot folder `ArtSource/versions/<name>/`
 – git-ignored, re-create with `python versions_map.py save <name> --commit <tag>` – and a column in
-`versions/_ChooseSheet.png`, now 51 models × 18 versions)
+`versions/_ChooseSheet.png`, now 54 models × 19 versions)
 
 | Step | Version folder | Tag | Commit | Content |
 |---|---|---|---|---|
@@ -20,13 +20,14 @@ Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Bac
 | M3 | `map_m3_sky` | `art-map-m3` | `99e018c` | data sky: clouds L/M/S, data mote/streak, far island, server spire, `Sky_DataNight.png`; screen-space background placement |
 | M3b | `map_m3b_sky` | `art-map-m3b` | `b39e5d8` | soft flat cloud banks, calmer layout (fewer banks, 4 dim streaks), navy `Fog_Vignette.png` over the far background |
 | M4 | `map_m4_level1` | `art-map-m4` | `ad10a6b` | Level 1 "Power On": 16 × 10 island, 36-tile road, 7 platform spots, `maps/level1_power_on.json`, 4 renders + size report |
-| final | – | `art-map-final` | (tag) | this section: models + anchors, JSON format, checklist, C# work list |
+| final | – | `art-map-final` | `c5a1fee` | this section: models + anchors, JSON format, checklist, C# work list |
+| M5 | `map_m5_platforms` | `art-map-m5` | (tag) | wide platforms with a tintable `PadGlow` pad; Level 1 v2 (20 × 12, 46-tile road) with a closer pan camera + overview; `maps/level1_power_on_v2.json` |
 
 **All map models** (FBX, 1 unit = 1 Unity unit, front = Unity +Z, node rotations 0, same export settings as v2)
 
 | Folder | Models | Origin / anchors |
 |---|---|---|
-| `Rocks/` | `Rock_Pillar`, `Rock_Cluster`, `Rock_Mesa` (platforms); `Rock_Broken`, `Rock_Pebbles` (decoration) | ground; platforms have `SlotAnchor` (Pillar 0.562, Cluster 0.712, Mesa 0.512) = TowerSlot origin |
+| `Rocks/` | `Rock_Pillar`, `Rock_Cluster`, `Rock_Mesa` (M1 platforms); `Rock_Broken`, `Rock_Pebbles` (decoration); **M5:** `Platform_Pillar`, `Platform_Cluster`, `Platform_Mesa` | ground; M1 platforms have `SlotAnchor` (Pillar 0.562, Cluster 0.712, Mesa 0.512) = TowerSlot origin; M5 platforms have `BuildAnchor` on the pad (0.56 / 0.78 / 0.51) = tower origin, and the child `PadGlow` |
 | `Road/` | `PathTile_Straight`, `PathTile_Corner_L/R`, `PathTile_Merge_L/R` | tile centre, top at 0 (place at `TileY` 0.04); in/out sides below |
 | `Ground/` | `GroundTile_A/B/C` (2 × 2), `IslandEdge_Straight`, `IslandEdge_Straight_B`, `IslandEdge_Corner` | ground tile centre, top 0; edges: on the edge line / corner point at ground level |
 | `Background/` | `Cloud_Large/Medium/Small`, `FX_DataMote`, `FX_DataStreak`, `BG_FarIsland`, `BG_ServerSpire`; textures `Sky_DataNight.png`, `Sky_DataNight_Panorama.png`, `Fog_Vignette.png`, `Fog_Vignette_Playback.png` | clouds/mote: centre; streak: head (front = +Z); far island: top centre; spire: foot |
@@ -195,6 +196,47 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 * Level 1: corners turn the right way with the `dir_in` rule; enemies (≈ 29–41 px) stay readable, with zoom.
 * Fog overlay sits under the island (not over it) and lines up with the Playback focus.
 * Imported map FBX get the usual `KernelSiegeModelPostprocessor` settings (bake axis conversion).
+* M5: `PadGlow` is its own renderer and the tint reaches it (and not the rock); tinted pads stay below the
+  road arrows in brightness with bloom.
+
+**M5 – wide platforms and Level 1 v2** (`blender/level_map_v2.py`, data `ArtSource/maps/level1_power_on_v2.json`;
+the M4 level and its JSON are kept unchanged)
+
+| Model | Footprint | Pad (hex corner radius / across flats) | Pad top = `BuildAnchor` |
+|---|---|---|---|
+| `Platform_Pillar` | 2.67 × 2.76 | 1.25 / 2.17 | 0.56 |
+| `Platform_Cluster` | 2.81 × 2.86 (+ three lower outer columns) | 1.30 / 2.25 | 0.78 |
+| `Platform_Mesa` | 2.98 × 2.62 (low step 0.2 + pillar) | 1.25 / 2.17 | 0.51 |
+
+* Same hex-basalt style as M1 (shaded columns, dim veins, base shards). The pad = dark `KS_Pad_Plate` + darker
+  `KS_Pad_Inset` + the separate child **`PadGlow`** (border band, inner ring around the tower base, six corner
+  ticks) with **`KS_Glow_Pad`** – neutral white, dim (base 0.2, emission 0.18) for an empty pad. A tower base
+  (1.43) leaves ≈ 0.37–0.4 of free pad on every flat side. Towers stand **on the pad** (`BuildAnchor`); no
+  `TowerSlot` is needed.
+* **Tint** (Unity, `MaterialPropertyBlock` on `PadGlow`): `_BaseColor` = tower colour × 0.5, `_EmissionColor` =
+  tower colour × 1.6, tower colours = the v2 glow colours (Sentinel 0, 0.06, 1 · Sniper 0, 1, 0.04 · Finisher
+  1, 0.05, 0 · Guardian 1, 0.5, 0 · Carousel 1, 0.92, 0.78 – linear). Renders: `_Pads_Tinted_CloseUp.png`,
+  `_Pads_Tinted_GameCamera.png` (all 5 colours with their towers + one empty pad).
+* **Level 1 v2:** island 20 × 12 (x −0.5..19.5, z −0.5..11.5), road **46 tiles** in three columns (gate (1, 11.15)
+  top-left → x = 1 down → bottom turn → x = 7 up → top turn → x = 13 down → +X run → vault (16.55, 1)).
+  7 spots, ≥ 0.51 from the road (M4: 0.14): 1 Pillar near the gate, **2 Cluster** inside the first curve,
+  3 Pillar between columns 1–2, **4 Mesa** inside the second curve, 5 Pillar between columns 2–3,
+  6 Pillar beside column 3, **7 Cluster** near the vault. Preview: towers on 1–5 and 7 (all 5 types), spot 6 empty,
+  8 enemies with rings.
+* **Cameras** (Playback focus): **start/closer camera** ortho **6.26** – 65 % of the island inside the focus,
+  the rest by panning (`_Level1v2_GameCamera_Close.png`); **overview** = `Frame()` fit, ortho **15.37** – the
+  zoom-out limit (`_Level1v2_Overview.png`). For comparison: M4 12.99, today's board 7.65.
+* **Sizes at 1920 × 1080:** closer camera **Scout ≈ 79–85 px**, **Swarm ≈ 60–61 px** on screen (bodies 50 / 43 px
+  across); overview Scout ≈ 32–34 px, Swarm ≈ 25 px.
+* **Tallest point** (no slot any more): preview 2.49 (spot 7 Cluster + Sentinel), worst case **2.59**
+  (Cluster pad + Guardian).
+* **Occlusion** (`_Level1v2_Occlusion.png`, same ray casts as M4): preview towers – 43 of 46 tiles fully
+  visible; tiles 20 and 21 2 % each (one edge sample under the spot-5 Sniper's long barrel), tile 45 6 % (vault
+  body); tallest tower on all 7 platforms – 45 of 46, only the 6 % at the vault mouth. No platform or
+  decoration hides the road.
+* Top-down: `_Level1v2_TopDown.png` (grid, coordinates, road order 0–45, spots, gate/vault).
+* JSON v2 (`"format": "kernel-siege-level/2"`): like v1, plus `platforms[].build_anchor_y` (instead of
+  slot anchors), `pad_tint`, and `camera.start` / `camera.overview` / `camera.zoom_limits` / `camera.pan_clamp`.
 
 **Level JSON format** (`ArtSource/maps/level1_power_on.json`, `"format": "kernel-siege-level/1"`)
 
@@ -236,7 +278,17 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
    the zoom changes a lot). Drift clouds, motes and streaks slowly along +X (≈ 0.05–0.1 units/s, small
    per-item variation), wrap them past the frame + 3 units; streaks face their drift (`LookRotation`).
    If the clouds look too light under the Trilight ambient, add navy fog or a darker background ambient.
-5. Still open from the v2 FINAL list below: enemy rings, per-tower projectiles, the Carousel / Round Robin
+5. **Pad tinting (M5):** when a tower is built on a spot, set a `MaterialPropertyBlock` on the platform's
+   `PadGlow` renderer (`_BaseColor` = tower colour × 0.5, `_EmissionColor` = tower colour × 1.6, see
+   `pad_tint` in the v2 JSON); clear it when the tower is removed (dim neutral = free spot). Optional: pulse it
+   while the tower fires, or brighten it on hover/selection. M5 platforms need no `TowerSlot`: the tower goes
+   on the platform's `BuildAnchor`.
+6. **Pan/zoom for the bigger map (M5):** start at `camera.start` (ortho 6.26 for v2), zoom with the mouse wheel
+   between `zoom_limits` (≈ 4.7 … 15.4 = the overview fit), drag to pan in the camera's right/up plane; clamp
+   the look-at so the Focus rectangle never shows more than ≈ 2 units beyond the island rectangle (project the
+   island corners like `Frame()` and limit the offset per axis); smooth with the existing `Frame()` lerp. The
+   background items are placed for the overview, so they cover every pan position.
+7. Still open from the v2 FINAL list below: enemy rings, per-tower projectiles, the Carousel / Round Robin
    tower, `FX_Bomb`, the throw-arm swing.
 
 ---

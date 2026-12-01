@@ -133,6 +133,96 @@ def level1(fog):
             label(g, txt, (16, y), 15, (150, 160, 175)); y += 22
         save(g, "_Level1_Occlusion.png")
 
+def level1_v2(fog):
+    """M5 compositions from level_map_v2.py's raw renders and ArtSource/maps/level1_power_on_v2.json."""
+    import json
+    jp = os.path.join(HERE, "..", "maps", "level1_power_on_v2.json")
+    if not os.path.exists(jp):
+        return
+    L = json.load(open(jp, encoding="utf-8"))
+    fogp = os.path.join(HERE, "..", "exports_map", "Background", "Fog_Vignette_Playback.png")
+    sizes = os.path.join(RAW, "l2_sizes.json")
+    S = json.load(open(sizes)) if os.path.exists(sizes) else None
+    views = {}
+    for name, out, title in (("l2_close", "_Level1v2_GameCamera_Close.png", "closer start camera"), ("l2_overview", "_Level1v2_Overview.png", "full-map overview (zoom-out limit)")):
+        far, near = os.path.join(RAW, name + "_far.png"), os.path.join(RAW, name + "_near.png")
+        if not (os.path.exists(far) and os.path.exists(near)):
+            continue
+        g = stack(far, fogp, near); views[name] = g.copy()
+        d = ImageDraw.Draw(g)
+        fx0, fy0, fx1, fy1 = 450, 108, 1920 * 0.99, 1080 - 310
+        for x in range(int(fx0), int(fx1), 24):
+            d.line([(x, fy0), (x + 12, fy0)], fill=(90, 110, 130)); d.line([(x, fy1), (x + 12, fy1)], fill=(90, 110, 130))
+        for y in range(int(fy0), int(fy1), 24):
+            d.line([(fx0, y), (fx0, y + 12)], fill=(90, 110, 130)); d.line([(fx1, y), (fx1, y + 12)], fill=(90, 110, 130))
+        cam = L["camera"]["start" if name == "l2_close" else "overview"]
+        label(g, "Level 1 \"Power On\" v2 (20 x 12, M5 platforms) - %s, 1920x1080, Playback focus dashed" % title, (16, 12), 20)
+        sub = "ortho size %.2f" % cam["orthographic_size"]
+        if name == "l2_close":
+            sub += "  -  %.0f%% of the island inside the focus, pan for the rest" % (100 * cam["island_coverage_in_focus"])
+            if S:
+                sub += "  -  Scout %.0f-%.0f px, Swarm %.0f px on screen" % (min(S["Enemy_Scout"]["close_on_screen_px"].values()),
+                       max(S["Enemy_Scout"]["close_on_screen_px"].values()), max(S["Enemy_Swarm"]["close_on_screen_px"].values()))
+        else:
+            sub += "  (M4: 12.99, today's board 7.65)  -  46-tile road, 7 platform spots (6 with towers, tinted pads)"
+        label(g, sub, (16, 40), 15, (150, 160, 175))
+        save(g, out)
+    top = os.path.join(RAW, "l2_top.png")
+    if os.path.exists(top):
+        im = Image.new("RGBA", (2300, 1500), (12, 18, 34, 255)); im.alpha_composite(Image.open(top).convert("RGBA"))
+        img = im.convert("RGB"); d = ImageDraw.Draw(img)
+        P = lambda x, z: ((x + 2) * 100, (13 - z) * 100)
+        g = L["grid"]["island_rect"]
+        for k in range(L["grid"]["width"] + 1):
+            x = g["x_min"] + k; d.line([P(x, g["z_min"]), P(x, g["z_max"])], fill=(70, 90, 105), width=1)
+        for k in range(L["grid"]["height"] + 1):
+            z = g["z_min"] + k; d.line([P(g["x_min"], z), P(g["x_max"], z)], fill=(70, 90, 105), width=1)
+        for x in range(L["grid"]["width"]):
+            label(img, str(x), (P(x, 0)[0] - 6, P(0, -0.5)[1] + 8), 16, (150, 160, 175))
+        for z in range(L["grid"]["height"]):
+            label(img, str(z), (P(-0.5, z)[0] - 30, P(0, z)[1] - 9), 16, (150, 160, 175))
+        for t in L["road"]["waypoints"]:
+            cx, cy = P(t["x"], t["z"])
+            d.rectangle([cx - 15, cy - 11, cx + 15, cy + 11], fill=(10, 16, 28))
+            label(img, str(t["i"]), (cx - (5 if t["i"] < 10 else 10), cy - 10), 16, (110, 230, 255))
+        for p_ in L["platforms"]:
+            cx, cy = P(p_["position"][0], p_["position"][2])
+            d.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=(255, 200, 90), outline=(20, 20, 20), width=2)
+            label(img, str(p_["spot"]), (cx - 6, cy - 12), 22, (20, 20, 30))
+            label(img, p_["rock"].replace("Platform_", ""), (cx - 26, cy + 24), 14, (255, 220, 150))
+        for key, text in (("gate", "GATE"), ("vault", "VAULT")):
+            cx, cy = P(L[key]["position"][0], L[key]["position"][2])
+            d.rectangle([cx - 34, cy - 14, cx + 34, cy + 14], fill=(255, 90, 160) if key == "gate" else (90, 255, 170))
+            label(img, text, (cx - 27, cy - 11), 18, (20, 20, 30))
+        label(img, "Level 1 v2 from above - 20 x 12 tile grid with coordinates, road order 0..%d gate -> vault, platform spots 1-7" % (L["road"]["length"] - 1), (16, 10), 18)
+        label(img, "wide M5 platforms (pad tinted with the tower colour; spot 6 empty = dim neutral)", (16, 36), 15, (150, 160, 175))
+        save(img, "_Level1v2_TopDown.png")
+    oj = os.path.join(RAW, "l2_occlusion.json")
+    if "l2_overview" in views and os.path.exists(oj):
+        O = json.load(open(oj)); g = views["l2_overview"]; d = ImageDraw.Draw(g)
+        for t in O["preview"]["tiles"]:
+            for x, y, hid in t["samples"]:
+                d.ellipse([x - 1.4, y - 1.4, x + 1.4, y + 1.4], fill=(255, 60, 60) if hid else (60, 230, 110))
+        label(g, "Level 1 v2 occlusion check (overview camera): green = road sample visible, red = hidden behind a platform/tower/deco/gate/vault", (16, 12), 18)
+        y = 40
+        for key in ("preview", "worst"):
+            r = O[key]; hidden = [t for t in r["tiles"] if t["hidden_pct"] > 0]
+            txt = "%s: %d of %d tiles fully visible" % (r["label"], len(r["tiles"]) - len(hidden), len(r["tiles"]))
+            if hidden:
+                txt += "; " + ", ".join("tile %d (%d,%d) %.1f%% by %s" % (t["i"], t["x"], t["z"], t["hidden_pct"], "/".join(t["by"])) for t in hidden)
+            label(g, txt, (16, y), 15, (150, 160, 175)); y += 22
+        save(g, "_Level1v2_Occlusion.png")
+    sky = os.path.join(HERE, "..", "exports_map", "Background", "Sky_DataNight.png")
+    for raw, out, title, sub in (("l2_pads_game.png", "_Pads_Tinted_GameCamera.png", "M5 pads at the closer game camera (100%)",
+                                  "PadGlow tinted with the tower colour: Sentinel blue | Sniper green | Finisher red-orange | Guardian gold | Carousel ivory | empty pad = dim neutral"),
+                                 ("l2_pads_close.png", "_Pads_Tinted_CloseUp.png", "M5 wide platforms with tinted pads - close-up",
+                                  "Platform_Pillar, Platform_Cluster, Platform_Mesa; tower on the pad's BuildAnchor, clear space around the tower base")):
+        p = os.path.join(RAW, raw)
+        if os.path.exists(p):
+            b = Image.open(sky).convert("RGBA").resize((1920, 1080)); b.alpha_composite(Image.open(p).convert("RGBA"))
+            c = b.convert("RGB"); label(c, title, (16, 12), 20); label(c, sub, (16, 40), 15, (150, 160, 175))
+            save(c, out)
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(RAW, "rocks_game.png")
@@ -191,6 +281,7 @@ def main():
             label(c, title, (16, 12), 22); label(c, sub, (16, 42), 16, (150, 160, 175))
             save(c, out)
     level1(fog)
+    level1_v2(fog)
     tops = [os.path.join(RAW, "top_" + d[0] + ".png") for d in ROAD_DOC]
     if all(os.path.exists(t) for t in tops):
         cw, head, foot = 420, 70, 92
