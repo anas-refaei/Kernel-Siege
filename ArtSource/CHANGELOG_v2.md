@@ -1,5 +1,82 @@
 # Kernel Siege – Art v2 changelog
 
+## FINAL (tag `art-final`)
+
+**Chosen version: `step4_projectiles` (tag `art-step4`, commit `fd228fa`) for every model.**
+`ArtSource/exports_v2/` is the final set: all 28 FBX files are byte-identical to
+`versions/step4_projectiles/`. Nothing has been copied into `Assets/` yet.
+
+### Replacements – 19 models (swap by overwriting the `.fbx`, keep the existing `.meta`)
+
+| Folder | Models | Changed in v2? |
+|---|---|---|
+| `Towers/` | `Tower_Sentinel`, `Tower_Sniper`, `Tower_Finisher`, `Tower_Guardian` | Yes – new bases, silhouettes, colours, `<Tower>_Core` |
+| `Enemies/` | `Enemy_Swarm`, `Enemy_Scout`, `Enemy_Carrier`, `Enemy_Tank`, `Enemy_Boss` | Yes – readability, colours, `Crystal_1..N` |
+| `World/` | `DataVault`, `SpawnPortal`, `TowerSlot`, `PathTile`, `GroundTile`, `Deco_Rocks`, `Deco_Pylon` | No (re-exported, same design) |
+| `Items/` | `Crystal` | No |
+| `FX/` | `FX_Bolt`, `FX_RangeRing` | No |
+
+These work with today's code: all names, anchors and pivots the C# uses are kept (only the Sniper's
+`TurretPivot` is higher and the Finisher's `Gyro` moved – both are read by position). Swap steps:
+"Final swap, step by step" below.
+
+### New – 9 models (copy in as new files; need C# work before they appear in the game)
+
+| Folder | Models |
+|---|---|
+| `Towers/` | `Tower_Carousel` (Round Robin) |
+| `FX/` | `FX_Bomb`, `FX_Bolt_Sentinel`, `FX_Beam_Sniper`, `FX_Tracer_Finisher`, `FX_Shard_Guardian`, `FX_EnemyRing`, `FX_EnemyRing_Tank`, `FX_EnemyRing_Boss` |
+
+### C# work needed to use the new models (not implemented)
+
+1. **Enemy rings tinted per enemy colour**
+   * `KernelSiegeArt.cs`: add fields `EnemyRing`, `EnemyRingTank`, `EnemyRingBoss` and their paths in
+     `EditorFill` (`FX/FX_EnemyRing`, `FX/FX_EnemyRing_Tank`, `FX/FX_EnemyRing_Boss`); add
+     `Ring(EnemyPreset)`: Swarm/Scout/Carrier → `EnemyRing`, Tank → `EnemyRingTank`, Boss → `EnemyRingBoss`.
+   * `KernelSiegeBoard.Build`: for each enemy, spawn `art.Ring(EnemyCatalog.Classify(p))`.
+     Tint it with `KsColors.Enemy(p.Id)` (the Gantt/table colour) on **both** `_BaseColor` and
+     `_EmissionColor` – use a `MaterialPropertyBlock` so no material copies are needed.
+   * Keep the ring at the enemy's **ground** position (a sibling of the enemy or a child of the enemy
+     root, **not** of `VisualRoot`, which bobs). Show/hide it with the enemy in `KernelSiegeBoard.Show`
+     (hidden when NotArrived/Destroyed; it follows the enemy to the vault).
+2. **Per-tower projectiles**
+   * `KernelSiegeArt.cs`: fields `BoltSentinel`, `BeamSniper`, `TracerFinisher`, `ShardGuardian`,
+     `Bomb` (+ paths in `EditorFill`) and `Projectile(SchedulingAlgorithm)`:
+     FCFS → `FX_Bolt_Sentinel`, SJF → `FX_Beam_Sniper`, SRTF → `FX_Tracer_Finisher`,
+     Priority → `FX_Shard_Guardian`, RoundRobin → `FX_Bomb`; fall back to `Bolt` if a field is empty.
+   * `KernelSiegeBoard.Show`: instantiate `art.Projectile(towerAlgorithm)` instead of `art.Bolt`;
+     skip the `TintBolts` / `boltMaterials` step for these (their colour is baked in). `BoltFx` stays
+     as it is (it already flies any prefab muzzle → target with `LookRotation`).
+3. **Carousel tower (needs the Round Robin algorithm – not written yet)**
+   * Algorithm: `GameTypes.cs` add `SchedulingAlgorithm.RoundRobin`; `SchedulerEngine` add a
+     time-quantum scheduler (FIFO ready queue, run at most *q* turns, then move to the back; define
+     and document whether a process arriving on the same turn a quantum expires goes before or after
+     the preempted one); `SchedulerFactory`; a quantum setting (default e.g. 2); self-tests with a
+     hand-calculated example. `CampaignSimulator` if the Campaign should allow it.
+   * Game/UI: `TowerInfo` (name "Carousel", rule text, "Preemptive (quantum q)"), `KsColors.Tower`
+     (ivory), `KernelSiegeArt.Tower` (RoundRobin → `Tower_Carousel`), `AllAlgorithms` and all 4-column
+     layouts in `KernelSiegeGame.Trials.cs` / `.Lab.cs` (tabs, comparison table, Gantt rows, bar chart,
+     CSV), `GAME_MODES.md`. The proposal requires four algorithms; Round Robin is a bonus.
+   * Quantum pips: find `Pip_1..Pip_5` (`TowerView.Find`) and light as many as turns left in the
+     current quantum. The replay frames do not carry this yet: add it to `TurnSnapshot` (or derive it
+     from the Gantt segment) in `SingleTowerReplay`.
+4. **`FX_Bomb`**
+   * Comes with item 2 (`Projectile(RoundRobin)`). It hits one enemy for exactly 1 damage per turn –
+     no splash. Optional cosmetic: a small arc in `BoltFx` for the bomb (height offset on a sine).
+5. **Throw-arm swing**
+   * `TowerView.Bind`: find `ThrowArm` (child of `TurretPivot`, pivot at the shoulder). On `Fire()`,
+     rotate its local X back then forward over ~0.25 s and return (same timing idea as `recoil`).
+     `MuzzlePoint` is inside `ThrowArm`, so the projectile starts at the hand if it is spawned after
+     the swing (or read `MuzzlePosition` at release).
+   * Note: the held bomb is part of `ThrowArm_Mesh`, so it cannot be hidden on its own while the
+     thrown bomb flies. If that is wanted, the art needs a small follow-up (split it into a
+     `HeldBomb` child).
+
+Optional, no new models needed: pulse `<Tower>_Core` while firing (it already dims when idle);
+show exactly `priority` crystals in `EnemyView.Bind` by enabling `Crystals/Crystal_1..priority`.
+
+---
+
 ## Handoff summary (read this first)
 
 **Where things are:** branch `art-v2` (not pushed). Every step is a commit + a local lightweight tag
