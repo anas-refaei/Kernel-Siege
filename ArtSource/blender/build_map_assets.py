@@ -58,13 +58,20 @@ def reset():
     mat("Rock_Slate",    (0.068, 0.078, 0.098), 0.05, 0.80)   # darker than gameplay pieces
     mat("Rock_SlateTop", (0.112, 0.126, 0.150), 0.05, 0.72)
     mat("Rock_SlateDark",(0.042, 0.050, 0.066), 0.05, 0.84)
+    mat("Rock_Slate2",   (0.060, 0.072, 0.094), 0.05, 0.82)   # m1b: close slate shades per column
+    mat("Rock_Slate3",   (0.076, 0.084, 0.102), 0.05, 0.78)
+    mat("Glow_Shard",    (0.00, 0.75, 1.00), 0.0, 0.1, emit=(0.00, 0.75, 1.00), strength=1.3)   # dim crystal shards
     mat("Glow_Vein",     (0.00, 0.70, 1.00), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=1.6)   # calm, hue-safe cyan
 
 # --------------------------------------------------------------------------- hex basalt helpers
+SHADES = ("Rock_Slate", "Rock_Slate2", "Rock_Slate3")
+
 def column(parent, x, y, h, r, top=True, z0=0.0, tilt=(0.0, 0.0), turn=0.0):
-    """One hex basalt column standing on z0 (r = corner radius). Optional lighter flat top cap."""
+    """One hex basalt column standing on z0 (r = corner radius). Optional lighter flat top cap.
+    m1b: the side colour is one of three close slate shades, chosen from the position (repeatable)."""
     rot = (tilt[0], tilt[1], R(30) + turn)
-    P("cyl", parent, "Rock_Slate", loc=(x, y, z0 + h / 2), rot=rot, size=(2 * r, 2 * r, h), segs=6, bevel=min(0.03, r * 0.12))
+    shade = SHADES[int(abs(x * 7.3 + y * 3.1 + h * 11.0) * 10) % 3]
+    P("cyl", parent, shade, loc=(x, y, z0 + h / 2), rot=rot, size=(2 * r, 2 * r, h), segs=6, bevel=min(0.03, r * 0.12))
     if top and h > 0.08:
         up = Matrix.Rotation(tilt[0], 3, 'X') @ Matrix.Rotation(tilt[1], 3, 'Y') @ Vector((0, 0, h / 2 + 0.006))
         P("cyl", parent, "Rock_SlateTop", loc=(x + up.x, y + up.y, z0 + h / 2 + up.z), rot=rot,
@@ -82,6 +89,12 @@ def vein(parent, x, y, z, face_angle, apothem, z1, z2, jog=0.0, width=0.016):
     qx, qy = px + tx * jog, py + ty * jog
     P("box", parent, "Glow_Vein", loc=(qx, qy, (zm + z2) / 2), rot=(0, 0, face_angle), size=(0.008, width, z2 - zm), bevel=0)
     P("box", parent, "Glow_Vein", loc=(qx, qy, z2), rot=(0, 0, face_angle), size=(0.01, width * 2.2, width * 2.2), bevel=0)
+    # m1b: circuit branch - a short sideways line from the lower half, ending in a small glowing dot
+    side = -1 if jog > 0 else 1
+    bz = z1 + (zm - z1) * 0.55
+    bl = 0.06
+    P("box", parent, "Glow_Vein", loc=(px + tx * side * bl / 2, py + ty * side * bl / 2, bz), rot=(0, 0, face_angle), size=(0.008, bl, width * 0.8), bevel=0)
+    P("box", parent, "Glow_Vein", loc=(px + tx * side * bl, py + ty * side * bl, bz), rot=(0, 0, face_angle), size=(0.01, width * 1.8, width * 1.8), bevel=0)
 
 def face(i):
     """Angle of the i-th side face of a hex column made with column(). Blender's hex has its corners at
@@ -98,10 +111,24 @@ def bundle(parent, x, y, h, z0=0.0, core_r=0.74, n=12, ring_r=0.8, col_r=0.2, dr
     for i in range(n):
         a = 2 * math.pi * i / n + R(7)
         cx, cy = x + math.cos(a) * ring_r, y + math.sin(a) * ring_r
-        hh = h - drops[i % len(drops)]
-        column(parent, cx, cy, hh, col_r, z0=z0, turn=a)
-        if i in veins:
-            vein(parent, cx, cy, 0, a, col_r * 0.95, z0 + 0.05, z0 + hh - 0.06, 0.0, 0.014)
+        drop = drops[i % len(drops)]
+        hh = h - drop
+        # m1b: lower rim columns lean slightly outward (full-height ones stay straight: flat slot top)
+        lean = R(4 + (i * 3) % 5) if drop > 0 else 0.0
+        column(parent, cx, cy, hh, col_r, z0=z0, turn=a, tilt=(-math.sin(a) * lean, math.cos(a) * lean))
+        if i in veins or (drop == 0 and i % 4 == 2):
+            vein(parent, cx, cy, 0, a, col_r * 0.95, z0 + 0.05, z0 + hh - 0.06, 0.04 if i % 2 else -0.04, 0.012)
+    if z0 == 0.0:
+        shards(parent, x, y, ring_r + col_r + 0.06)
+
+def shards(parent, x, y, radius, count=3, seed=0):
+    """m1b: a few tiny dim cyan crystal shards at the base of a rock (never on the platform top)."""
+    for k in range(count):
+        a = R(35 + 120 * k + seed * 17)
+        sx, sy = x + math.cos(a) * radius, y + math.sin(a) * radius
+        for j, (dx, dy, s, lean) in enumerate(((0, 0, 0.09, 12), (0.06, 0.03, 0.06, -18), (-0.04, 0.05, 0.05, 25))):
+            P("gem", parent, "Glow_Shard", loc=(sx + dx, sy + dy, s * 0.45), rot=(R(lean), R(lean * 0.5), a),
+              size=(s * 0.45, s * 0.45, s), smooth=False, n=5)
 
 PLATFORM_R = 0.92          # corner radius of a platform top: flats 1.59 > TowerSlot footprint 1.43
 
