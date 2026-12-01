@@ -98,6 +98,25 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
 * All `Bright` materials contain `Glow` in the name, so `TowerView` dims them when the tower is idle.
 * Turrets still scaled about their pivots (×1.10–1.12); `MuzzlePoint` is at each barrel tip.
 
+### Step 2 – Glowing tower cores (+ Sniper height fix)
+* One glowing core per tower, as a **separate child object** with its own material, placed where
+  the game camera sees it:
+
+  | Object | Parent | Material | Where |
+  |---|---|---|---|
+  | `Sentinel_Core` | `TurretPivot` | `KS_Glow_Core_Sentinel` (blue) | glowing panel on top of the housing, in a dark frame |
+  | `Sniper_Core` | `Base` | `KS_Glow_Core_Sniper` (green) | fat energy cell in the mast (0.28 × 0.48), caged by the struts |
+  | `Finisher_Core` | `TurretPivot` | `KS_Glow_Core_Finisher` (red-orange) | reactor disc on top of the ball turret (replaces the 3 glow slats) |
+  | `Guardian_Core` | `TurretPivot` | `KS_Glow_Core_Guardian` (gold) | glowing orb at the foot of the crown, the crystal rises out of it |
+
+  Cores under `TurretPivot` turn with the turret. All core materials contain `Glow`, so the existing
+  `TowerView` already dims them when the tower is idle (empty ready queue) – no code change.
+  Colours follow the saturation rule (no clipping to cyan/yellow).
+* **Sniper height**: antenna shortened to a stub and the scope lowered slightly. Model height
+  1.835 → **1.739**; standing on the tower slot (+0.255) its top is **1.994** in the game.
+  (Last step's estimate of "about 2.1" for the model was wrong; it was 1.835.)
+* The v2 build now prints every model's height and footprint.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
@@ -132,4 +151,9 @@ correct settings on their first import from `KernelSiegeModelPostprocessor`.
 
 ## New objects a programmer can use after the swap
 
-*(filled in as the steps are completed)*
+| Model | New child / material | Already used by the current code? |
+|---|---|---|
+| all 4 towers | `<Tower>_Core` + `KS_Glow_Core_<Tower>` | Yes: dimmed with the other `Glow` materials when idle. Find it with `TowerView.Find(tower, "Sentinel_Core")` to animate it separately. |
+| all 4 towers | `KS_Glow_<Tower>_Bright` (seams, tips), `KS_Hull_Step` | Bright glows dim when idle; nothing else needed. |
+
+*(more rows are added as the steps are completed)*

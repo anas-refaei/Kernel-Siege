@@ -138,6 +138,7 @@ def reset_scene():
     for k, (c, s, sb) in TOWER_GLOW.items():
         glow("Glow_" + k, c, s)
         glow("Glow_" + k + "_Bright", c, sb)       # name contains "Glow": dims when the tower is idle
+        glow("Glow_Core_" + k, c, sb)              # <Tower>_Core (step 2); "Glow" -> dimmed when idle
     make_mat("Hull_Step", (0.36, 0.40, 0.48), 0.6, 0.32)  # lighter upper base step (reads at game size)
 
     # aliens: glossy dark carapace + per-type glow
@@ -405,7 +406,9 @@ def tower_sentinel():
         P("cyl", pv, gb, loc=(x, -1.093, 0.21), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.012), segs=12, bevel=0)
     for i in range(4):  # FIFO queue lights on the back
         P("box", pv, gb if i == 0 else "Glow_CyanDim", loc=(-0.27 + i * 0.18, 0.47, 0.3), size=(0.12, 0.03, 0.09), bevel=0.008)
-    P("box", pv, "Hull_Mid", loc=(0, 0.1, 0.455), size=(0.4, 0.34, 0.05), bevel=0.012)
+    P("box", pv, "Hull_Dark", loc=(0, 0.1, 0.45), size=(0.46, 0.4, 0.05), bevel=0.012)          # core frame
+    P("box", pv, "Glow_Core_" + k, loc=(0, 0.1, 0.47), size=(0.36, 0.3, 0.05), bevel=0.01,
+      name="Sentinel_Core", join=False)                                                        # step 2 core
     P("sphere", pv, "Glow_Cyan", loc=(0, -0.26, 0.44), size=(0.13, 0.13, 0.09), segs=16)
     vent(pv, 0.0, -0.02, 0.442, 0.3)
     antenna(pv, -0.32, 0.32, 0.44, 0.32, gb)
@@ -421,10 +424,12 @@ def tower_sniper():
     base = tower_base(root, k, BASE_TOP + 0.06)
     top = 1.42
     P("cyl", base, "Hull_Dark", loc=(0, 0, (BASE_TOP + top) / 2), size=(0.15, 0.15, top - BASE_TOP), segs=12, bevel=0.01, taper=(0.75, 0.75))
-    for z in (0.72, 1.0, 1.26):
+    for z in (0.72, 1.26):
         P("cyl", base, gb, loc=(0, 0, z), size=(0.2, 0.2, 0.03), segs=16, bevel=0)
-    for i, a, x, y in ring_of(3, 0.14, R(90)):
-        P("box", base, "Hull_Mid", loc=(x, y, 0.8), rot=(0, 0, a), size=(0.045, 0.05, 0.7), taper=(0.4, 0.4), bevel=0.008)
+    P("cyl", base, "Glow_Core_" + k, loc=(0, 0, 0.99), size=(0.28, 0.28, 0.48), segs=16, bevel=0.012,
+      name="Sniper_Core", join=False)                                                          # step 2 core: fat energy cell
+    for i, a, x, y in ring_of(3, 0.19, R(90)):          # cage struts outside the core cell
+        P("box", base, "Hull_Mid", loc=(x, y, 0.85), rot=(0, 0, a), size=(0.045, 0.05, 0.8), taper=(0.5, 0.5), bevel=0.008)
     pv = E("TurretPivot", root, (0, 0, top), mesh_name="Turret")
     P("cyl", pv, "Trim", loc=(0, 0, -0.01), size=(0.24, 0.24, 0.06), segs=16, bevel=0.01)
     P("box", pv, paint, loc=(0, 0.08, 0.11), size=(0.26, 0.6, 0.22), taper=(0.7, 0.85), bevel=0.05, seg=3)
@@ -434,11 +439,11 @@ def tower_sniper():
     P("box", pv, gb, loc=(0, -0.86, 0.11), size=(0.045, 1.24, 0.035), bevel=0)
     P("box", pv, "Trim", loc=(0, -1.5, 0.11), size=(0.18, 0.09, 0.13), bevel=0.015)
     P("box", pv, "Trim", loc=(0, -0.3, 0.11), size=(0.17, 0.09, 0.13), bevel=0.012)
-    P("cyl", pv, "Trim", loc=(0, -0.1, 0.27), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.34), segs=12, bevel=0.008)
-    P("sphere", pv, gb, loc=(0, -0.27, 0.27), size=(0.08, 0.035, 0.08), segs=12)
+    P("cyl", pv, "Trim", loc=(0, -0.1, 0.24), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.34), segs=12, bevel=0.008)
+    P("sphere", pv, gb, loc=(0, -0.27, 0.24), size=(0.08, 0.035, 0.08), segs=12)
     for s in (-1, 1):
         P("box", pv, paint, loc=(s * 0.17, 0.32, 0.12), rot=(0, 0, s * R(-12)), size=(0.035, 0.32, 0.11), taper=(1, 0.5), shift=(0, 0.06), bevel=0.01)
-    antenna(pv, 0.07, 0.46, 0.21, 0.12, gb, tip=0.055)
+    antenna(pv, 0.07, 0.46, 0.2, 0.04, gb, tip=0.045)     # short stub: model height <= 1.75 (in game <= 2.0)
     E("MuzzlePoint", pv, (0, -1.55, 0.11))
     scale_group(pv, 1.1)
     return root
@@ -447,7 +452,7 @@ def tower_finisher():
     """SRTF - BIG GATLING: a red-orange ball turret with an oversized rotating barrel cluster."""
     k = "Finisher"; paint = "Paint_" + k; g = "Glow_" + k; gb = g + "_Bright"
     root = E("Tower_Finisher", mesh_name="Base_Mesh")
-    tower_base(root, k, 0.72)
+    base = tower_base(root, k, 0.72)
     gy = E("Gyro", root, (0, 0, 0.6), mesh_name="Gyro_Mesh")      # spins in Unity (preemption)
     P("torus", gy, gb, size=(1, 1, 1), R=0.42, r=0.03, segs=40, rseg=8)
     P("torus", gy, "Hull_Mid", rot=(R(20), 0, 0), R=0.49, r=0.02, segs=40, rseg=8)
@@ -459,8 +464,9 @@ def tower_finisher():
     for s in (-1, 1):
         P("cyl", pv, "Hull_Dark", loc=(s * 0.31, 0.08, 0.2), rot=(0, R(90), 0), size=(0.26, 0.26, 0.13), segs=20, bevel=0.015)
         P("cyl", pv, gb, loc=(s * 0.38, 0.08, 0.2), rot=(0, R(90), 0), size=(0.15, 0.15, 0.015), segs=20, bevel=0)
-    for i in range(3):
-        P("box", pv, gb, loc=(-0.08 + i * 0.08, 0.2, 0.43), size=(0.035, 0.18, 0.02), bevel=0.004)
+    P("cyl", pv, "Hull_Dark", loc=(0, 0.12, 0.405), size=(0.38, 0.38, 0.05), segs=24, bevel=0.01)      # reactor frame
+    P("cyl", pv, "Glow_Core_" + k, loc=(0, 0.12, 0.43), size=(0.3, 0.3, 0.06), segs=24, bevel=0.01,
+      name="Finisher_Core", join=False)                                                      # step 2 core: reactor on top
     for s in (-1, 1):
         antenna(pv, s * 0.13, 0.32, 0.33, 0.2, gb, tip=0.06)
     # oversized gatling
@@ -496,7 +502,8 @@ def tower_guardian():
     for i, a, x, y in ring_of(3, 0.2, R(90)):
         P("box", pv, paint, loc=(x * 1.1, y * 1.1 + 0.08, 0.6), rot=(0, 0, a), size=(0.1, 0.22, 0.56), taper=(0.35, 0.25), shift=(x * 0.18, y * 0.18), bevel=0.012)
         P("sphere", pv, gb, loc=(x * 1.28, y * 1.28 + 0.08, 0.885), size=(0.065, 0.065, 0.065), segs=10)   # on the fin tip
-    P("cyl", pv, "Trim", loc=(0, 0.08, 0.4), size=(0.3, 0.3, 0.05), segs=16, bevel=0.01)
+    P("sphere", pv, "Glow_Core_" + k, loc=(0, 0.08, 0.43), size=(0.3, 0.3, 0.3), segs=20,
+      name="Guardian_Core", join=False)                                                        # step 2 core
     P("gem", pv, "Crystal", loc=(0, 0.08, 0.72), size=(0.22, 0.22, 0.46), smooth=False)
     P("torus", pv, gb, loc=(0, 0.08, 0.66), R=0.2, r=0.018, segs=32, rseg=6)
     E("MuzzlePoint", pv, (0, -0.93, 0.24))
@@ -898,7 +905,9 @@ def main():
         root = build(name, fn, sub)
         p = export_fbx(root, os.path.join(FBX_ROOT, sub))
         exported.append(p)
-        print("[KS] exported", p, "objects:", len(descendants(root)))
+        lo_, hi_ = world_bounds(descendants(root))
+        print("[KS] exported", p, "objects:", len(descendants(root)), "height: %.3f" % hi_.z,
+              "footprint: %.2f x %.2f" % (hi_.x - lo_.x, hi_.y - lo_.y))
         if DO_RENDER:
             _, floor, cam = setup_render()
             render_asset(root, cam, floor, os.path.join(PREVIEW_DIR, root.name + ".png"))
