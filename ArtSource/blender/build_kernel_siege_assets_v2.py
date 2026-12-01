@@ -145,12 +145,16 @@ def reset_scene():
     make_mat("Alien_Shell", (0.180, 0.050, 0.270), 0.35, 0.22, coat=1.0)
     make_mat("Alien_Skin",  (0.050, 0.025, 0.080), 0.20, 0.45)
     make_mat("Alien_Bone",  (0.700, 0.660, 0.580), 0.10, 0.40)
+    # v2 step 6: lighter purple for enemy top surfaces (reads against the dark board), magenta rim glow
+    make_mat("Alien_ShellLight", (0.46, 0.15, 0.68), 0.30, 0.24, coat=1.0)
+    glow("Glow_EnemyRim", (1.00, 0.04, 0.80), 3.5)          # -> saturated magenta
+    # type accents, hue-safe (weak channel x strength <= ~0.3): v1 acid green / orange / red clipped to yellow/pink
     ENEMY_GLOW = {
-        "Scout":   (0.55, 1.00, 0.10),
-        "Swarm":   (1.00, 0.85, 0.10),
-        "Carrier": (1.00, 0.10, 0.75),
-        "Tank":    (1.00, 0.45, 0.05),
-        "Boss":    (1.00, 0.05, 0.12),
+        "Scout":   (0.08, 1.00, 0.00),    # acid green
+        "Swarm":   (1.00, 0.80, 0.00),    # yellow
+        "Carrier": (1.00, 0.00, 0.60),    # magenta
+        "Tank":    (1.00, 0.10, 0.00),    # orange
+        "Boss":    (1.00, 0.02, 0.06),    # red
     }
     for k, c in ENEMY_GLOW.items():
         glow("Glow_" + k, c, 3.5)
@@ -520,107 +524,128 @@ def enemy_root(name, hover, bar_z):
     E("LabelAnchor", root, (0, 0, bar_z + 0.15))
     return root, vr
 
-def enemy_scout():
-    g = "Glow_Scout"
-    root, vr = enemy_root("Enemy_Scout", 0.32, 0.7)
-    P("sphere", vr, "Alien_Shell", size=(0.22, 0.5, 0.15), segs=24)
-    P("cone", vr, "Alien_Shell", loc=(0, -0.3, 0), rot=(R(90), 0, 0), size=(0.12, 0.1, 0.18), r2=0.0, segs=12, bevel=0)
+def crystals(parent, loc, count, size, radius, halo=None, halo_r=0.0):
+    """Crystals group (shown when priority > 0) with every crystal as its own child Crystal_1..N."""
+    cr = E("Crystals", parent, loc, mesh_name="CrystalHalo")
+    if halo:
+        P("torus", cr, halo, R=halo_r, r=0.014, segs=32, rseg=6)
+    for i, a, x, y in ring_of(count, radius if count > 1 else 0.0, R(90)):
+        P("gem", cr, "Crystal", loc=(x, y, 0.0), rot=(R(8) * math.cos(a), R(8) * math.sin(a), a), size=size,
+          smooth=False, name="Crystal_%d" % (i + 1), join=False)
+    return cr
+
+# v2 step 6: every enemy readable at game-camera size: lighter top shells, exaggerated
+# signature parts (wings / guns / cargo / cannon / spikes) and brighter hue-safe glows.
+# Size still follows HP: Swarm < Scout < Carrier < Tank < Boss. Widths: small enemies <= 0.6.
+def enemy_swarm():
+    """HP 1 - an insect drone with big pale wings and bright yellow eyes. Width ~0.44."""
+    g = "Glow_Swarm"
+    root, vr = enemy_root("Enemy_Swarm", 0.32, 0.66)
+    P("sphere", vr, "Alien_ShellLight", loc=(0, -0.04, 0.0), size=(0.24, 0.24, 0.2), segs=20)
+    P("sphere", vr, "Alien_Shell", loc=(0, 0.15, -0.02), size=(0.18, 0.24, 0.16), segs=16)
+    P("box", vr, g, loc=(0, 0.15, 0.06), size=(0.13, 0.035, 0.02), bevel=0)               # glowing stripe
+    P("box", vr, g, loc=(0, 0.21, 0.045), size=(0.1, 0.03, 0.02), bevel=0)
     for s in (-1, 1):
-        # swept-back wings (tips point toward +Y = rear)
-        P("box", vr, "Alien_Skin", loc=(s * 0.16, 0.08, 0.0), rot=(0, s * R(-10), s * R(28)),
-          size=(0.22, 0.14, 0.025), bevel=0.008)
-        P("box", vr, g, loc=(s * 0.255, 0.135, 0.017), rot=(0, s * R(-10), s * R(28)), size=(0.05, 0.03, 0.02), bevel=0)
-    P("box", vr, "Alien_Skin", loc=(0, 0.14, 0.09), size=(0.025, 0.18, 0.1), taper=(1, 0.4), shift=(0, 0.06), bevel=0.006)
-    P("sphere", vr, g, loc=(0, -0.2, 0.04), size=(0.08, 0.07, 0.05), segs=16)
-    P("cone", vr, g, loc=(0, 0.27, 0), rot=(R(-90), 0, 0), size=(0.1, 0.1, 0.08), r2=0.4, segs=12, bevel=0)
+        P("sphere", vr, g, loc=(s * 0.065, -0.14, 0.035), size=(0.075, 0.06, 0.07), segs=12)   # big eyes
+        for t, ang in ((0, 22), (1, -12)):                                                 # pale wings
+            P("sphere", vr, "Alien_Bone", loc=(s * 0.13, -0.01 + t * 0.075, 0.1),
+              rot=(0, -s * R(18), s * R(ang)), size=(0.19, 0.075, 0.01), segs=12)
+        for t in (-0.06, 0.07):
+            P("cone", vr, "Alien_Skin", loc=(s * 0.1, t, -0.13), rot=(0, s * R(25), 0), size=(0.028, 0.028, 0.15), r2=0.1, segs=6, bevel=0)
+    P("cone", vr, g, loc=(0, 0.3, -0.03), rot=(R(-90), 0, 0), size=(0.06, 0.06, 0.1), r2=0.0, segs=8, bevel=0)   # stinger
     return root
 
-def enemy_swarm():
-    g = "Glow_Swarm"
-    root, vr = enemy_root("Enemy_Swarm", 0.3, 0.6)
-    P("sphere", vr, "Alien_Shell", loc=(0, -0.03, 0), size=(0.2, 0.2, 0.17), segs=20)
-    P("sphere", vr, "Alien_Skin", loc=(0, 0.12, -0.01), size=(0.15, 0.18, 0.13), segs=16)
+def enemy_scout():
+    """HP 2 - a swept-wing dart with twin forward guns and glowing wing edges. Width ~0.54."""
+    g = "Glow_Scout"
+    root, vr = enemy_root("Enemy_Scout", 0.34, 0.74)
+    P("sphere", vr, "Alien_ShellLight", size=(0.2, 0.58, 0.15), segs=24)
+    P("sphere", vr, "Alien_Shell", loc=(0, 0.04, -0.035), size=(0.16, 0.5, 0.1), segs=20)
+    P("cone", vr, "Alien_ShellLight", loc=(0, -0.34, 0), rot=(R(90), 0, 0), size=(0.12, 0.1, 0.2), r2=0.0, segs=12, bevel=0)
     for s in (-1, 1):
-        P("sphere", vr, g, loc=(s * 0.05, -0.12, 0.03), size=(0.05, 0.04, 0.05), segs=12)
-        for t, ang in ((0, 20), (1, -15)):
-            P("sphere", vr, "Alien_Bone", loc=(s * 0.1, 0.02 + t * 0.06, 0.07),
-              rot=(0, -s * R(20), s * R(ang)), size=(0.15, 0.055, 0.008), segs=12)
-        for t in (-0.05, 0.06):
-            P("cone", vr, "Alien_Skin", loc=(s * 0.09, t, -0.12), rot=(0, s * R(25), 0), size=(0.025, 0.025, 0.14), r2=0.1, segs=6, bevel=0)
-    P("sphere", vr, g, loc=(0, 0.2, -0.02), size=(0.05, 0.04, 0.05), segs=12)
+        # big swept wings (tips toward the rear) with a glowing leading edge
+        P("box", vr, "Alien_Shell", loc=(s * 0.145, 0.08, 0.0), rot=(0, s * R(-8), s * R(30)), size=(0.25, 0.17, 0.03), bevel=0.008)
+        P("box", vr, g, loc=(s * 0.13, 0.0, 0.012), rot=(0, s * R(-8), s * R(30)), size=(0.24, 0.03, 0.03), bevel=0)
+        P("box", vr, "Glow_EnemyRim", loc=(s * 0.245, 0.16, 0.02), rot=(0, s * R(-8), s * R(30)), size=(0.05, 0.05, 0.035), bevel=0)
+        # twin guns under the wings
+        P("cyl", vr, "Hull_Dark", loc=(s * 0.11, -0.2, -0.045), rot=(R(90), 0, 0), size=(0.05, 0.05, 0.32), segs=10, bevel=0.005)
+        P("cyl", vr, g, loc=(s * 0.11, -0.365, -0.045), rot=(R(90), 0, 0), size=(0.055, 0.055, 0.02), segs=10, bevel=0)
+    P("box", vr, "Alien_ShellLight", loc=(0, 0.17, 0.1), size=(0.03, 0.2, 0.12), taper=(1, 0.4), shift=(0, 0.07), bevel=0.006)  # tail fin
+    P("sphere", vr, g, loc=(0, -0.19, 0.05), size=(0.09, 0.12, 0.06), segs=16)              # cockpit
+    P("cone", vr, g, loc=(0, 0.31, 0), rot=(R(-90), 0, 0), size=(0.12, 0.12, 0.08), r2=0.4, segs=12, bevel=0)  # engine
     return root
 
 def enemy_carrier():
+    """HP 3-5, 3 crystals - a hover truck with tall glowing crystal cargo. Width ~0.62."""
     g = "Glow_Carrier"
-    root, vr = enemy_root("Enemy_Carrier", 0.3, 0.95)
-    P("box", vr, "Alien_Shell", loc=(0, 0, 0), size=(0.42, 0.6, 0.17), taper=(0.8, 0.85), bevel=0.06, seg=3)
-    P("box", vr, "Alien_Skin", loc=(0, 0, -0.1), size=(0.36, 0.52, 0.05), bevel=0.02)
-    P("sphere", vr, g, loc=(0, -0.29, 0.04), size=(0.18, 0.12, 0.1), segs=16)
+    root, vr = enemy_root("Enemy_Carrier", 0.3, 1.02)
+    P("box", vr, "Alien_ShellLight", loc=(0, 0, 0), size=(0.42, 0.68, 0.18), taper=(0.82, 0.86), bevel=0.06, seg=3)
+    P("box", vr, "Alien_Skin", loc=(0, 0, -0.105), size=(0.38, 0.6, 0.05), bevel=0.02)
+    P("sphere", vr, g, loc=(0, -0.33, 0.04), size=(0.2, 0.12, 0.1), segs=16)                 # cab window
     for s in (-1, 1):
-        P("cyl", vr, "Alien_Shell", loc=(s * 0.27, 0.04, -0.01), rot=(R(90), 0, 0), size=(0.13, 0.13, 0.42), segs=16, bevel=0.02)
-        P("cyl", vr, g, loc=(s * 0.27, 0.26, -0.01), rot=(R(90), 0, 0), size=(0.09, 0.09, 0.02), segs=16, bevel=0)
-        P("cyl", vr, g, loc=(s * 0.27, -0.12, -0.01), rot=(R(90), 0, 0), size=(0.14, 0.14, 0.02), segs=16, bevel=0)
-    for x, y in ((-0.12, -0.15), (0.12, -0.15), (-0.12, 0.17), (0.12, 0.17)):
-        P("cyl", vr, g, loc=(x, y, -0.13), size=(0.08, 0.08, 0.015), segs=12, bevel=0)
-    # crystal cradle with the 3 stolen-crystal payload (priority 3)
-    P("torus", vr, "Alien_Bone", loc=(0, 0.04, 0.12), R=0.14, r=0.018, segs=24, rseg=8)
-    for i, a, x, y in ring_of(3, 0.14, R(90)):
-        P("cone", vr, "Alien_Bone", loc=(x, y + 0.04, 0.17), rot=(0, 0, 0), size=(0.035, 0.035, 0.14), r2=0.1, segs=6, bevel=0)
-    cr = E("Crystals", vr, (0, 0.04, 0.2), mesh_name="CrystalPayload")
-    for i, a, x, y in ring_of(3, 0.07, R(90)):
-        P("gem", cr, "Crystal", loc=(x, y, 0.0), rot=(R(8) * math.cos(a), R(8) * math.sin(a), a), size=(0.08, 0.08, 0.18), smooth=False)
+        P("cyl", vr, "Alien_Shell", loc=(s * 0.225, 0.04, -0.01), rot=(R(90), 0, 0), size=(0.14, 0.14, 0.48), segs=16, bevel=0.02)
+        P("cyl", vr, g, loc=(s * 0.225, 0.29, -0.01), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.02), segs=16, bevel=0)
+        P("cyl", vr, "Glow_EnemyRim", loc=(s * 0.225, -0.14, -0.01), rot=(R(90), 0, 0), size=(0.15, 0.15, 0.025), segs=16, bevel=0)
+        P("box", vr, "Glow_EnemyRim", loc=(s * 0.175, 0.0, 0.07), size=(0.015, 0.44, 0.03), bevel=0)
+    for x, y in ((-0.12, -0.17), (0.12, -0.17), (-0.12, 0.19), (0.12, 0.19)):
+        P("cyl", vr, g, loc=(x, y, -0.135), size=(0.09, 0.09, 0.015), segs=12, bevel=0)
+    # raised cargo cradle: the 3 crystals (priority 3) stand tall above the hull
+    P("cyl", vr, "Alien_Shell", loc=(0, 0.06, 0.11), size=(0.3, 0.3, 0.05), segs=20, bevel=0.01)
+    P("torus", vr, "Alien_Bone", loc=(0, 0.06, 0.16), R=0.15, r=0.02, segs=24, rseg=8)
+    for i, a, x, y in ring_of(3, 0.15, R(30)):
+        P("cone", vr, "Alien_Bone", loc=(x, y + 0.06, 0.23), size=(0.04, 0.04, 0.18), r2=0.1, segs=6, bevel=0)
+    crystals(vr, (0, 0.06, 0.3), 3, (0.11, 0.11, 0.26), 0.075, halo=g, halo_r=0.17)
     return root
 
 def enemy_tank():
+    """HP 6-11, 1 crystal - heavy tracks, a big cannon and orange glow strips. Width ~0.82."""
     g = "Glow_Tank"
-    root, vr = enemy_root("Enemy_Tank", 0.0, 0.85)
+    root, vr = enemy_root("Enemy_Tank", 0.0, 0.92)
     for s in (-1, 1):
-        P("box", vr, "Trim", loc=(s * 0.31, 0, 0.11), size=(0.15, 0.78, 0.2), bevel=0.06, seg=3)
+        P("box", vr, "Trim", loc=(s * 0.31, 0, 0.11), size=(0.16, 0.8, 0.2), bevel=0.06, seg=3)
         for j in range(5):
-            P("cyl", vr, "Hull_Dark", loc=(s * 0.39, -0.28 + j * 0.14, 0.1), rot=(0, R(90), 0), size=(0.14, 0.14, 0.02), segs=12, bevel=0.004)
-        P("box", vr, "Alien_Shell", loc=(s * 0.31, -0.02, 0.24), rot=(0, s * R(8), 0), size=(0.18, 0.7, 0.06), taper=(0.9, 0.95), bevel=0.02)
-        P("box", vr, g, loc=(s * 0.4, -0.02, 0.22), size=(0.01, 0.45, 0.02), bevel=0)
-    P("box", vr, "Alien_Shell", loc=(0, 0, 0.22), size=(0.48, 0.72, 0.22), taper=(0.8, 0.78), bevel=0.04, seg=3)
-    P("box", vr, "Alien_Skin", loc=(0, -0.37, 0.2), rot=(R(-30), 0, 0), size=(0.4, 0.06, 0.16), bevel=0.015)
-    for x in (-0.1, 0.1):
-        P("sphere", vr, g, loc=(x, -0.39, 0.23), size=(0.05, 0.03, 0.04), segs=10)
-    # back crystal (priority 1)
-    cr = E("Crystals", vr, (0, 0.27, 0.36), mesh_name="CrystalPayload")
-    P("gem", cr, "Crystal", size=(0.09, 0.09, 0.18), smooth=False)
+            P("cyl", vr, "Hull_Dark", loc=(s * 0.395, -0.28 + j * 0.14, 0.1), rot=(0, R(90), 0), size=(0.14, 0.14, 0.02), segs=12, bevel=0.004)
+        P("box", vr, "Alien_ShellLight", loc=(s * 0.31, -0.02, 0.24), rot=(0, s * R(8), 0), size=(0.19, 0.72, 0.06), taper=(0.9, 0.95), bevel=0.02)
+        P("box", vr, g, loc=(s * 0.405, -0.02, 0.22), size=(0.012, 0.5, 0.03), bevel=0)
+    P("box", vr, "Alien_ShellLight", loc=(0, 0, 0.22), size=(0.48, 0.74, 0.22), taper=(0.8, 0.78), bevel=0.04, seg=3)
+    P("box", vr, "Alien_Skin", loc=(0, -0.38, 0.2), rot=(R(-30), 0, 0), size=(0.4, 0.06, 0.16), bevel=0.015)
+    for x in (-0.11, 0.11):
+        P("sphere", vr, g, loc=(x, -0.4, 0.23), size=(0.07, 0.04, 0.05), segs=10)
+    P("box", vr, "Glow_EnemyRim", loc=(0, 0.3, 0.27), size=(0.3, 0.02, 0.03), bevel=0)
+    crystals(vr, (0, 0.27, 0.42), 1, (0.12, 0.12, 0.24), 0.0)                                # priority 1
     tp = E("TurretPivot", vr, (0, -0.04, 0.33), mesh_name="Turret")
-    P("sphere", tp, "Alien_Shell", loc=(0, 0, 0.05), size=(0.36, 0.4, 0.2), segs=24)
-    P("cyl", tp, "Hull_Dark", loc=(0, -0.3, 0.06), rot=(R(90), 0, 0), size=(0.08, 0.08, 0.38), segs=12, bevel=0.008)
-    P("cyl", tp, g, loc=(0, -0.48, 0.06), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.04), segs=12, bevel=0)
+    P("sphere", tp, "Alien_ShellLight", loc=(0, 0, 0.05), size=(0.38, 0.42, 0.22), segs=24)
+    P("cyl", tp, "Hull_Dark", loc=(0, -0.36, 0.06), rot=(R(90), 0, 0), size=(0.12, 0.12, 0.5), segs=12, bevel=0.01)   # big cannon
+    P("cyl", tp, "Trim", loc=(0, -0.6, 0.06), rot=(R(90), 0, 0), size=(0.16, 0.16, 0.08), segs=12, bevel=0.01)
+    P("cyl", tp, g, loc=(0, -0.645, 0.06), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.02), segs=12, bevel=0)
     for s in (-1, 1):
-        P("box", tp, g, loc=(s * 0.09, 0.08, 0.14), rot=(0, 0, s * R(15)), size=(0.02, 0.12, 0.02), bevel=0)
-    E("MuzzlePoint", tp, (0, -0.51, 0.06))
+        P("box", tp, g, loc=(s * 0.1, 0.08, 0.15), rot=(0, 0, s * R(15)), size=(0.025, 0.14, 0.025), bevel=0)
+    E("MuzzlePoint", tp, (0, -0.66, 0.06))
     return root
 
 def enemy_boss():
+    """HP >= 12, 3 crystals - spiked walker with a magenta rim, red eyes and a crystal halo."""
     g = "Glow_Boss"
-    root, vr = enemy_root("Enemy_Boss", 0.0, 1.65)
-    # body
-    P("sphere", vr, "Alien_Shell", loc=(0, 0, 0.78), size=(0.86, 1.1, 0.6), segs=32)
+    root, vr = enemy_root("Enemy_Boss", 0.0, 1.78)
+    P("sphere", vr, "Alien_ShellLight", loc=(0, 0, 0.8), size=(0.86, 1.1, 0.6), segs=32)
+    P("sphere", vr, "Alien_Shell", loc=(0, 0, 0.7), size=(0.9, 1.12, 0.42), segs=32)          # dark underside
     P("sphere", vr, "Alien_Skin", loc=(0, 0.42, 0.72), size=(0.6, 0.6, 0.45), segs=24)
-    P("sphere", vr, "Alien_Shell", loc=(0, -0.5, 0.74), size=(0.5, 0.4, 0.38), segs=24)
-    # maw + eyes
-    P("box", vr, "Trim", loc=(0, -0.66, 0.66), rot=(R(-15), 0, 0), size=(0.3, 0.08, 0.1), bevel=0.03)
-    P("box", vr, g, loc=(0, -0.68, 0.67), rot=(R(-15), 0, 0), size=(0.22, 0.04, 0.04), bevel=0)
-    for x, z, s in ((-0.13, 0.84, 0.07), (0.13, 0.84, 0.07), (0, 0.9, 0.09)):
-        P("sphere", vr, g, loc=(x, -0.64, z), size=(s, s * 0.8, s), segs=16)
-    # dorsal spikes
+    P("sphere", vr, "Alien_ShellLight", loc=(0, -0.5, 0.76), size=(0.5, 0.4, 0.38), segs=24)
+    P("torus", vr, "Glow_EnemyRim", loc=(0, 0, 0.74), size=(1, 1.27, 1), R=0.445, r=0.02, segs=48, rseg=6)   # rim band
+    P("box", vr, "Trim", loc=(0, -0.67, 0.68), rot=(R(-15), 0, 0), size=(0.32, 0.08, 0.1), bevel=0.03)
+    P("box", vr, g, loc=(0, -0.69, 0.69), rot=(R(-15), 0, 0), size=(0.24, 0.04, 0.045), bevel=0)
+    for x, z, s in ((-0.14, 0.86, 0.09), (0.14, 0.86, 0.09), (0, 0.93, 0.11)):
+        P("sphere", vr, g, loc=(x, -0.65, z), size=(s, s * 0.8, s), segs=16)
     for j in range(5):
         y = -0.35 + j * 0.2
-        h = 0.32 - abs(j - 1.5) * 0.05
-        P("cone", vr, "Alien_Bone", loc=(0, y, 1.05 + h / 2 - 0.04), rot=(R(-20), 0, 0), size=(0.1, 0.12, h), r2=0.0, segs=8, bevel=0)
+        h = 0.36 - abs(j - 1.5) * 0.05
+        P("cone", vr, "Alien_Bone", loc=(0, y, 1.07 + h / 2 - 0.04), rot=(R(-20), 0, 0), size=(0.11, 0.13, h), r2=0.0, segs=8, bevel=0)
         for s in (-1, 1):
-            P("cone", vr, "Alien_Bone", loc=(s * 0.27, y, 0.96 + h * 0.35), rot=(0, s * R(35), 0), size=(0.07, 0.08, h * 0.7), r2=0.0, segs=8, bevel=0)
-    # shoulder cannons
+            P("cone", vr, "Alien_Bone", loc=(s * 0.27, y, 0.98 + h * 0.35), rot=(0, s * R(35), 0), size=(0.075, 0.085, h * 0.7), r2=0.0, segs=8, bevel=0)
     for s in (-1, 1):
-        P("sphere", vr, "Alien_Skin", loc=(s * 0.44, -0.1, 0.86), size=(0.22, 0.26, 0.2), segs=16)
-        P("cyl", vr, "Hull_Dark", loc=(s * 0.46, -0.36, 0.86), rot=(R(90), 0, 0), size=(0.09, 0.09, 0.4), segs=12, bevel=0.01)
-        P("cyl", vr, g, loc=(s * 0.46, -0.565, 0.86), rot=(R(90), 0, 0), size=(0.11, 0.11, 0.03), segs=12, bevel=0)
-    # four armoured legs
+        P("sphere", vr, "Alien_Skin", loc=(s * 0.44, -0.1, 0.88), size=(0.22, 0.26, 0.2), segs=16)
+        P("cyl", vr, "Hull_Dark", loc=(s * 0.46, -0.38, 0.88), rot=(R(90), 0, 0), size=(0.11, 0.11, 0.44), segs=12, bevel=0.01)
+        P("cyl", vr, g, loc=(s * 0.46, -0.605, 0.88), rot=(R(90), 0, 0), size=(0.13, 0.13, 0.03), segs=12, bevel=0)
     for sx in (-1, 1):
         for sy in (-1, 1):
             hip = Vector((sx * 0.36, sy * 0.32, 0.62))
@@ -629,17 +654,11 @@ def enemy_boss():
             for a_, b_, w in ((hip, knee, 0.12), (knee, foot, 0.09)):
                 mid = (a_ + b_) / 2
                 d = b_ - a_
-                rot = d.to_track_quat('Z', 'Y').to_euler()
-                P("cyl", vr, "Alien_Shell", loc=mid, rot=rot, size=(w, w, d.length), segs=10, taper=(0.75, 0.75), bevel=0.01)
-            P("sphere", vr, "Alien_Skin", loc=knee, size=(0.15, 0.15, 0.15), segs=12)
+                P("cyl", vr, "Alien_Shell", loc=mid, rot=d.to_track_quat('Z', 'Y').to_euler(), size=(w, w, d.length), segs=10, taper=(0.75, 0.75), bevel=0.01)
+            P("sphere", vr, "Glow_EnemyRim", loc=knee, size=(0.13, 0.13, 0.13), segs=12)       # glowing knees
             P("cone", vr, "Alien_Bone", loc=foot + Vector((0, 0, 0.04)), size=(0.16, 0.16, 0.08), r2=0.5, segs=8, bevel=0)
-    # tail
     P("cone", vr, "Alien_Shell", loc=(0, 0.78, 0.66), rot=(R(-105), 0, 0), size=(0.2, 0.18, 0.4), r2=0.0, segs=12, bevel=0)
-    # orbiting crystal halo (priority 3) -> spin in Unity
-    cr = E("Crystals", vr, (0, 0.2, 1.42), mesh_name="CrystalPayload")
-    P("torus", cr, g, R=0.24, r=0.012, segs=32, rseg=6)
-    for i, a, x, y in ring_of(3, 0.24, R(90)):
-        P("gem", cr, "Crystal", loc=(x, y, 0.0), rot=(0, 0, a), size=(0.11, 0.11, 0.24), smooth=False)
+    crystals(vr, (0, 0.2, 1.46), 3, (0.13, 0.13, 0.28), 0.25, halo=g, halo_r=0.25)            # priority 3, spins in Unity
     return root
 
 # --------------------------------------------------------------------------

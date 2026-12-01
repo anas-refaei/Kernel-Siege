@@ -117,6 +117,31 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
   (Last step's estimate of "about 2.1" for the model was wrong; it was 1.835.)
 * The v2 build now prints every model's height and footprint.
 
+### Step 6 – Enemies readable at game size (all five)
+* New materials: `KS_Alien_ShellLight` (lighter purple for top surfaces, the dark `KS_Alien_Shell`
+  stays on undersides for contrast) and `KS_Glow_EnemyRim` (saturated magenta rim glow).
+  Type accents re-tuned so they keep their hue when bright: Swarm yellow, Scout acid green,
+  Carrier magenta, Tank orange (v1 clipped to yellow), Boss red.
+* Exaggerated signature parts, size still follows HP, small enemies ≤ 0.6 wide:
+
+  | Enemy | Width × length × height | What reads at game size |
+  |---|---|---|
+  | Swarm (HP 1) | 0.44 × 0.52 × 0.45 (was 0.34 wide) | big pale wings, large yellow eyes, glowing stripes |
+  | Scout (HP 2) | 0.58 × 0.79 × 0.50 | big swept wings with glowing leading edges, twin forward guns |
+  | Carrier (HP 3–5) | 0.60 × 0.71 × 0.73 | tall raised cargo cradle with 3 large crystals and a magenta halo, rim strips |
+  | Tank (HP 6–11) | 0.82 × 1.10 × 0.54 | longer, thicker cannon with a muzzle glow, larger crystal, orange strips |
+  | Boss (HP ≥ 12) | 1.45 × 1.69 × 1.60 | lighter body, magenta rim band, glowing knees, larger eyes and crystals |
+
+* **Crystals**: each crystal is now its own child `Crystal_1..Crystal_N` under `Crystals`
+  (Carrier 3, Boss 3, Tank 1; Scout/Swarm have no Crystals group, as in v1). Boss/Carrier halo
+  rings are a separate `CrystalHalo` mesh inside `Crystals`. `EnemyView` still shows/hides the
+  whole group by priority.
+* `VisualRoot`, `HealthBarAnchor`, `LabelAnchor`, Tank `TurretPivot`/`MuzzlePoint` kept; health-bar
+  anchors moved up so they stay above the taller silhouettes (Swarm 0.66, Scout 0.74,
+  Carrier 1.02, Tank 0.92, Boss 1.78).
+* `previews_v2/_Compare_*` now holds this step's comparisons (vs `step2_cores`); earlier
+  comparisons are in `versions/<step>/previews/`.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
@@ -155,5 +180,7 @@ correct settings on their first import from `KernelSiegeModelPostprocessor`.
 |---|---|---|
 | all 4 towers | `<Tower>_Core` + `KS_Glow_Core_<Tower>` | Yes: dimmed with the other `Glow` materials when idle. Find it with `TowerView.Find(tower, "Sentinel_Core")` to animate it separately. |
 | all 4 towers | `KS_Glow_<Tower>_Bright` (seams, tips), `KS_Hull_Step` | Bright glows dim when idle; nothing else needed. |
+
+| Carrier, Tank, Boss | `Crystals/Crystal_1..N` (one object per crystal), `Crystals/CrystalHalo` | The group is shown/hidden as before. A later code change can show exactly `priority` crystals by enabling `Crystal_1..priority`. |
 
 *(more rows are added as the steps are completed)*
