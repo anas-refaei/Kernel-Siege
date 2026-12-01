@@ -28,6 +28,20 @@ def crop_centre(path, cw, ch, dy=0):
 def save(img, name):
     img.save(os.path.join(OUT, name)); print("wrote", name)
 
+def on_sky(path):
+    """Renders with a transparent background over a plain dark navy (M3 makes the real data sky)."""
+    a = Image.open(path).convert("RGBA"); bg = Image.new("RGBA", a.size, (12, 18, 34, 255)); bg.alpha_composite(a)
+    return bg.convert("RGB")
+
+# M2: entry / exit sides at rotation 0 (Unity local axes; travel = towards the exit)
+ROAD_DOC = [
+    ("PathTile_Straight", "in +X", "out -X", ""),
+    ("PathTile_Corner_L", "in +X", "out -Z", "left turn"),
+    ("PathTile_Corner_R", "in +X", "out +Z", "right turn"),
+    ("PathTile_Merge_L",  "in +X, -Z", "out -X", "branch from the left"),
+    ("PathTile_Merge_R",  "in +X, +Z", "out -X", "branch from the right"),
+]
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(RAW, "rocks_game.png")
@@ -46,6 +60,32 @@ def main():
         c = crop_centre(p, 1200, 520, -40)
         label(c, "Platforms with slot + tower at the game camera (100%): Pillar+Sentinel, Cluster+Sniper, Mesa+Carousel", (14, 10), 18)
         save(c, "_GameCamera_Platforms.png")
+    p = os.path.join(RAW, "road_layout.png")
+    if os.path.exists(p):
+        im = on_sky(p); w, h = im.size
+        c = im.crop(((w - 1000) // 2 + 15, (h - 760) // 2 + 30, (w + 1000) // 2 + 15, (h + 760) // 2 + 30))
+        label(c, "M2 test layout at the game camera (100%): road pieces placed with the board rule", (14, 10), 18)
+        label(c, "LookRotation(dir_in) * Euler(0, 90, 0)  -  right corner, merge (branch from the right), left corner, cliffs", (14, 36), 15, (150, 160, 175))
+        save(c, "_GameCamera_RoadLayout.png")
+    p = os.path.join(RAW, "road_pieces.png")
+    if os.path.exists(p):
+        im = on_sky(p); w, h = im.size
+        c = im.crop(((w - 1200) // 2, (h - 820) // 2 + 40, (w + 1200) // 2, (h + 820) // 2 + 40))
+        label(c, "M2 pieces at the game camera (100%), rotation 0 (cliffs turned 180 so they face the camera)", (14, 10), 18)
+        label(c, "Straight | Corner_L | Corner_R | Merge_L | Merge_R    GroundTile A | B | C    IslandEdge Straight | Straight_B | Corner", (14, 36), 15, (150, 160, 175))
+        save(c, "_GameCamera_RoadPieces.png")
+    tops = [os.path.join(RAW, "top_" + d[0] + ".png") for d in ROAD_DOC]
+    if all(os.path.exists(t) for t in tops):
+        cw, head, foot = 420, 70, 92
+        sheet = Image.new("RGB", (cw * len(tops), head + cw + foot), BG)
+        label(sheet, "M2 road pieces from above at rotation 0  -  image right = Unity +X, image up = Unity +Z; travel follows the arrows", (14, 12), 18)
+        label(sheet, "Board rule: rotation = LookRotation(dir_in) * Euler(0, 90, 0); corners/merges: pick _L/_R from Cross(dir_in, dir_out).y (< 0 left, > 0 right)", (14, 40), 15, (150, 160, 175))
+        for i, (t, (n, a, b, note)) in enumerate(zip(tops, ROAD_DOC)):
+            sheet.paste(Image.open(t).convert("RGB"), (i * cw, head))
+            label(sheet, n, (i * cw + 12, head + cw + 8), 17)
+            label(sheet, a + "   " + b, (i * cw + 12, head + cw + 34), 16, (110, 230, 255))
+            label(sheet, note, (i * cw + 12, head + cw + 60), 14, (150, 160, 175))
+        save(sheet, "_Road_TopDown.png")
     files = [f for f in sorted(glob.glob(os.path.join(OUT, "*.png"))) if not os.path.basename(f).startswith("_")]
     if files:
         cell, cols = 360, 5

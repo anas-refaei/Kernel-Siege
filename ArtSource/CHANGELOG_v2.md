@@ -15,24 +15,37 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 |---|---|---|---|---|
 | M1 | `map_m1_rocks` | `art-map-m1` | `cdc18b4` | 5 hex-basalt rocks + map tools |
 | M1b | `map_m1b_rocks` | `art-map-m1b` | `2da08db` | rock polish: shade variation, branching veins with dots, base shards, natural tilt |
+| M2 | `map_m2_road` | `art-map-m2` | (tag) | road pieces (straight, corners L/R, merges L/R), 3 ground tiles, 3 island-edge cliff pieces; render mapping fix |
 
 **Tools** (all in `ArtSource/blender/`, run from there)
 * `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
   palette, `ks.P/E/ring_of`, `ks.finalize`, `ks.export_fbx`, preview renderer; `sys.dont_write_bytecode`
   so no `__pycache__`). Own `mat()` adds map materials to `ks.MATS`. Registry `MAP_ASSETS`
   (name, function, folder). Writes `exports_map/<Rocks|Road|Background|Levels>/`, `previews_map/`,
-  `KernelSiege_Map.blend`; prints height, footprint and `SlotAnchor` z per model.
+  `KernelSiege_Map.blend`; prints height, footprint and `SlotAnchor` z per model. A full build re-exports
+  the rocks too (only the FBX timestamp changes): `git checkout -- ArtSource/exports_map/Rocks` and the rock
+  previews before committing a step that did not change them.
   `blender -b --factory-startup --python build_map_assets.py [-- --no-render] [-- --only NAME]`
 * `compare_map.py` (Blender) – game-camera helpers copied from `compare_v2.py` (unity_forward,
   unity_to_blender, `game_ortho_size`, `game_camera()`), `find(name)` looks in exports_map then
   exports_v2. Modes: `--cells <versions/name>` (map folders; scaled cells get a `.scaled` marker),
   `--rocks-game`, `--platform-demo` (rock + TowerSlot on `SlotAnchor` + tower on `BuildAnchor`,
-  prints the tallest point). Raw renders → `<temp>/ks_map_raw/`.
+  prints the tallest point), `--road-top` (road pieces from above at rotation 0), `--road-game` (test layout +
+  pieces lineup at the game camera, transparent background). Helpers `place(name, unity_pos, unity_yaw)`,
+  `tile_yaw(dir_in)` (the board rule). Raw renders → `<temp>/ks_map_raw/`.
 * `compose_map.py` (Pillow) – builds `previews_map/_GameCamera_Rocks.png`, `_Platform_CloseUp.png`,
-  `_GameCamera_Platforms.png`, `_ContactSheet.png`. Add new compositions here for M2–M4.
+  `_GameCamera_Platforms.png`, `_Road_TopDown.png`, `_GameCamera_RoadLayout.png`, `_GameCamera_RoadPieces.png`,
+  `_ContactSheet.png` (`on_sky()` puts transparent renders on dark navy). Add new compositions here for M3–M4.
 * `versions_map.py` – `save <name> --commit <tag>` (snapshots exports_map + previews_map via
   `versions_v2.save`) and `sheet` (renders v2 + map cells, writes `versions/_ChooseSheet.png`,
   now 33 models × 13 versions, "scaled" label on scaled cells).
+* **Axis mapping (fixed in M2, `compare_map.py` only):** Unity (x, y, z) = Blender (x, z, y) for the exported
+  models. `compare_v2.py` (not modified) and so all v2 renders and the M1 renders before M2 used Unity +X =
+  Blender −X with a mirrored camera: layouts looked right, but **every model appeared mirrored in its own X**.
+  Proof: the exported PathTile arrow points to Blender −X, and `KernelSiegeBoard.cs:86` needs it to be Unity
+  local −X; Unity's FBX import never mirrors. M2 re-rendered `_GameCamera_Rocks/_Platforms/_Platform_CloseUp`.
+  Older choose-sheet cells (all v2 columns, `map_m1*`) are still the mirrored renders (cached, not overwritten).
+  A consequence to check in Unity: the Carousel bombardier was called "right-handed" from mirrored renders.
 * Useful facts: Blender's 6-sided `cyl` has its **corners** at 30°, 90°…; `column()` turns it by 30°, so
   faces are at 30°, 90°… (`face(i)`). Delete raw renders with `rm -f "${RAW:?}"/*.png` (safe form).
 
@@ -52,6 +65,35 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 (Pillar + Sentinel 2.530, Mesa + Carousel 2.486) → the board framing (`towerPos + 2.0` in
 `KernelSiegeBoard.Build`) must grow by about **+0.7**.
 
+**Road pieces** (`exports_map/Road/`, 1 × 1, top at 0, place at `TileY` 0.04 like today; darker than the ground)
+
+| Model | Rotation 0: in → out (Unity local) | Notes |
+|---|---|---|
+| `PathTile_Straight` | +X → −X | today's PathTile design (arrow = local −X), new darker `KS_Road_Slab/Plate` |
+| `PathTile_Corner_L` | +X → −Z | left turn; slab follows the curve (outer tile corner open, ground shows) |
+| `PathTile_Corner_R` | +X → +Z | right turn |
+| `PathTile_Merge_L` | +X and −Z → −X | main road straight through, branch joins from the left |
+| `PathTile_Merge_R` | +X and +Z → −X | branch joins from the right |
+
+* Arrows are directional, so corners and merges come as mirrored L/R pairs (no negative scale needed).
+* **Rule for C#**: rotation = `LookRotation(dirIn) * Euler(0, 90, 0)` for every piece (`dirIn` = direction
+  travelled into the tile; for a merge, the main road's). Corner: `Cross(dirIn, dirOut).y < 0` → `_L`, `> 0` → `_R`.
+  Merge: the branch's travel direction `b` → `Cross(dirIn, -b).y < 0` → `_L` (branch arrives from the left).
+* Materials: `KS_Road_Slab`, `KS_Road_Plate`; edges/arrows keep `KS_Glow_CyanDim`.
+
+**Ground and island edge** (`exports_map/Ground/`)
+
+| Model | Size | Notes |
+|---|---|---|
+| `GroundTile_A/B/C` | 1.98 × 1.98 × 0.4, top 0 | like today's GroundTile (2 × 2 grid, any 90° turn). A: faint traces; B: hex basalt pavers + trace; C: crack with a dim vein, tiny stones. Materials `KS_Ground_Slate/Slate2/Slate3`, `KS_Glow_GroundTrace` (fainter than the road) |
+| `IslandEdge_Straight`, `_Straight_B` | 2 long, hangs to −3.0 | origin = middle of the edge line on the ground surface; rotation 0: island on −Z, cliff faces +Z. Rim columns up to +0.12 |
+| `IslandEdge_Corner` | ≈ 1.1 × 1.1, hangs to −3.0 | origin = the island's corner point; rotation 0 = the island's +X/+Z corner |
+
+* Edge rotations: +Z edge 0°, +X edge 90°, −Z edge 180°, −X edge 270°; corners (+X,+Z) 0°, (+X,−Z) 90°,
+  (−X,−Z) 180°, (−X,+Z) 270°. Ground tiles centred on even coordinates → island edges at odd coordinates.
+* Renders: `_Road_TopDown.png` (entry/exit per piece), `_GameCamera_RoadLayout.png` (test island 10 × 6 with a
+  right corner, a merge and a left corner, cliffs, a platform), `_GameCamera_RoadPieces.png`.
+
 **M4 placement notes**
 * Road is 1 tile wide but holds 3 enemy lanes 0.27 apart. In a 12 × 8 island, road rows 3 apart leave a
   2-tile gap: only `Rock_Pillar` (~2.0) fits there; `Rock_Cluster` / `Rock_Mesa` need the wider spots
@@ -62,14 +104,6 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
   with ≥ 2.5 units of non-road behind them. Check this in the M4 game-camera render and report it.
 
 **Still to do**
-* **M2 – road pieces** (`exports_map/Road/`): `PathTile_Straight` (keep the existing PathTile look; the
-  arrow must point along local −X like today, because the board turns tiles with
-  `LookRotation(dir) * Euler(0, 90, 0)`), `PathTile_Corner` (90° curve), `PathTile_Merge` (T-junction) –
-  all 1 × 1, top at height 0, darker than the ground, cyan direction marks that follow the curve; define
-  and document each piece's entry/exit sides at rotation 0. `GroundTile` variants (2–3, 2 × 2 like
-  today's `GroundTile`, top at 0, subtle differences). `IslandEdge`: hex-column cliff pieces for the
-  island border (falling away below the ground). Show the pieces + a small test layout with a corner and
-  a merge at the game camera.
 * **M3 – background "data sky"** (`exports_map/Background/`): `Cloud_Large/Medium/Small` (low-poly,
   dark navy + muted teal, slightly emissive edges, separate models), `FX_DataMote`, `FX_DataStreak`
   (small cyan dots / short lines), `BG_FarIsland`, `BG_ServerSpire` (faint, low contrast, tiny cyan

@@ -8,7 +8,7 @@ imported because it runs on load). Nothing is written into Assets/ or exports_v2
     blender -b --factory-startup --python compare_map.py -- --platform-demo
 Raw renders go to <temp>/ks_map_raw/; python compose_map.py turns them into ArtSource/previews_map/_*.png
 """
-import bpy, math, os, sys, glob, tempfile
+import bpy, math, os, random, sys, glob, tempfile
 from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +16,7 @@ PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
 V2 = os.path.join(PROJECT, "ArtSource", "exports_v2")        # towers, slot, enemies (read-only)
 MAP = os.path.join(PROJECT, "ArtSource", "exports_map")      # map pieces (read-only here)
 RAW = os.path.join(tempfile.gettempdir(), "ks_map_raw")
-SUBS = ["Rocks", "Road", "Background", "Levels"]               # map folders (the v2 folders are handled by compare_v2.py)
+SUBS = ["Rocks", "Road", "Ground", "Background", "Levels"]               # map folders (the v2 folders are handled by compare_v2.py)
 V2SUBS = ["Towers", "Enemies", "World", "Items", "FX"]
 R = math.radians
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -110,8 +110,17 @@ def unity_forward(pitch, yaw, v=(0, 0, 1)):
     return Vector((x, y, z))
 
 def unity_to_blender(v):
-    # verified mapping of the export: Unity +Z = Blender +Y, Unity +Y = Blender +Z, Unity +X = Blender -X
-    return Vector((-v.x, v.z, v.y))
+    # M2 fix: Unity +Z = Blender +Y, Unity +Y = Blender +Z and Unity +X = Blender +X (compare_v2.py uses -X).
+    # Unity's FBX import never mirrors a model, and a left-handed (Unity) -> right-handed (Blender) mapping
+    # that keeps shapes un-mirrored must have determinant -1: (x, z, y). The old (-x, z, y) has
+    # determinant +1, so together with its mirrored camera every imported model appeared mirrored in
+    # its own X axis (layouts looked right). Evidence: the exported PathTile arrow points to Blender -X,
+    # and KernelSiegeBoard.cs (line 86) relies on that arrow being Unity local -X.
+    return Vector((v.x, v.z, v.y))
+
+def unity_yaw_to_blender(deg):
+    """Unity rotation about +Y (turns +Z towards +X) as a Blender rotation about +Z (radians)."""
+    return -R(deg)
 
 def game_ortho_size(path_length=14, W=1920, H=1080):
     """Same maths as KernelSiegeBoard.LayoutPath/TowerSpot/Build/Frame for the playback view."""
@@ -248,8 +257,90 @@ def platform_demo(out_close, out_game):
     for r_, t_, h in tops:
         print("[MAPCMP] tallest point %s + %s: %.3f" % (r_, t_, h))
 
+# ---------------------------------------------------------------- M2 road / ground / island edge
+TILE_Y = 0.04                                     # KernelSiegeBoard.TileY: road tiles sit 0.04 above the ground
+ROAD = ["PathTile_Straight", "PathTile_Corner_L", "PathTile_Corner_R", "PathTile_Merge_L", "PathTile_Merge_R"]
+
+def place(name, unity_pos, unity_yaw=0.0):
+    return import_model(find(name), unity_to_blender(Vector(unity_pos)), unity_yaw_to_blender(unity_yaw))
+
+def tile_yaw(d_in):
+    """KernelSiegeBoard rule: LookRotation(dir) * Euler(0, 90, 0) -> a Unity yaw in degrees.
+    For corners and merges 'dir' is the direction travelled INTO the tile (main road for merges)."""
+    return math.degrees(math.atan2(d_in[0], d_in[1])) + 90.0
+
+def road_top(out_dir):
+    """Each road piece at rotation 0, straight down (image right = Unity +X, image up = Unity +Z)."""
+    for n in ROAD:
+        sc, cam = reset(game=True)
+        floor(-TILE_Y, (0.074, 0.090, 0.098))
+        place(n, (0, 0, 0))
+        cam.matrix_world = Matrix.Translation((0, 0, 20))
+        cam.data.ortho_scale = 1.5
+        render(os.path.join(out_dir, "top_" + n + ".png"), 420, 420)
+    print("[MAPCMP] road top views")
+
+def test_layout():
+    """Small island: 10 x 6 ground, a road with a right corner, a merge and a left corner, cliffs, one platform."""
+    rng = random.Random(3)
+    for gx in range(-4, 5, 2):
+        for gz in range(-2, 3, 2):
+            place(rng.choice(["GroundTile_A", "GroundTile_B", "GroundTile_C"]), (gx, 0, gz), 90 * rng.randrange(4))
+    main_road = [(x, 2) for x in range(-4, 1)] + [(0, 1), (0, 0), (0, -1), (0, -2)] + [(x, -2) for x in range(1, 5)]
+    branch = [(x, -1) for x in range(-4, 0)]
+    tiles = {}
+    for path in (main_road, branch):
+        for i, p in enumerate(path):
+            d_in = (p[0] - path[i - 1][0], p[1] - path[i - 1][1]) if i else (path[1][0] - p[0], path[1][1] - p[1])
+            d_out = (path[i + 1][0] - p[0], path[i + 1][1] - p[1]) if i + 1 < len(path) else d_in
+            if p in tiles:                                          # the branch's last tile is the merge: keep the main tile
+                continue
+            tiles[p] = (d_in, d_out)
+    tiles[(0, -1)] = ((0, -1), (0, -1), "PathTile_Merge_R")        # branch arrives from -X = right of travel (-Z)
+    for p, t in tiles.items():
+        d_in, d_out = t[0], t[1]
+        cross = d_in[1] * d_out[0] - d_in[0] * d_out[1]             # Unity Vector3.Cross(d_in, d_out).y
+        piece = t[2] if len(t) > 2 else "PathTile_Straight" if cross == 0 else ("PathTile_Corner_R" if cross > 0 else "PathTile_Corner_L")
+        place(piece, (p[0], TILE_Y, p[1]), tile_yaw(d_in))
+        print("[MAPCMP] tile (%d,%d) %s yaw %.0f" % (p[0], p[1], piece, tile_yaw(d_in) % 360))
+    for i, x in enumerate(range(-4, 5, 2)):                        # cliffs: rotation 0 = outside towards +Z
+        place(("IslandEdge_Straight", "IslandEdge_Straight_B")[i % 2], (x, 0, 3), 0)
+        place(("IslandEdge_Straight_B", "IslandEdge_Straight")[i % 2], (x, 0, -3), 180)
+    for i, z in enumerate(range(-2, 3, 2)):
+        place(("IslandEdge_Straight", "IslandEdge_Straight_B")[i % 2], (5, 0, z), 90)
+        place(("IslandEdge_Straight_B", "IslandEdge_Straight")[i % 2], (-5, 0, z), 270)
+    for (cx, cz), yaw in (((5, 3), 0), ((5, -3), 90), ((-5, -3), 180), ((-5, 3), 270)):
+        place("IslandEdge_Corner", (cx, 0, cz), yaw)
+    r = place("Rock_Pillar", (2.6, 0, 0.5))
+    s = import_model(find("TowerSlot"), anchor(r, "SlotAnchor"))
+    import_model(find("Tower_Sentinel"), anchor(s, "BuildAnchor"), unity_yaw_to_blender(-120))
+    place("Rock_Pebbles", (-2.2, 0, 0.6), 30)
+    place("Rock_Broken", (3.4, 0, 2.3), 200)
+
+def road_game(out_layout, out_pieces):
+    sc, cam = reset(game=True)
+    sc.render.film_transparent = True                # compose_map puts a dark sky behind it (M3 makes the real one)
+    test_layout()
+    game_camera(cam, (0.0, 0.0, -0.4))
+    render(out_layout, 1920, 1080)
+    sc, cam = reset(game=True)
+    sc.render.film_transparent = True
+    for i, n in enumerate(ROAD):                     # every piece at rotation 0, 100 % game size
+        place(n, (-4.4 + i * 2.2, 0, 3.0))
+    for i, n in enumerate(["GroundTile_A", "GroundTile_B", "GroundTile_C"]):
+        place(n, (-3.0 + i * 3.0, 0, 0.2))
+    for i, n in enumerate(["IslandEdge_Straight", "IslandEdge_Straight_B", "IslandEdge_Corner"]):
+        place(n, (-3.0 + i * 3.0, 0, -3.4), 180)       # cliff face towards the camera, like the near island edge
+    game_camera(cam, (0.0, 0.0, 0.0))
+    render(out_pieces, 1920, 1080)
+    print("[MAPCMP] road game views")
+
 def main():
     os.makedirs(RAW, exist_ok=True)
+    if "--road-top" in argv:
+        road_top(RAW)
+    if "--road-game" in argv:
+        road_game(os.path.join(RAW, "road_layout.png"), os.path.join(RAW, "road_pieces.png"))
     if opt("--cells"):
         render_cells(os.path.abspath(opt("--cells")))
     if "--rocks-game" in argv:

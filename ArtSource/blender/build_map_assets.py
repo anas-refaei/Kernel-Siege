@@ -16,7 +16,7 @@ Run:
 Conventions (same as v2): 1 Blender unit = 1 Unity unit, a road tile is 1 x 1, origins on the
 ground (z = 0), front = Unity +Z after finalize(), identical FBX export settings.
 """
-import bpy, math, os, sys
+import bpy, bmesh, math, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -62,6 +62,14 @@ def reset():
     mat("Rock_Slate3",   (0.076, 0.084, 0.102), 0.05, 0.78)
     mat("Glow_Shard",    (0.00, 0.75, 1.00), 0.0, 0.1, emit=(0.00, 0.75, 1.00), strength=1.3)   # dim crystal shards
     mat("Glow_Vein",     (0.00, 0.70, 1.00), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=1.6)   # calm, hue-safe cyan
+    # M2 road: darker than the island ground (a dark data channel with cyan edges)
+    mat("Road_Slab",     (0.024, 0.031, 0.047), 0.30, 0.50)
+    mat("Road_Plate",    (0.040, 0.050, 0.070), 0.60, 0.36)
+    # M2 island ground: cool slate, lighter than the road, a touch greener than the rocks
+    mat("Ground_Slate",  (0.074, 0.090, 0.098), 0.05, 0.86)
+    mat("Ground_Slate2", (0.084, 0.100, 0.108), 0.05, 0.84)
+    mat("Ground_Slate3", (0.062, 0.076, 0.086), 0.05, 0.88)
+    mat("Glow_GroundTrace", (0.00, 0.62, 0.80), 0.0, 0.4, emit=(0.00, 0.62, 0.80), strength=0.7)   # fainter than the road edges
 
 # --------------------------------------------------------------------------- hex basalt helpers
 SHADES = ("Rock_Slate", "Rock_Slate2", "Rock_Slate3")
@@ -193,6 +201,236 @@ def rock_pebbles():
     P("box", root, "Glow_Vein", loc=(0.3, 0.12, 0.072), rot=(0, 0, R(40)), size=(0.012, 0.08, 0.004), bevel=0)
     return root
 
+# --------------------------------------------------------------------------- M2 helpers
+# Modelling frame (before finalize() turns the model 180 deg): Unity local (x, z) = (-x, -y) here.
+#   here +X = Unity -X (road exit / arrow)      here -X = Unity +X (road entry)
+#   here +Y = Unity -Z (left of travel)         here -Y = Unity +Z (right of travel, model front)
+def mesh_part(parent, mat_name, verts, faces, bevel=0.0):
+    """A custom mesh part (same finishing as ks.P: sharp edges > 35 deg, optional angle-limited bevel)."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in verts]
+    for f in faces:
+        bm.faces.new([vs[i] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if e.is_manifold and e.calc_face_angle(0.0) > R(35):
+            e.smooth = False
+    me = bpy.data.meshes.new(parent.name + "_part")
+    bm.to_mesh(me); bm.free()
+    me.materials.append(ks.MATS[mat_name])
+    o = bpy.data.objects.new(parent.name + "_part", me)
+    ks.CURRENT_COLL.objects.link(o)
+    o.parent = parent
+    if bevel:
+        b = o.modifiers.new("Bevel", 'BEVEL')
+        b.width = bevel; b.segments = 2; b.limit_method = 'ANGLE'; b.angle_limit = R(35)
+        b.harden_normals = True; b.miter_outer = 'MITER_ARC'
+    return o
+
+def arc_band(parent, mat_name, cx, cy, r0, r1, a0, a1, z0, z1, segs=16, bevel=0.0):
+    """Solid curved band: ring sector between radii r0..r1 and angles a0..a1 (radians), z0..z1.
+    r0 = 0 gives a pie slice. Built from quads/triangles only (no concave n-gons for Unity)."""
+    n = max(2, segs)
+    angs = [a0 + (a1 - a0) * i / n for i in range(n + 1)]
+    verts, faces = [], []
+    def ring(r, z):
+        if r <= 1e-6:
+            verts.append((cx, cy, z)); return [len(verts) - 1] * (n + 1)
+        out = []
+        for a in angs:
+            verts.append((cx + r * math.cos(a), cy + r * math.sin(a), z)); out.append(len(verts) - 1)
+        return out
+    ib, ob, it, ot = ring(r0, z0), ring(r1, z0), ring(r0, z1), ring(r1, z1)
+    def quad(a, b, c, d):
+        f = [a, b, c, d]
+        f = [v for i, v in enumerate(f) if v not in f[:i]]
+        if len(f) >= 3:
+            faces.append(f)
+    for i in range(n):
+        quad(it[i], ot[i], ot[i + 1], it[i + 1])          # top
+        quad(ib[i + 1], ob[i + 1], ob[i], ib[i])          # bottom
+        quad(ob[i], ob[i + 1], ot[i + 1], ot[i])          # outer side
+        if r0 > 1e-6:
+            quad(ib[i + 1], ib[i], it[i], it[i + 1])      # inner side
+    quad(ib[0], ob[0], ot[0], it[0])                      # end caps
+    quad(ob[n], ib[n], it[n], ot[n])
+    return mesh_part(parent, mat_name, verts, faces, bevel)
+
+def chevron(parent, cx, cy, heading, s=1.0, mat_name="Glow_CyanDim", z=0.0):
+    """The PathTile direction chevron ('>' pointing along heading). heading 0 = here +X = Unity -X.
+    chevron(root, 0.02, 0, 0) reproduces today's PathTile chevron exactly."""
+    for k in (-1, 1):
+        ox, oy = 0.0, k * 0.06 * s
+        x = cx + ox * math.cos(heading) - oy * math.sin(heading)
+        y = cy + ox * math.sin(heading) + oy * math.cos(heading)
+        P("box", parent, mat_name, loc=(x, y, z), rot=(0, 0, heading + k * R(-45)), size=(0.16 * s, 0.035 * s, 0.01), bevel=0)
+
+STRIP_W, STRIP_Z = 0.025, (-0.013, -0.001)          # cyan edge strips of today's PathTile (centre 0.44 from the middle)
+
+def road_slab_square(root):
+    P("box", root, "Road_Slab", loc=(0, 0, -0.085), size=(0.97, 0.97, 0.15), bevel=0.02)
+    P("box", root, "Road_Plate", loc=(0, 0, -0.01), size=(0.8, 0.8, 0.02), bevel=0.006)
+
+def edge_strip(root, y, x0=-0.43, x1=0.43):
+    P("box", root, "Glow_CyanDim", loc=((x0 + x1) / 2, y, -0.007), size=(x1 - x0, STRIP_W, 0.012), bevel=0)
+
+def strip_arc(root, cx, cy, r, a0, a1, segs=12):
+    arc_band(root, "Glow_CyanDim", cx, cy, r - STRIP_W / 2, r + STRIP_W / 2, a0, a1, *STRIP_Z, segs=segs)
+
+# --------------------------------------------------------------------------- M2 road pieces (1 x 1, top at 0)
+def path_straight():
+    """Today's PathTile design (slab, inset plate, two cyan edge strips, chevron) in the darker road
+    materials. Rotation 0: enters from Unity +X, leaves through Unity -X (arrow = local -X)."""
+    root = E("PathTile_Straight", mesh_name="PathTile_Straight_Mesh")
+    road_slab_square(root)
+    for s in (-1, 1):
+        edge_strip(root, s * 0.44)
+    chevron(root, 0.02, 0, 0)
+    return root
+
+def path_corner(side):
+    """90 deg curve. Rotation 0: enters from Unity +X (travelling -X) and turns LEFT (leaves through
+    Unity -Z) for side='L', RIGHT (leaves through Unity +Z) for side='R'. The slab follows the curve;
+    the outer corner of the tile is left open (the ground shows there, like beside a straight tile)."""
+    m = 1 if side == "L" else -1
+    root = E("PathTile_Corner_" + side, mesh_name="PathTile_Corner_%s_Mesh" % side)
+    cx, cy = -0.5, 0.5 * m                                  # turn centre: inner corner of the tile
+    a0, a1 = (R(-90), 0.0) if m > 0 else (0.0, R(90))       # entry edge -> exit edge
+    arc_band(root, "Road_Slab", cx, cy, 0.0, 0.985, a0, a1, -0.16, -0.01, segs=20, bevel=0.02)
+    d = math.atan(0.1 / 0.5)                                # plate stops ~0.1 short of the tile edge, as on the straight
+    arc_band(root, "Road_Plate", cx, cy, 0.1, 0.9, a0 + d, a1 - d, -0.02, 0.0, segs=18, bevel=0.006)
+    dd = math.atan(0.07 / 0.94)
+    strip_arc(root, cx, cy, 0.94, a0 + dd, a1 - dd, segs=18)        # outer edge strip
+    strip_arc(root, cx, cy, 0.06, a0, a1, segs=6)                   # inner edge strip (a small quarter round)
+    for deg in (-64, -26):                                          # two chevrons on the centre line, along the curve
+        th = R(deg) * m
+        chevron(root, cx + 0.5 * math.cos(th), cy + 0.5 * math.sin(th), th + R(90) * m, s=0.85)
+    return root
+
+def path_merge(side):
+    """T-junction: the main road runs straight through (Unity +X -> -X at rotation 0) and a branch joins
+    from the LEFT (enters through Unity -Z) for side='L', from the RIGHT (Unity +Z) for side='R'."""
+    m = 1 if side == "L" else -1
+    root = E("PathTile_Merge_" + side, mesh_name="PathTile_Merge_%s_Mesh" % side)
+    road_slab_square(root)
+    edge_strip(root, -0.44 * m)                                     # far side: unbroken strip
+    strip_arc(root, -0.5, 0.5 * m, 0.06, *sorted((R(-90) * m, 0.0)), segs=6)        # branch mouth corners
+    strip_arc(root, 0.5, 0.5 * m, 0.06, *sorted((R(180) * m, R(270) * m)), segs=6)
+    chevron(root, -0.2, -0.02 * m, 0)                               # main flow
+    th = R(205) * m                                                 # branch flow, curving into the main direction
+    chevron(root, 0.5 + 0.5 * math.cos(th), 0.5 * m + 0.5 * math.sin(th), th + R(90) * m, s=0.9)
+    return root
+
+# --------------------------------------------------------------------------- M2 ground (2 x 2, top at 0)
+def ground_base(root):
+    P("box", root, "Ground_Slate", loc=(0, 0, -0.2), size=(1.98, 1.98, 0.4), bevel=0.03)
+
+def trace(root, pts, w=0.016):
+    """Faint circuit trace along a polyline on the ground, with a small via dot at the end."""
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        L = math.hypot(x1 - x0, y1 - y0)
+        P("box", root, "Glow_GroundTrace", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.002), rot=(0, 0, math.atan2(y1 - y0, x1 - x0)),
+          size=(L + w, w, 0.005), bevel=0)
+    x, y = pts[-1]
+    P("cyl", root, "Ground_Slate3", loc=(x, y, 0.003), size=(0.075, 0.075, 0.008), segs=12, bevel=0)
+    P("cyl", root, "Glow_GroundTrace", loc=(x, y, 0.006), size=(0.032, 0.032, 0.006), segs=10, bevel=0)
+
+def paver(root, x, y, r, shade, turn=0.0):
+    """Flat hex basalt top set into the ground (barely raised)."""
+    P("cyl", root, shade, loc=(x, y, 0.003), rot=(0, 0, R(30) + turn), size=(2 * r, 2 * r, 0.008), segs=6, bevel=0)
+
+def ground_a():
+    """Plain ground with faint circuit traces (today's GroundTile layout)."""
+    root = E("GroundTile_A", mesh_name="GroundTile_A_Mesh")
+    ground_base(root)
+    trace(root, [(-0.8, 0.3), (-0.2, 0.3), (-0.2, -0.3)])
+    trace(root, [(0.45, -0.25), (0.45, -0.75)])
+    trace(root, [(-0.05, -0.25), (0.45, -0.25)])
+    paver(root, 0.55, 0.55, 0.16, "Ground_Slate2"); paver(root, 0.78, 0.4, 0.1, "Ground_Slate3")
+    return root
+
+def ground_b():
+    """A patch of flat hex basalt tops in one corner, one short trace."""
+    root = E("GroundTile_B", mesh_name="GroundTile_B_Mesh")
+    ground_base(root)
+    rr = 0.17
+    for i, (q, k) in enumerate(((0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (-1, 1), (0, 2))):
+        x = 0.25 + (q + k * 0.5) * rr * 1.78
+        y = 0.25 + k * rr * 1.54
+        if max(abs(x), abs(y)) < 0.9:
+            paver(root, x, y, rr * (0.92 - 0.06 * (i % 2)), ("Ground_Slate2", "Ground_Slate3")[i % 2], turn=-R(30))   # pointy-top grid
+    trace(root, [(-0.75, -0.55), (-0.3, -0.55), (-0.3, -0.15)])
+    return root
+
+def ground_c():
+    """A thin crack with a dim vein, a few tiny stones and one trace."""
+    root = E("GroundTile_C", mesh_name="GroundTile_C_Mesh")
+    ground_base(root)
+    pts = [(-0.85, -0.2), (-0.5, -0.05), (-0.3, -0.25), (0.05, -0.12), (0.3, -0.4)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        L, a = math.hypot(x1 - x0, y1 - y0), math.atan2(y1 - y0, x1 - x0)
+        P("box", root, "Rock_SlateDark", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.001), rot=(0, 0, a), size=(L + 0.03, 0.035, 0.006), bevel=0)
+        P("box", root, "Glow_Vein", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.0045), rot=(0, 0, a), size=(L, 0.008, 0.002), bevel=0)
+    for x, y, h, r in ((0.5, 0.45, 0.05, 0.07), (0.62, 0.32, 0.035, 0.05), (0.38, 0.6, 0.03, 0.045)):
+        column(root, x, y, h, r, top=False)
+    trace(root, [(0.2, 0.8), (-0.4, 0.8), (-0.4, 0.45)])
+    return root
+
+# --------------------------------------------------------------------------- M2 island edge (hex cliff)
+def hang(parent, x, y, top, bottom, r, rim_vein=None):
+    """A basalt column hanging from 'top' down to 'bottom' (bottom < top), with a short tapered tip."""
+    h = top - bottom
+    column(parent, x, y, h, r, z0=bottom)
+    tip = min(0.35, r * 1.4)
+    P("cone", parent, "Rock_SlateDark", loc=(x, y, bottom - tip / 2), rot=(math.pi, 0, R(30)), size=(2 * r * 0.98, 2 * r * 0.98, tip),
+      segs=6, r2=0.25, bevel=0, smooth=False)
+    if rim_vein is not None:
+        vein(parent, x, y, 0, face(4), r * APO, bottom + 0.12, top - 0.08, rim_vein, 0.014)
+
+def cliff_rows(root, rng, x0, x1):
+    """Rows of hanging columns along an edge running along X (outside = here -Y, i.e. Unity +Z).
+    Outer row: tops at the ground line, short; the rows further in hang deeper (underside of the island)."""
+    rows = (  # y, top, bottom range, radius range, spacing
+        (-0.30, -0.012, (0.55, 1.15), (0.19, 0.24), 0.42),
+        (-0.04, -0.020, (1.05, 1.75), (0.20, 0.25), 0.44),
+        ( 0.26, -0.40,  (1.65, 2.45), (0.21, 0.27), 0.46),
+        ( 0.58, -0.40,  (2.20, 3.00), (0.22, 0.28), 0.50),
+    )
+    for j, (y, top, (b0, b1), (r0, r1), step) in enumerate(rows):
+        x = x0 + (step / 2 if j % 2 else 0.0) + 0.21
+        while x <= x1 - 0.18:
+            r = rng.uniform(r0, r1)
+            t = top + (rng.choice((0.0, 0.0, 0.0, 0.07, 0.12)) if j == 0 else 0.0)   # a few rim columns stand a little proud
+            yy = y + rng.uniform(-0.05, 0.05)
+            v = rng.choice((0.05, -0.05)) if j == 0 and rng.random() < 0.45 else None
+            hang(root, x, yy, t, -rng.uniform(b0, b1), r, v)
+            x += step * rng.uniform(0.92, 1.08)
+
+def edge_straight(name, seed):
+    """IslandEdge_Straight[_B]: 2 units of island border. Origin = middle of the edge line, on the ground
+    surface (y = 0). Rotation 0: the island is on the Unity -Z side, the cliff faces Unity +Z (outward)."""
+    root = E(name, mesh_name=name + "_Mesh")
+    rng = random.Random(seed)
+    cliff_rows(root, rng, -1.0, 1.0)
+    if seed % 2:
+        shards(root, -0.35, -0.42, 0.0, count=1, seed=seed)       # one dim crystal cluster on the rim
+    return root
+
+def edge_corner():
+    """IslandEdge_Corner: outer corner of the island. Origin = the island's corner point on the ground
+    surface. Rotation 0: island towards Unity -X/-Z, cliff faces Unity +X and +Z (the island's +X/+Z corner)."""
+    root = E("IslandEdge_Corner", mesh_name="IslandEdge_Corner_Mesh")
+    hang(root, -0.27, -0.27, -0.012, -1.25, 0.25, 0.05)
+    hang(root, -0.06, -0.34, 0.06, -0.8, 0.17)
+    hang(root, -0.34, -0.06, -0.012, -0.95, 0.18, -0.05)
+    hang(root, -0.02, -0.02, -0.006, -1.9, 0.24)
+    hang(root, 0.3, 0.3, -0.40, -2.9, 0.27)
+    hang(root, 0.05, 0.42, -0.40, -2.5, 0.22)
+    hang(root, 0.42, 0.05, -0.40, -2.6, 0.22)
+    return root
+
 # --------------------------------------------------------------------------- registry and main
 MAP_ASSETS = [
     ("Rock_Pillar",  rock_pillar,  "Rocks"),
@@ -200,6 +438,18 @@ MAP_ASSETS = [
     ("Rock_Mesa",    rock_mesa,    "Rocks"),
     ("Rock_Broken",  rock_broken,  "Rocks"),
     ("Rock_Pebbles", rock_pebbles, "Rocks"),
+    # M2
+    ("PathTile_Straight", path_straight,               "Road"),
+    ("PathTile_Corner_L", lambda: path_corner("L"),    "Road"),
+    ("PathTile_Corner_R", lambda: path_corner("R"),    "Road"),
+    ("PathTile_Merge_L",  lambda: path_merge("L"),     "Road"),
+    ("PathTile_Merge_R",  lambda: path_merge("R"),     "Road"),
+    ("GroundTile_A",      ground_a,                    "Ground"),
+    ("GroundTile_B",      ground_b,                    "Ground"),
+    ("GroundTile_C",      ground_c,                    "Ground"),
+    ("IslandEdge_Straight",   lambda: edge_straight("IslandEdge_Straight", 4),   "Ground"),
+    ("IslandEdge_Straight_B", lambda: edge_straight("IslandEdge_Straight_B", 11), "Ground"),
+    ("IslandEdge_Corner",     edge_corner,         "Ground"),
 ]
 if ONLY:
     MAP_ASSETS = [a for a in MAP_ASSETS if ONLY.lower() in a[0].lower()]

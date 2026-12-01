@@ -7,7 +7,7 @@ same _order.txt, and the same _ChooseSheet.png - extended with the map folders.
     python versions_map.py sheet                                     (renders missing cells, rewrites _ChooseSheet.png)
 
 Cells: v2 folders (Towers/Enemies/World/Items/FX) are rendered by compare_v2.py, map folders
-(Rocks/Road/Background/Levels) by compare_map.py. Both cache cells per version. Map models too big
+(Rocks/Road/Ground/Background/Levels) by compare_map.py. Both cache cells per version. Map models too big
 for a 100%-size cell (clouds, far islands, whole levels) are scaled to fit and labelled "scaled".
 """
 import os, subprocess, sys
@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import versions_v2 as vv                     # read-only reuse
 
-MAP_SUBS = ["Rocks", "Road", "Background", "Levels"]
+MAP_SUBS = ["Rocks", "Road", "Ground", "Background", "Levels"]
 ALL_SUBS = vv.SUBS + MAP_SUBS
 
 def save(name, commit=None):
