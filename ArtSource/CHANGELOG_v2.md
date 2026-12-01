@@ -1,0 +1,91 @@
+# Kernel Siege – Art v2 changelog
+
+Art v2 is built by `ArtSource/blender/build_kernel_siege_assets_v2.py` (a copy of the original script).
+It writes **only** to v2 locations; the original script, `KernelSiege_Assets.blend` and
+`Assets/Art/Models/*.fbx` are never modified.
+
+| Output | Location |
+|---|---|
+| FBX (Unity does not import these) | `ArtSource/exports_v2/<Towers\|Enemies\|World\|Items\|FX>/` |
+| Editable Blender file | `ArtSource/KernelSiege_Assets_v2.blend` |
+| Preview renders | `ArtSource/previews_v2/` (`<Model>.png`, `_Lineup.png`, `_ContactSheet.png`) |
+| Before/after images | `ArtSource/previews_v2/_Compare_<Model>.png`, `_Compare_GameCamera.png`, `_GameCamera.png` |
+
+Rebuild and compare (PowerShell, from `ArtSource\blender`):
+
+```powershell
+& "D:\unity\blender.exe" -b --factory-startup --python build_kernel_siege_assets_v2.py
+& "D:\unity\blender.exe" -b --factory-startup --python compare_v2.py
+python compose_v2.py
+```
+
+`compare_v2.py` imports the old FBX (read-only) and the v2 FBX into one scene with the same camera,
+light and scale. The game-camera render uses the board camera from `KernelSiegeBoard.cs`
+(orthographic, rotation 48°, −32°, zoom computed with the same framing maths for the Trial 1 board
+at 1920×1080) and is cropped without scaling, so it shows the models at 100 % in-game size.
+
+## Conventions kept (the game code depends on these)
+
+* File and root names, e.g. `Tower_Sentinel`, `Enemy_Tank`, `DataVault`.
+* Child names: `TurretPivot`, `MuzzlePoint`, `Gyro`, `BarrelSpin`, `VisualRoot`, `HealthBarAnchor`,
+  `LabelAnchor`, `Crystals`, `CoreCrystal`, `CoreRing`, `CrystalSlots/Crystal_01..20`,
+  `CrystalCounterAnchor`, `BuildAnchor`, `PortalField`, `SpawnPoint`.
+* Pivots: turret pivot heights are unchanged; every turret is still a separate child that rotates
+  about its pivot. Origins on the ground; PathTile/GroundTile top at y = 0.
+* 1 Blender unit = 1 Unity unit, front = Unity +Z, all node rotations (0,0,0).
+* FBX export settings identical to the original script.
+* Material names: anything that should dim when a tower is idle contains `Glow`; the bolt's tintable
+  material contains `Cyan`.
+
+## Changes per step
+
+### Step 1 – Towers (Sentinel, Sniper, Finisher, Guardian)
+* **Stepped two-level hexagonal base** (shared by all towers): wide hex plinth (corner radius 0.71,
+  stays inside the 1.5-wide tower slot) + narrower upper hex step, with the tower's glow seam between
+  the steps, panel lines on every plinth face, vent grilles on alternating faces of the upper step,
+  corner bolts, buttresses and the central column.
+* **Turret tops**: vents, panel lines and small antennas with glowing tips
+  (Sentinel 2, Sniper 1, Finisher 2, Guardian 1).
+* **Readability at the far isometric camera**: turrets scaled up around their own pivot
+  (Sentinel and Finisher ×1.12, Sniper and Guardian ×1.10); barrels thicker
+  (Sentinel twin cannons 0.11 → 0.14, Sniper rails 0.035 → 0.05 wide, Finisher gatling barrels
+  0.06 → 0.075, Guardian emitter 0.16 → 0.20).
+* `TurretPivot` positions are unchanged. `MuzzlePoint` moved with the larger turret
+  (it is scaled with the turret, so it is still at the barrel tip).
+* No new objects or names in this step.
+
+## How to switch the game to v2 (swap plan)
+
+**Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
+list (`Assets/Resources/KernelSiegeArt.asset`) refers to those GUIDs, and the `.meta` also stores the
+import settings (Bake Axis Conversion, file scale, imported normals). Overwriting only the `.fbx`
+bytes keeps the `.meta`, so Unity re-imports the new geometry with the same GUID and the same
+settings; nothing else has to change. Brand-new FBX files placed in `Assets/Art/Models/` get the
+correct settings on their first import from `KernelSiegeModelPostprocessor`.
+
+**Steps**
+
+1. Commit or stash your work, then in Unity press Stop (you can leave the editor open).
+2. Copy the v2 FBX files over the originals (PowerShell, from the project folder):
+
+   ```powershell
+   Copy-Item -Path "ArtSource\exports_v2\*" -Destination "Assets\Art\Models" -Recurse -Force
+   ```
+
+   This overwrites the existing `.fbx` files and adds the new ones. `exports_v2` contains no
+   `.meta` files, so the existing `.meta` files are kept.
+3. Click into Unity and wait for the import to finish.
+4. Check: **Kernel Siege → Run Logic Self Tests**, then open `Assets/Scenes/SampleScene` and press Play.
+   Towers should aim with their barrels and the vault should lose crystals as before.
+
+**Do not**
+* delete the `Assets/Art/Models` folder (or a model) and paste the new one — that deletes the `.meta`
+  files: the GUIDs change and `KernelSiegeArt.asset` loses its references. If it happens anyway, run
+  **Kernel Siege → Rebuild Art Library**.
+* copy `.meta` files from anywhere into `Assets/Art/Models`.
+
+**Undo:** `git checkout -- Assets/Art/Models` (and delete any newly added FBX files and their `.meta`).
+
+## New objects a programmer can use after the swap
+
+*(filled in as the steps are completed)*

@@ -1,0 +1,215 @@
+"""
+Kernel Siege art v2 - before/after renders (Blender, read-only on the originals)
+================================================================================
+Imports the ORIGINAL FBX files (Assets/Art/Models, read-only) and the v2 FBX files
+(ArtSource/exports_v2) and renders them with the same camera, light and scale, so the
+comparison shows exactly what Unity would receive. Nothing is written into Assets/.
+
+Run:
+    "D:\\unity\\blender.exe" -b --factory-startup --python compare_v2.py -- --models Tower_Sentinel,Tower_Sniper
+    (no --models = every model that exists in both folders; add --no-game to skip the game camera)
+Then build the images with:  python compose_v2.py
+
+Raw renders go to <temp>/ks_compare_raw/ :
+    <Model>__old.png / <Model>__new.png      3/4 view, same ortho scale for old and new
+    game__old.png / game__new.png            lineup through the in-game board camera, 1920x1080
+"""
+import bpy, math, os, sys, glob, tempfile
+from mathutils import Vector, Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
+OLD = os.path.join(PROJECT, "Assets", "Art", "Models")
+NEW = os.path.join(PROJECT, "ArtSource", "exports_v2")
+RAW = os.path.join(tempfile.gettempdir(), "ks_compare_raw")
+SUBS = ["Towers", "Enemies", "World", "Items", "FX"]
+R = math.radians
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+MODELS = argv[argv.index("--models") + 1].split(",") if "--models" in argv else None
+DO_GAME = "--no-game" not in argv
+
+def fbx(root, name):
+    for sub in SUBS:
+        p = os.path.join(root, sub, name + ".fbx")
+        if os.path.exists(p):
+            return p
+    return None
+
+def names(root):
+    return sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(root, "*", "*.fbx")))
+
+# ------------------------------------------------------------------ scene
+def reset(game=False):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = 'BLENDER_EEVEE'
+    sc.render.film_transparent = False
+    try: sc.eevee.taa_render_samples = 48
+    except Exception: pass
+    sc.view_settings.view_transform = 'Standard'
+    w = bpy.data.worlds.new("W"); sc.world = w
+    try: w.use_nodes = True
+    except Exception: pass
+    bg = w.node_tree.nodes.get("Background")
+    bg.inputs[0].default_value = (0.2, 0.23, 0.32, 1) if game else (0.05, 0.06, 0.09, 1)
+    bg.inputs[1].default_value = 0.9 if game else 1.0
+    def sun(name, energy, rot, color):
+        ld = bpy.data.lights.new(name, 'SUN'); ld.energy = energy; ld.color = color
+        o = bpy.data.objects.new(name, ld); o.rotation_euler = rot; sc.collection.objects.link(o)
+        return o
+    if game:
+        # Unity BoardSun: rotation (55, -60, 0), intensity 1.25, warm white
+        d = unity_to_blender(unity_forward(55, -60))
+        o = sun("Sun", 3.2, (0, 0, 0), (1.0, 0.95, 0.88))
+        o.rotation_euler = (-d).to_track_quat('Z', 'Y').to_euler()
+    else:
+        sun("Key", 3.2, (R(50), R(10), R(145)), (1.0, 0.96, 0.9))
+        sun("Rim", 2.0, (R(-60), 0, R(-20)), (0.55, 0.75, 1.0))
+        sun("Fill", 0.6, (R(70), 0, R(40)), (0.6, 0.6, 0.8))
+    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); cam.data.type = 'ORTHO'
+    cam.data.clip_end = 500; sc.collection.objects.link(cam); sc.camera = cam
+    return sc, cam
+
+def floor(z=0.0, color=(0.022, 0.032, 0.055)):
+    me = bpy.data.meshes.new("Floor")
+    s = 80
+    me.from_pydata([(-s, -s, z), (s, -s, z), (s, s, z), (-s, s, z)], [], [(0, 1, 2, 3)])
+    m = bpy.data.materials.new("FloorMat")
+    try: m.use_nodes = True
+    except Exception: pass
+    b = m.node_tree.nodes.get("Principled BSDF"); b.inputs["Base Color"].default_value = (*color, 1); b.inputs["Roughness"].default_value = 0.85
+    me.materials.append(m)
+    o = bpy.data.objects.new("Floor", me); bpy.context.scene.collection.objects.link(o)
+    return o
+
+def import_model(path, offset=(0, 0, 0), yaw=0.0):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    roots = [o for o in new if o.parent is None]
+    for r in roots:
+        r.matrix_world = Matrix.Translation(Vector(offset)) @ Matrix.Rotation(yaw, 4, 'Z') @ r.matrix_world
+    return new
+
+def bounds(objs):
+    lo = Vector((1e9, 1e9, 1e9)); hi = -lo
+    bpy.context.view_layer.update()
+    for o in objs:
+        if o.type != 'MESH':
+            continue
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            lo = Vector(map(min, lo, w)); hi = Vector(map(max, hi, w))
+    return lo, hi
+
+def render(path, w, h):
+    sc = bpy.context.scene
+    sc.render.resolution_x = w; sc.render.resolution_y = h
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+# ------------------------------------------------------------------ per-model before/after
+def compare_model(name):
+    old, new = fbx(OLD, name), fbx(NEW, name)
+    if not old or not new:
+        print("[CMP] skip", name, "(missing old or new)"); return
+    sc, cam = reset()
+    a = import_model(old); b = import_model(new)
+    lo, hi = bounds(a + b)
+    floor(min(0.0, lo.z) - 0.002)
+    center = (lo + hi) / 2; span = max(hi - lo)
+    view = Vector((0.85, 1.15, 0.85)).normalized()
+    cam.location = center + view * (span * 4 + 5)
+    cam.rotation_euler = (-view).to_track_quat('-Z', 'Y').to_euler()
+    cam.data.ortho_scale = span * 1.45 + 0.05
+    for o in b: o.hide_render = True
+    render(os.path.join(RAW, name + "__old.png"), 720, 720)
+    for o in b: o.hide_render = False
+    for o in a: o.hide_render = True
+    render(os.path.join(RAW, name + "__new.png"), 720, 720)
+    print("[CMP] rendered", name)
+
+# ------------------------------------------------------------------ game camera (port of KernelSiegeBoard)
+def unity_forward(pitch, yaw, v=(0, 0, 1)):
+    """Unity Quaternion.Euler(pitch, yaw, 0) * v  (rotation order: Z, X, Y)."""
+    x, y, z = v
+    p, q = R(pitch), R(yaw)
+    y, z = y * math.cos(p) - z * math.sin(p), y * math.sin(p) + z * math.cos(p)
+    x, z = x * math.cos(q) + z * math.sin(q), -x * math.sin(q) + z * math.cos(q)
+    return Vector((x, y, z))
+
+def unity_to_blender(v):
+    # verified mapping of the export: Unity +Z = Blender +Y, Unity +Y = Blender +Z, Unity +X = Blender -X
+    return Vector((-v.x, v.z, v.y))
+
+def game_ortho_size(path_length=14, W=1920, H=1080):
+    """Same maths as KernelSiegeBoard.LayoutPath/TowerSpot/Build/Frame for the playback view."""
+    L, connector = path_length, 5
+    count = L + 1
+    rows = 1 if count <= 14 else 2 if count <= 31 else 3
+    row_len = math.ceil((count - (rows - 1) * (connector - 1)) / rows)
+    p, d = Vector((0, 0, 0)), Vector((1, 0, 0)); run, back, left = 1, 0, rows
+    pts = [p.copy()]
+    for _ in range(L):
+        if back > 0:
+            step = Vector((0, 0, -1)); back -= 1
+            if back == 0: d = -d; run = 1
+        elif run >= row_len and left > 1:
+            step = Vector((0, 0, -1)); back = connector - 1; left -= 1
+        else:
+            step = d.copy(); run += 1
+        p = p + step; pts.append(p.copy())
+    dirs = [(pts[i + 1] - pts[i]).normalized() for i in range(L)] + [None]
+    dirs[L] = dirs[L - 1]
+    xs = [q.x for q in pts]; zs = [q.z for q in pts]
+    tower = Vector((round((min(xs) + max(xs)) / 2), 0, -2.5 if min(zs) < -0.5 else 2.2))
+    portal = pts[0] - dirs[0] * 1.15; vault = pts[L] + dirs[L] * 1.55
+    cloud = list(pts) + [vault + Vector((1, 2.4, 1)), vault - Vector((1, 0, 1)), portal + Vector((0, 2.2, 1.4)), portal - Vector((0, 0, 1.4)),
+                         tower + Vector((0.8, 2, 0.8)), tower - Vector((0.8, 0, 0.8))]
+    lo = Vector((min(c.x for c in cloud), min(c.y for c in cloud), min(c.z for c in cloud)))
+    hi = Vector((max(c.x for c in cloud), max(c.y for c in cloud), max(c.z for c in cloud)))
+    right, up = unity_forward(48, -32, (1, 0, 0)), unity_forward(48, -32, (0, 1, 0))
+    corners = [Vector((lo.x if i & 1 == 0 else hi.x, lo.y if i & 2 == 0 else hi.y, lo.z if i & 4 == 0 else hi.z)) for i in range(8)]
+    X = [c.dot(right) for c in corners]; Y = [c.dot(up) for c in corners]
+    fw = 0.99 - 450 / W; fh = (1 - 108 / H) - 310 / H; aspect = W / H
+    return max((max(Y) - min(Y)) / (2 * fh), (max(X) - min(X)) / (2 * fw * aspect)) * 1.06
+
+LINEUP_TOWERS = ["Tower_Sentinel", "Tower_Sniper", "Tower_Finisher", "Tower_Guardian", "Tower_Carousel"]
+LINEUP_ENEMIES = ["Enemy_Swarm", "Enemy_Scout", "Enemy_Carrier", "Enemy_Tank", "Enemy_Boss"]
+
+def game_lineup(root, out):
+    sc, cam = reset(game=True)
+    size = game_ortho_size()
+    floor(0.0, (0.03, 0.045, 0.075))
+    yaw = R(145)     # 3/4 front towards the camera
+    objs = []
+    towers = [n for n in LINEUP_TOWERS if fbx(root, n)]
+    for i, n in enumerate(towers):
+        ux = (i - (len(towers) - 1) / 2) * 2.3
+        objs += import_model(fbx(root, n), unity_to_blender(Vector((ux, 0.26, 0.6))), yaw)
+    enemies = [n for n in LINEUP_ENEMIES if fbx(root, n)]
+    xs = [-3.2, -2.2, -1.0, 0.5, 2.6]
+    for i, n in enumerate(enemies):
+        objs += import_model(fbx(root, n), unity_to_blender(Vector((xs[i], 0.04, -2.0))), R(115))
+    # map all three camera axes (Unity -> Blender is a mirror, so 'right' must be mapped, not recomputed)
+    f = unity_to_blender(unity_forward(48, -32)); u = unity_to_blender(unity_forward(48, -32, (0, 1, 0)))
+    x = unity_to_blender(unity_forward(48, -32, (1, 0, 0))); z = -f
+    rot = Matrix((x, u, z)).transposed()
+    center = unity_to_blender(Vector((0, 0.5, -0.6)))
+    cam.matrix_world = Matrix.Translation(center - f * 60) @ rot.to_4x4()
+    cam.data.ortho_scale = 2 * size * (1920 / 1080)
+    render(out, 1920, 1080)
+    print("[CMP] game camera", root, "ortho size", round(size, 3))
+
+def main():
+    os.makedirs(RAW, exist_ok=True)
+    todo = MODELS or [n for n in names(NEW) if n in names(OLD)]
+    for n in todo:
+        compare_model(n)
+    if DO_GAME:
+        game_lineup(OLD, os.path.join(RAW, "game__old.png"))
+        game_lineup(NEW, os.path.join(RAW, "game__new.png"))
+    print("[CMP] DONE raw renders in", RAW)
+
+main()

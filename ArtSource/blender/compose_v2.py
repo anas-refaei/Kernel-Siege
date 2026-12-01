@@ -1,0 +1,80 @@
+"""
+Kernel Siege art v2 - builds the comparison images from compare_v2.py's raw renders.
+Run with normal Python (needs Pillow):   python compose_v2.py
+Writes into ArtSource/previews_v2/:
+    _Compare_<Model>.png      BEFORE (v1) left | AFTER (v2) right
+    _GameCamera.png           v2 lineup through the in-game camera, cropped at 100% (no scaling)
+    _Compare_GameCamera.png   v1 (top) vs v2 (bottom), same crop, 100%
+    _ContactSheet.png         all v2 preview renders
+"""
+import glob, os, tempfile
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "previews_v2")
+RAW = os.path.join(tempfile.gettempdir(), "ks_compare_raw")
+BG = (12, 15, 24)
+
+def font(size):
+    for f in ("arialbd.ttf", "arial.ttf", "DejaVuSans-Bold.ttf"):
+        try:
+            return ImageFont.truetype(f, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+def label(img, text, xy, size=26, fill=(235, 240, 248)):
+    ImageDraw.Draw(img).text(xy, text, font=font(size), fill=fill)
+
+def compare_models():
+    for old in sorted(glob.glob(os.path.join(RAW, "*__old.png"))):
+        name = os.path.basename(old)[:-len("__old.png")]
+        new = old.replace("__old.png", "__new.png")
+        if name == "game" or not os.path.exists(new):
+            continue
+        a, b = Image.open(old).convert("RGB"), Image.open(new).convert("RGB")
+        w, h = a.size
+        sheet = Image.new("RGB", (w * 2 + 12, h + 56), BG)
+        sheet.paste(a, (0, 56)); sheet.paste(b, (w + 12, 56))
+        label(sheet, name + "   BEFORE (v1)", (16, 14)); label(sheet, "AFTER (v2)", (w + 28, 14), fill=(110, 230, 255))
+        sheet.save(os.path.join(OUT, "_Compare_" + name + ".png"))
+        print("compare", name)
+
+def crop_game(img):
+    w, h = img.size
+    cw, ch = 1240, 640                      # 100% pixels, centred on the lineup
+    return img.crop(((w - cw) // 2, (h - ch) // 2 - 40, (w + cw) // 2, (h + ch) // 2 - 40))
+
+def compare_game():
+    old, new = os.path.join(RAW, "game__old.png"), os.path.join(RAW, "game__new.png")
+    if not os.path.exists(new):
+        return
+    b = crop_game(Image.open(new).convert("RGB"))
+    g = b.copy(); label(g, "v2 at the in-game camera angle and zoom (100% pixels, Trial 1 board, 1920x1080)", (14, 10), 20)
+    g.save(os.path.join(OUT, "_GameCamera.png"))
+    if os.path.exists(old):
+        a = crop_game(Image.open(old).convert("RGB"))
+        sheet = Image.new("RGB", (a.width, a.height * 2 + 8), BG)
+        sheet.paste(a, (0, 0)); sheet.paste(b, (0, a.height + 8))
+        label(sheet, "BEFORE (v1) - game camera, 100%", (14, 10), 22)
+        label(sheet, "AFTER (v2) - game camera, 100%", (14, a.height + 18), 22, (110, 230, 255))
+        sheet.save(os.path.join(OUT, "_Compare_GameCamera.png"))
+    print("game camera images")
+
+def contact_sheet():
+    files = [f for f in sorted(glob.glob(os.path.join(OUT, "*.png"))) if not os.path.basename(f).startswith("_")]
+    if not files:
+        return
+    cell, cols = 360, 5
+    rows = (len(files) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * cell, rows * cell), BG)
+    for i, f in enumerate(files):
+        im = Image.open(f).convert("RGB").resize((cell, cell))
+        sheet.paste(im, ((i % cols) * cell, (i // cols) * cell))
+        label(sheet, os.path.basename(f)[:-4], ((i % cols) * cell + 8, (i // cols) * cell + 6), 16)
+    sheet.save(os.path.join(OUT, "_ContactSheet.png"))
+    print("contact sheet", len(files))
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    compare_models(); compare_game(); contact_sheet()
