@@ -69,7 +69,11 @@ def reset():
     mat("Ground_Slate",  (0.074, 0.090, 0.098), 0.05, 0.86)
     mat("Ground_Slate2", (0.084, 0.100, 0.108), 0.05, 0.84)
     mat("Ground_Slate3", (0.062, 0.076, 0.086), 0.05, 0.88)
-    mat("Glow_GroundTrace", (0.00, 0.62, 0.80), 0.0, 0.4, emit=(0.00, 0.62, 0.80), strength=0.7)   # fainter than the road edges
+    mat("Glow_GroundTrace", (0.00, 0.62, 0.80), 0.0, 0.4, emit=(0.00, 0.62, 0.80), strength=0.7)   # M2 (kept for reference)
+    # M2b: less cyan - the road is the main cyan element; everything else only hints
+    mat("Glow_RoadEdge",  (0.02, 0.24, 0.30), 0.0, 0.3, emit=(0.05, 0.85, 1.00), strength=0.36)  # borders well below the arrows (CyanDim 1.2), no clipping
+    mat("Glow_GroundHint",(0.060, 0.095, 0.108), 0.0, 0.6, emit=(0.00, 0.55, 0.70), strength=0.09)  # ground traces + crack: a hint on the slate
+    mat("Glow_CliffVein", (0.060, 0.085, 0.105), 0.0, 0.5, emit=(0.00, 0.60, 0.85), strength=0.14)  # cliff veins and the rim shards: a hint
 
 # --------------------------------------------------------------------------- hex basalt helpers
 SHADES = ("Rock_Slate", "Rock_Slate2", "Rock_Slate3")
@@ -85,24 +89,24 @@ def column(parent, x, y, h, r, top=True, z0=0.0, tilt=(0.0, 0.0), turn=0.0):
         P("cyl", parent, "Rock_SlateTop", loc=(x + up.x, y + up.y, z0 + h / 2 + up.z), rot=rot,
           size=(2 * r * 0.94, 2 * r * 0.94, 0.012), segs=6, bevel=0)
 
-def vein(parent, x, y, z, face_angle, apothem, z1, z2, jog=0.0, width=0.016):
+def vein(parent, x, y, z, face_angle, apothem, z1, z2, jog=0.0, width=0.016, mat_name="Glow_Vein"):
     """Circuit-trace crack on a hex face: vertical line, a short sideways jog, vertical again, a via dot."""
     nx, ny = math.cos(face_angle), math.sin(face_angle)
     tx, ty = -ny, nx
     px, py = x + nx * (apothem + 0.004), y + ny * (apothem + 0.004)
     zm = (z1 + z2) / 2
-    P("box", parent, "Glow_Vein", loc=(px, py, (z1 + zm) / 2), rot=(0, 0, face_angle), size=(0.008, width, zm - z1), bevel=0)
+    P("box", parent, mat_name, loc=(px, py, (z1 + zm) / 2), rot=(0, 0, face_angle), size=(0.008, width, zm - z1), bevel=0)
     if jog:
-        P("box", parent, "Glow_Vein", loc=(px + tx * jog / 2, py + ty * jog / 2, zm), rot=(0, 0, face_angle), size=(0.008, abs(jog) + width, width), bevel=0)
+        P("box", parent, mat_name, loc=(px + tx * jog / 2, py + ty * jog / 2, zm), rot=(0, 0, face_angle), size=(0.008, abs(jog) + width, width), bevel=0)
     qx, qy = px + tx * jog, py + ty * jog
-    P("box", parent, "Glow_Vein", loc=(qx, qy, (zm + z2) / 2), rot=(0, 0, face_angle), size=(0.008, width, z2 - zm), bevel=0)
-    P("box", parent, "Glow_Vein", loc=(qx, qy, z2), rot=(0, 0, face_angle), size=(0.01, width * 2.2, width * 2.2), bevel=0)
+    P("box", parent, mat_name, loc=(qx, qy, (zm + z2) / 2), rot=(0, 0, face_angle), size=(0.008, width, z2 - zm), bevel=0)
+    P("box", parent, mat_name, loc=(qx, qy, z2), rot=(0, 0, face_angle), size=(0.01, width * 2.2, width * 2.2), bevel=0)
     # m1b: circuit branch - a short sideways line from the lower half, ending in a small glowing dot
     side = -1 if jog > 0 else 1
     bz = z1 + (zm - z1) * 0.55
     bl = 0.06
-    P("box", parent, "Glow_Vein", loc=(px + tx * side * bl / 2, py + ty * side * bl / 2, bz), rot=(0, 0, face_angle), size=(0.008, bl, width * 0.8), bevel=0)
-    P("box", parent, "Glow_Vein", loc=(px + tx * side * bl, py + ty * side * bl, bz), rot=(0, 0, face_angle), size=(0.01, width * 1.8, width * 1.8), bevel=0)
+    P("box", parent, mat_name, loc=(px + tx * side * bl / 2, py + ty * side * bl / 2, bz), rot=(0, 0, face_angle), size=(0.008, bl, width * 0.8), bevel=0)
+    P("box", parent, mat_name, loc=(px + tx * side * bl, py + ty * side * bl, bz), rot=(0, 0, face_angle), size=(0.01, width * 1.8, width * 1.8), bevel=0)
 
 def face(i):
     """Angle of the i-th side face of a hex column made with column(). Blender's hex has its corners at
@@ -129,13 +133,13 @@ def bundle(parent, x, y, h, z0=0.0, core_r=0.74, n=12, ring_r=0.8, col_r=0.2, dr
     if z0 == 0.0:
         shards(parent, x, y, ring_r + col_r + 0.06)
 
-def shards(parent, x, y, radius, count=3, seed=0):
+def shards(parent, x, y, radius, count=3, seed=0, mat_name="Glow_Shard"):
     """m1b: a few tiny dim cyan crystal shards at the base of a rock (never on the platform top)."""
     for k in range(count):
         a = R(35 + 120 * k + seed * 17)
         sx, sy = x + math.cos(a) * radius, y + math.sin(a) * radius
         for j, (dx, dy, s, lean) in enumerate(((0, 0, 0.09, 12), (0.06, 0.03, 0.06, -18), (-0.04, 0.05, 0.05, 25))):
-            P("gem", parent, "Glow_Shard", loc=(sx + dx, sy + dy, s * 0.45), rot=(R(lean), R(lean * 0.5), a),
+            P("gem", parent, mat_name, loc=(sx + dx, sy + dy, s * 0.45), rot=(R(lean), R(lean * 0.5), a),
               size=(s * 0.45, s * 0.45, s), smooth=False, n=5)
 
 PLATFORM_R = 0.92          # corner radius of a platform top: flats 1.59 > TowerSlot footprint 1.43
@@ -274,10 +278,10 @@ def road_slab_square(root):
     P("box", root, "Road_Plate", loc=(0, 0, -0.01), size=(0.8, 0.8, 0.02), bevel=0.006)
 
 def edge_strip(root, y, x0=-0.43, x1=0.43):
-    P("box", root, "Glow_CyanDim", loc=((x0 + x1) / 2, y, -0.007), size=(x1 - x0, STRIP_W, 0.012), bevel=0)
+    P("box", root, "Glow_RoadEdge", loc=((x0 + x1) / 2, y, -0.007), size=(x1 - x0, STRIP_W, 0.012), bevel=0)
 
 def strip_arc(root, cx, cy, r, a0, a1, segs=12):
-    arc_band(root, "Glow_CyanDim", cx, cy, r - STRIP_W / 2, r + STRIP_W / 2, a0, a1, *STRIP_Z, segs=segs)
+    arc_band(root, "Glow_RoadEdge", cx, cy, r - STRIP_W / 2, r + STRIP_W / 2, a0, a1, *STRIP_Z, segs=segs)
 
 # --------------------------------------------------------------------------- M2 road pieces (1 x 1, top at 0)
 def path_straight():
@@ -331,11 +335,11 @@ def trace(root, pts, w=0.016):
     """Faint circuit trace along a polyline on the ground, with a small via dot at the end."""
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         L = math.hypot(x1 - x0, y1 - y0)
-        P("box", root, "Glow_GroundTrace", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.002), rot=(0, 0, math.atan2(y1 - y0, x1 - x0)),
+        P("box", root, "Glow_GroundHint", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.002), rot=(0, 0, math.atan2(y1 - y0, x1 - x0)),
           size=(L + w, w, 0.005), bevel=0)
     x, y = pts[-1]
     P("cyl", root, "Ground_Slate3", loc=(x, y, 0.003), size=(0.075, 0.075, 0.008), segs=12, bevel=0)
-    P("cyl", root, "Glow_GroundTrace", loc=(x, y, 0.006), size=(0.032, 0.032, 0.006), segs=10, bevel=0)
+    P("cyl", root, "Glow_GroundHint", loc=(x, y, 0.006), size=(0.032, 0.032, 0.006), segs=10, bevel=0)
 
 def paver(root, x, y, r, shade, turn=0.0):
     """Flat hex basalt top set into the ground (barely raised)."""
@@ -372,7 +376,7 @@ def ground_c():
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         L, a = math.hypot(x1 - x0, y1 - y0), math.atan2(y1 - y0, x1 - x0)
         P("box", root, "Rock_SlateDark", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.001), rot=(0, 0, a), size=(L + 0.03, 0.035, 0.006), bevel=0)
-        P("box", root, "Glow_Vein", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.0045), rot=(0, 0, a), size=(L, 0.008, 0.002), bevel=0)
+        P("box", root, "Glow_GroundHint", loc=((x0 + x1) / 2, (y0 + y1) / 2, 0.0045), rot=(0, 0, a), size=(L, 0.008, 0.002), bevel=0)
     for x, y, h, r in ((0.5, 0.45, 0.05, 0.07), (0.62, 0.32, 0.035, 0.05), (0.38, 0.6, 0.03, 0.045)):
         column(root, x, y, h, r, top=False)
     trace(root, [(0.2, 0.8), (-0.4, 0.8), (-0.4, 0.45)])
@@ -387,7 +391,7 @@ def hang(parent, x, y, top, bottom, r, rim_vein=None):
     P("cone", parent, "Rock_SlateDark", loc=(x, y, bottom - tip / 2), rot=(math.pi, 0, R(30)), size=(2 * r * 0.98, 2 * r * 0.98, tip),
       segs=6, r2=0.25, bevel=0, smooth=False)
     if rim_vein is not None:
-        vein(parent, x, y, 0, face(4), r * APO, bottom + 0.12, top - 0.08, rim_vein, 0.014)
+        vein(parent, x, y, 0, face(4), r * APO, bottom + 0.12, top - 0.08, rim_vein, 0.014, "Glow_CliffVein")
 
 def cliff_rows(root, rng, x0, x1):
     """Rows of hanging columns along an edge running along X (outside = here -Y, i.e. Unity +Z).
@@ -415,7 +419,7 @@ def edge_straight(name, seed):
     rng = random.Random(seed)
     cliff_rows(root, rng, -1.0, 1.0)
     if seed % 2:
-        shards(root, -0.35, -0.42, 0.0, count=1, seed=seed)       # one dim crystal cluster on the rim
+        shards(root, -0.35, -0.42, 0.0, count=1, seed=seed, mat_name="Glow_CliffVein")   # one faint crystal cluster on the rim
     return root
 
 def edge_corner():

@@ -15,7 +15,8 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 |---|---|---|---|---|
 | M1 | `map_m1_rocks` | `art-map-m1` | `cdc18b4` | 5 hex-basalt rocks + map tools |
 | M1b | `map_m1b_rocks` | `art-map-m1b` | `2da08db` | rock polish: shade variation, branching veins with dots, base shards, natural tilt |
-| M2 | `map_m2_road` | `art-map-m2` | (tag) | road pieces (straight, corners L/R, merges L/R), 3 ground tiles, 3 island-edge cliff pieces; render mapping fix |
+| M2 | `map_m2_road` | `art-map-m2` | `2921158` | road pieces (straight, corners L/R, merges L/R), 3 ground tiles, 3 island-edge cliff pieces; render mapping fix |
+| M2b | `map_m2b_road` | `art-map-m2b` | (tag) | less cyan: dimmer road borders (arrows stand out), ground lines/crack and cliff veins only hints; enemy check render |
 
 **Tools** (all in `ArtSource/blender/`, run from there)
 * `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
@@ -79,7 +80,12 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 * **Rule for C#**: rotation = `LookRotation(dirIn) * Euler(0, 90, 0)` for every piece (`dirIn` = direction
   travelled into the tile; for a merge, the main road's). Corner: `Cross(dirIn, dirOut).y < 0` → `_L`, `> 0` → `_R`.
   Merge: the branch's travel direction `b` → `Cross(dirIn, -b).y < 0` → `_L` (branch arrives from the left).
-* Materials: `KS_Road_Slab`, `KS_Road_Plate`; edges/arrows keep `KS_Glow_CyanDim`.
+* Materials: `KS_Road_Slab`, `KS_Road_Plate`; arrows `KS_Glow_CyanDim` (1.2, as today); borders (M2b)
+  `KS_Glow_RoadEdge` (dark teal base, emission 0.36 – clearly below the arrows, does not clip to full cyan).
+* **M2b glow budget** – the road is the main cyan element. Ground circuit lines and the crack use
+  `KS_Glow_GroundHint` (slate base, emission 0.09), cliff veins and the rim shards `KS_Glow_CliffVein`
+  (0.14). The rocks keep `KS_Glow_Vein` / `KS_Glow_Shard` (`vein()`/`shards()` now take a material).
+  Check: `_GameCamera_RoadEnemy2x.png` – a Scout with the E1 ring (blue, closest to cyan) still stands out.
 
 **Ground and island edge** (`exports_map/Ground/`)
 
@@ -93,6 +99,11 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
   (−X,−Z) 180°, (−X,+Z) 270°. Ground tiles centred on even coordinates → island edges at odd coordinates.
 * Renders: `_Road_TopDown.png` (entry/exit per piece), `_GameCamera_RoadLayout.png` (test island 10 × 6 with a
   right corner, a merge and a left corner, cliffs, a platform), `_GameCamera_RoadPieces.png`.
+
+**Unity test checklist** (nothing here was checked in Unity; renders only)
+* Check the Carousel bombardier's throwing hand in game; mirror `ThrowArm` if he is left-handed.
+* Road arrows point the way enemies walk on every piece (straight, corners, merges).
+* With bloom/ACES: arrows still brighter than the road borders; ground lines and cliff veins stay faint.
 
 **M4 placement notes**
 * Road is 1 tile wide but holds 3 enemy lanes 0.27 apart. In a 12 × 8 island, road rows 3 apart leave a

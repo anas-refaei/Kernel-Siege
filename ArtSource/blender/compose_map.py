@@ -64,9 +64,16 @@ def main():
     if os.path.exists(p):
         im = on_sky(p); w, h = im.size
         c = im.crop(((w - 1000) // 2 + 15, (h - 760) // 2 + 30, (w + 1000) // 2 + 15, (h + 760) // 2 + 30))
-        label(c, "M2 test layout at the game camera (100%): road pieces placed with the board rule", (14, 10), 18)
+        label(c, "M2b test layout at the game camera (100%): less cyan; one Scout with its ring on the road (left, top row)", (14, 10), 18)
         label(c, "LookRotation(dir_in) * Euler(0, 90, 0)  -  right corner, merge (branch from the right), left corner, cliffs", (14, 36), 15, (150, 160, 175))
         save(c, "_GameCamera_RoadLayout.png")
+    p = os.path.join(RAW, "road_layout_enemy2x.png")
+    if os.path.exists(p):
+        c = on_sky(p); w, h = c.size
+        c = c.crop(((w - 1200) // 2, (h - 800) // 2, (w + 1200) // 2, (h + 800) // 2))
+        label(c, "M2b enemy check, 2x zoom of the game camera: Scout (enemy E1) with its tinted ring on a straight tile", (14, 10), 18)
+        label(c, "E1 blue (#4F81BD) is the ring colour closest to the road cyan - the hardest case", (14, 36), 15, (150, 160, 175))
+        save(c, "_GameCamera_RoadEnemy2x.png")
     p = os.path.join(RAW, "road_pieces.png")
     if os.path.exists(p):
         im = on_sky(p); w, h = im.size

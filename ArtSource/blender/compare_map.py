@@ -317,12 +317,24 @@ def test_layout():
     place("Rock_Pebbles", (-2.2, 0, 0.6), 30)
     place("Rock_Broken", (3.4, 0, 2.3), 200)
 
+ENEMY_CHECK = (-2.0, 2.0)          # M2b: one Scout (enemy E1, blue ring = closest to the road cyan) on a straight tile
+
+def enemy_on_road(kind="Enemy_Scout", at=ENEMY_CHECK, d=(1, 0), tint_hex="4F81BD"):
+    """Enemy + its tinted ring at the board's ground position (TileY), facing LookRotation(dir)."""
+    yaw = math.degrees(math.atan2(d[0], d[1]))
+    ring = place("FX_EnemyRing", (at[0], TILE_Y, at[1]), yaw)
+    tint(ring, srgb(tint_hex))
+    place(kind, (at[0], TILE_Y, at[1]), yaw)
+
 def road_game(out_layout, out_pieces):
     sc, cam = reset(game=True)
     sc.render.film_transparent = True                # compose_map puts a dark sky behind it (M3 makes the real one)
     test_layout()
-    game_camera(cam, (0.0, 0.0, -0.4))
+    enemy_on_road()
+    size = game_camera(cam, (0.0, 0.0, -0.4))
     render(out_layout, 1920, 1080)
+    game_camera(cam, (ENEMY_CHECK[0], 0.3, ENEMY_CHECK[1]), size / 2)        # same view, 2x zoom on the enemy (compose crops it)
+    render(out_layout.replace(".png", "_enemy2x.png"), 1920, 1080)
     sc, cam = reset(game=True)
     sc.render.film_transparent = True
     for i, n in enumerate(ROAD):                     # every piece at rotation 0, 100 % game size
