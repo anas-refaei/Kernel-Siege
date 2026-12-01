@@ -150,10 +150,10 @@ def reset_scene():
     glow("Glow_EnemyRim", (1.00, 0.04, 0.80), 3.5)          # -> saturated magenta
     # type accents, hue-safe (weak channel x strength <= ~0.3): v1 acid green / orange / red clipped to yellow/pink
     ENEMY_GLOW = {
-        "Scout":   (0.08, 1.00, 0.00),    # acid green
+        "Scout":   (1.00, 0.10, 0.20),    # salmon pink  (step 6b: enemy family, not the Sniper green)
         "Swarm":   (1.00, 0.80, 0.00),    # yellow
         "Carrier": (1.00, 0.00, 0.60),    # magenta
-        "Tank":    (1.00, 0.10, 0.00),    # orange
+        "Tank":    (1.00, 0.80, 0.00),    # enemy yellow (step 6b: not the Finisher red-orange)
         "Boss":    (1.00, 0.02, 0.06),    # red
     }
     for k, c in ENEMY_GLOW.items():
@@ -538,7 +538,7 @@ def crystals(parent, loc, count, size, radius, halo=None, halo_r=0.0):
 # signature parts (wings / guns / cargo / cannon / spikes) and brighter hue-safe glows.
 # Size still follows HP: Swarm < Scout < Carrier < Tank < Boss. Widths: small enemies <= 0.6.
 def enemy_swarm():
-    """HP 1 - an insect drone with big pale wings and bright yellow eyes. Width ~0.44."""
+    """HP 1 - an insect drone with big pale wings and bright yellow eyes. Width ~0.50."""
     g = "Glow_Swarm"
     root, vr = enemy_root("Enemy_Swarm", 0.32, 0.66)
     P("sphere", vr, "Alien_ShellLight", loc=(0, -0.04, 0.0), size=(0.24, 0.24, 0.2), segs=20)
@@ -548,8 +548,8 @@ def enemy_swarm():
     for s in (-1, 1):
         P("sphere", vr, g, loc=(s * 0.065, -0.14, 0.035), size=(0.075, 0.06, 0.07), segs=12)   # big eyes
         for t, ang in ((0, 22), (1, -12)):                                                 # pale wings
-            P("sphere", vr, "Alien_Bone", loc=(s * 0.13, -0.01 + t * 0.075, 0.1),
-              rot=(0, -s * R(18), s * R(ang)), size=(0.19, 0.075, 0.01), segs=12)
+            P("sphere", vr, "Alien_Bone", loc=(s * 0.152, -0.01 + t * 0.08, 0.1),
+              rot=(0, -s * R(18), s * R(ang)), size=(0.21, 0.085, 0.01), segs=12)
         for t in (-0.06, 0.07):
             P("cone", vr, "Alien_Skin", loc=(s * 0.1, t, -0.13), rot=(0, s * R(25), 0), size=(0.028, 0.028, 0.15), r2=0.1, segs=6, bevel=0)
     P("cone", vr, g, loc=(0, 0.3, -0.03), rot=(R(-90), 0, 0), size=(0.06, 0.06, 0.1), r2=0.0, segs=8, bevel=0)   # stinger

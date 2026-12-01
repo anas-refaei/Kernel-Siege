@@ -142,6 +142,13 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
 * `previews_v2/_Compare_*` now holds this step's comparisons (vs `step2_cores`); earlier
   comparisons are in `versions/<step>/previews/`.
 
+### Step 6b – Small enemy fixes
+* Swarm widened to 0.50 (bigger wings), still smaller than the Scout (0.58).
+* Enemy accents no longer borrow tower colours: **Scout** acid green (≈ Sniper green) → salmon
+  **pink** `(1.0, 0.1, 0.2)`; **Tank** orange (≈ Finisher red-orange) → enemy **yellow**
+  `(1.0, 0.8, 0.0)` (same family as the Swarm, which is the smallest enemy, the Tank one of the
+  largest). Enemy accents are now: Swarm yellow, Scout pink, Carrier magenta, Tank yellow, Boss red.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
