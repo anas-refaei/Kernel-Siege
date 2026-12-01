@@ -1,5 +1,57 @@
 # Kernel Siege – Art v2 changelog
 
+## Handoff summary (read this first)
+
+**Where things are:** branch `art-v2` (not pushed). Every step is a commit + a local lightweight tag
++ a local snapshot folder `ArtSource/versions/<name>/` (git-ignored, re-creatable from the tag with
+`python versions_v2.py save <name> --commit <tag>`). Compare them all in
+`ArtSource/versions/_ChooseSheet.png` (one row per model, one column per version, game camera, 100 %).
+Nothing has been copied into `Assets/`; no C# was changed.
+
+| Version folder | Tag | Commit | What changed |
+|---|---|---|---|
+| `v1_original` | `art-v1` | `7d3a34d` | The models currently in `Assets/Art/Models` |
+| `step1_towers` | `art-step1` | `117fd1d` | Towers: stepped hex base, turret details, thicker barrels |
+| `step1b_bold` | `art-step1b` | `ba4002d` | Towers bolder: light upper step + bright seam, one silhouette per tower, hue-safe glows, **Finisher red-orange** (step 3) |
+| – | – | `b04def8` | Versioning tools (`versions_v2.py`, choose sheet), `.gitignore` for `versions/` |
+| `step2_cores` | `art-step2` | `17f20d3` | `<Tower>_Core` objects + `KS_Glow_Core_<Tower>`; Sniper height 1.739 |
+| `step6_enemies` | `art-step6` | `ae7f3fb` | All 5 enemies readable: lighter shells, rim glow, bigger signature parts, `Crystal_1..N` children |
+| `step6b_enemies` | `art-step6b` | `86a350b` | Swarm 0.50 wide; enemy accents no longer use tower colours |
+| `step9_carousel` | `art-step9` | `bb25c99` | New `Tower_Carousel` (Round Robin) + `FX_Bomb` |
+| `step9b_carousel` | `art-step9b` | `2534ca1` | Cute right-handed bombardier (= the launcher), glowing live bombs |
+| `step5_enemyring` | `art-step5` | `16cf701` | `FX_EnemyRing` (0.26, tile-safe) |
+| `step5b_rings` | `art-step5b` | `1122a72` | `FX_EnemyRing_Tank` (0.90), `FX_EnemyRing_Boss` (1.50) |
+| `step4_projectiles` | `art-step4` | `fd228fa` | `FX_Bolt_Sentinel`, `FX_Beam_Sniper`, `FX_Tracer_Finisher`, `FX_Shard_Guardian` |
+
+The latest version (`step4_projectiles` = current `exports_v2`) contains all 28 models.
+Not done (only on request): step 7 (vault damage stages), step 8 (hex detail on slot/ground).
+
+**Open questions / risks**
+1. **Your per-model choice** of version is still needed to build the final set (see below).
+2. **Not checked in Unity.** All checks are Blender renders that copy the game camera (angle, zoom,
+   100 % pixels); Unity's bloom and ACES tonemapping will make the glows brighter/softer. A quick
+   look in Unity after the swap is recommended.
+3. **New models need code** before they appear in the game: Carousel + Round Robin, `FX_Bomb`,
+   the enemy rings, the per-tower projectiles, animating cores/pips/`ThrowArm`, showing exactly
+   `priority` crystals (see "New objects a programmer can use").
+4. Tank/Boss rings overlap when three big enemies share one tile (their bodies already overlap –
+   board spacing 0.27).
+5. Height in game (model + 0.255 slot): Sniper 1.994, Carousel 1.974 – both ≤ 2.0.
+
+**Final swap, step by step**
+1. Tell me which version to use per model (e.g. "towers: step4_projectiles, Enemy_Swarm:
+   step6b_enemies, ..."). I copy each chosen FBX from `versions/<version>/<folder>/` into
+   `ArtSource/exports_v2/<folder>/`, commit, and re-render `_ChooseSheet.png` for a last check.
+   Mixing versions is safe: every FBX carries its own (embedded) materials.
+2. In Unity press Stop, then from the project folder:
+   `Copy-Item -Path "ArtSource\exports_v2\*" -Destination "Assets\Art\Models" -Recurse -Force`
+   (existing `.meta` files are kept → same GUIDs and import settings; new files import fresh with the
+   correct settings). Details and "do not" list: see "How to switch the game to v2" below.
+3. Unity: wait for the import, run **Kernel Siege → Run Logic Self Tests**, open `SampleScene`, Play.
+4. Undo if needed: `git checkout -- Assets/Art/Models` and delete the newly added FBX files + `.meta`.
+
+---
+
 Art v2 is built by `ArtSource/blender/build_kernel_siege_assets_v2.py` (a copy of the original script).
 It writes **only** to v2 locations; the original script, `KernelSiege_Assets.blend` and
 `Assets/Art/Models/*.fbx` are never modified.
