@@ -140,6 +140,7 @@ def reset_scene():
         glow("Glow_" + k, c, s)
         glow("Glow_" + k + "_Bright", c, sb)       # name contains "Glow": dims when the tower is idle
         glow("Glow_Core_" + k, c, sb)              # <Tower>_Core (step 2); "Glow" -> dimmed when idle
+        glow("Glow_Proj_" + k, c, sb + 1.0)        # step 4: per-tower projectile (hue-safe, extra bright)
     make_mat("Hull_Step", (0.36, 0.40, 0.48), 0.6, 0.32)  # lighter upper base step (reads at game size)
     # step 9: Carousel / bomb materials (no purple)
     make_mat("Panel_White",  (0.86, 0.87, 0.90), 0.15, 0.32, coat=0.4)
@@ -632,6 +633,40 @@ def fx_enemy_ring_boss():
     """Step 5b: ring for the Boss (1.45 wide), 1.50 across - visible under the body, inside the feet."""
     return _ring("FX_EnemyRing_Boss", 1.50)
 
+# ---- step 4: per-tower projectiles (front = -Y before the flip -> Unity +Z; origin at the centre,
+#      so KernelSiegeBoard/BoltFx can fly them muzzle -> target with LookRotation, like FX_Bolt)
+def fx_bolt_sentinel():
+    """FCFS: two parallel blue bolts (the twin cannons)."""
+    root = E("FX_Bolt_Sentinel", mesh_name="Bolt_Sentinel_Mesh")
+    for s in (-1, 1):
+        P("sphere", root, "Glow_Proj_Sentinel", loc=(s * 0.1, 0, 0), size=(0.09, 0.38, 0.09), segs=14)
+        P("sphere", root, "Glow_White", loc=(s * 0.1, -0.05, 0), size=(0.045, 0.26, 0.045), segs=10)
+    return root
+
+def fx_beam_sniper():
+    """SJF: a thin green beam segment with a bright tip."""
+    root = E("FX_Beam_Sniper", mesh_name="Beam_Sniper_Mesh")
+    P("cyl", root, "Glow_Proj_Sniper", rot=(R(90), 0, 0), size=(0.05, 0.05, 0.9), segs=10, bevel=0)
+    P("cone", root, "Glow_Proj_Sniper", loc=(0, -0.5, 0), rot=(R(90), 0, 0), size=(0.05, 0.05, 0.1), r2=0.0, segs=10, bevel=0)
+    P("sphere", root, "Glow_White", loc=(0, -0.47, 0), size=(0.08, 0.08, 0.08), segs=12)
+    return root
+
+def fx_tracer_finisher():
+    """SRTF: a small red-orange tracer - hot head, tapering tail."""
+    root = E("FX_Tracer_Finisher", mesh_name="Tracer_Finisher_Mesh")
+    P("sphere", root, "Glow_Proj_Finisher", loc=(0, -0.12, 0), size=(0.1, 0.12, 0.1), segs=14)
+    P("sphere", root, "Glow_White", loc=(0, -0.155, 0), size=(0.05, 0.05, 0.05), segs=10)
+    P("cone", root, "Glow_Proj_Finisher", loc=(0, 0.06, 0), rot=(R(-90), 0, 0), size=(0.08, 0.08, 0.3), r2=0.0, segs=12, bevel=0)
+    return root
+
+def fx_shard_guardian():
+    """Priority: a faceted gold crystal shard (the crown's crystal, in gold) with two trailing chips."""
+    root = E("FX_Shard_Guardian", mesh_name="Shard_Guardian_Mesh")
+    P("gem", root, "Glow_Proj_Guardian", rot=(R(90), 0, 0), size=(0.13, 0.13, 0.36), smooth=False, n=6)
+    for s in (-1, 1):
+        P("gem", root, "Glow_Proj_Guardian", loc=(s * 0.07, 0.2, 0.0), rot=(R(90), 0, s * R(10)), size=(0.05, 0.05, 0.12), smooth=False, n=5)
+    return root
+
 def fx_bomb():
     """Carousel projectile: a big round gunmetal bomb, white band, ivory fuse spark. Hits ONE enemy, no splash."""
     root = E("FX_Bomb", mesh_name="Bomb_Mesh")
@@ -919,6 +954,10 @@ ASSETS = [
     ("FX_Bolt",        fx_bolt,        "FX"),
     ("FX_RangeRing",   fx_range_ring,  "FX"),
     ("FX_Bomb",        fx_bomb,        "FX"),
+    ("FX_Bolt_Sentinel",   fx_bolt_sentinel,   "FX"),
+    ("FX_Beam_Sniper",     fx_beam_sniper,     "FX"),
+    ("FX_Tracer_Finisher", fx_tracer_finisher, "FX"),
+    ("FX_Shard_Guardian",  fx_shard_guardian,  "FX"),
     ("FX_EnemyRing",   fx_enemy_ring,  "FX"),
     ("FX_EnemyRing_Tank", fx_enemy_ring_tank, "FX"),
     ("FX_EnemyRing_Boss", fx_enemy_ring_boss, "FX"),

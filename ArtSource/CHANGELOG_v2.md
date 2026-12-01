@@ -222,6 +222,24 @@ enemy gets one. All three rings: same thin band (0.036), same neutral `KS_EnemyR
   Three-per-tile: the 0.26 rings never overlap; Tank/Boss rings overlap when three big enemies share
   a tile – their bodies already overlap there (board spacing 0.27), so a model cannot avoid it.
 
+### Step 4 – Per-tower projectiles
+New FX models (origin at the centre, front = Unity +Z like `FX_Bolt`, so `BoltFx`'s `LookRotation`
+aims them muzzle → target). Glow materials `KS_Glow_Proj_<Tower>` in the tower's hue-safe colour.
+
+| Tower | Projectile | Look | Size |
+|---|---|---|---|
+| Sentinel (FCFS) | `FX/FX_Bolt_Sentinel` | two parallel blue bolts | 0.29 × 0.37 |
+| Sniper (SJF) | `FX/FX_Beam_Sniper` | thin green beam segment with a white tip | 0.08 × 1.00 |
+| Finisher (SRTF) | `FX/FX_Tracer_Finisher` | red-orange head + tapering tail | 0.10 × 0.39 |
+| Guardian (Priority) | `FX/FX_Shard_Guardian` | faceted gold crystal shard + 2 trailing chips | 0.19 × 0.44 |
+| Carousel (Round Robin) | `FX/FX_Bomb` (step 9/9b) | gunmetal bomb, glowing band and spark | 0.35 |
+
+* `FX_Bolt` is unchanged (its code was not touched); it stays the generic/tintable bolt.
+* `_GameCamera_Projectiles.png`: each projectile in flight 0.8 in front of its tower's real
+  `MuzzlePoint`, at the game camera, 100 %. `_Showcase_FX_*.png`: two angles of each.
+* The bomb reads at game size mainly by its glowing ivory band and spark (the dark casing blends
+  with the board), which is why the band glows.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
@@ -268,4 +286,4 @@ correct settings on their first import from `KernelSiegeModelPostprocessor`.
 
 | `FX_EnemyRing`, `FX_EnemyRing_Tank`, `FX_EnemyRing_Boss` (new) | ring mesh, material `KS_EnemyRing` | No – pick the ring by enemy type (table in step 5b), spawn it at the enemy's ground position (not under `VisualRoot`, so it does not bob), tint `_BaseColor` + `_EmissionColor` with `KsColors.Enemy(id)`, hide it when the enemy dies. |
 
-*(more rows are added as the steps are completed)*
+| `FX_Bolt_Sentinel`, `FX_Beam_Sniper`, `FX_Tracer_Finisher`, `FX_Shard_Guardian` (new) | – | No – `KernelSiegeBoard.Show` spawns `art.Bolt` for every shot; pick the projectile by the tower's algorithm instead (table in step 4) and skip the `Cyan` re-tint for these (their colour is already baked). |

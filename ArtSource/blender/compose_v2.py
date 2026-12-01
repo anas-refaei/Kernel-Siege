@@ -111,6 +111,18 @@ def ring_demo():
         sheet.save(os.path.join(OUT, "_GameCamera_EnemyRing_Options.png"))
     print("ring demo")
 
+def projectile_demo():
+    p = os.path.join(RAW, "projdemo__new.png")
+    if not os.path.exists(p):
+        return
+    im = Image.open(p).convert("RGB"); w, h = im.size
+    cw, ch = 1100, 820
+    crop = im.crop(((w - cw) // 2, (h - ch) // 2, (w + cw) // 2, (h + ch) // 2))
+    label(crop, "Per-tower projectiles in flight at the game camera (100%)", (14, 10), 20)
+    label(crop, "Sentinel twin bolts | Sniper beam | Finisher tracer | Guardian shard | Carousel bomb", (14, 36), 17, (150, 160, 175))
+    crop.save(os.path.join(OUT, "_GameCamera_Projectiles.png"))
+    print("projectile demo")
+
 def contact_sheet():
     files = [f for f in sorted(glob.glob(os.path.join(OUT, "*.png"))) if not os.path.basename(f).startswith("_")]
     if not files:
@@ -127,4 +139,4 @@ def contact_sheet():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    compare_models(); compare_game(); showcases(); ring_demo(); contact_sheet()
+    compare_models(); compare_game(); showcases(); ring_demo(); projectile_demo(); contact_sheet()

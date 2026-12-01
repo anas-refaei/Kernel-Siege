@@ -32,6 +32,7 @@ CELLS = argv[argv.index("--cells") + 1] if "--cells" in argv else None      # a 
 ANGLES = argv[argv.index("--angles") + 1].split(",") if "--angles" in argv else None   # new models, 2 views each
 TOWERS_GAME = "--towers-game" in argv                                     # towers-only game-camera lineup
 RING_DEMO = "--ring-demo" in argv                                         # FX_EnemyRing under every enemy
+PROJ_DEMO = "--projectiles" in argv                                       # each projectile next to its tower
 if "--old" in argv: OLD = os.path.abspath(argv[argv.index("--old") + 1])     # default: Assets/Art/Models (v1)
 if "--new" in argv: NEW = os.path.abspath(argv[argv.index("--new") + 1])     # default: ArtSource/exports_v2
 
@@ -290,6 +291,38 @@ def ring_demo(out, big_scale=None):
     render(out, 1920, 1080)
     print("[CMP] ring demo")
 
+PROJECTILE_FOR = [("Tower_Sentinel", "FX_Bolt_Sentinel"), ("Tower_Sniper", "FX_Beam_Sniper"),
+                  ("Tower_Finisher", "FX_Tracer_Finisher"), ("Tower_Guardian", "FX_Shard_Guardian"),
+                  ("Tower_Carousel", "FX_Bomb")]
+
+def projectile_demo(out):
+    """Every tower fires sideways across the screen; its projectile is in flight 0.8 in front of the
+    tower's real MuzzlePoint, aligned with the turret (as BoltFx does with LookRotation)."""
+    sc, cam = reset(game=True)
+    size = game_ortho_size()
+    floor(0.0, (0.03, 0.045, 0.075))
+    fire = Vector((0.85, 0.0, 0.53)).normalized()                 # Unity direction across the screen (to the right)
+    yaw = math.atan2(fire.x, fire.z)                               # Unity yaw -> same angle about Blender Z
+    row = Vector((-fire.z, 0.0, fire.x))                           # towers stacked perpendicular to the fire direction
+    for i, (tower, proj) in enumerate(PROJECTILE_FOR):
+        if not fbx(NEW, tower) or not fbx(NEW, proj):
+            continue
+        base = row * ((i - 2) * 1.9)
+        objs = import_model(fbx(NEW, tower), unity_to_blender(base + Vector((0, 0.26, 0))), yaw)
+        bpy.context.view_layer.update()
+        muzzle = next((o for o in objs if o.name.startswith("MuzzlePoint")), None)
+        start = muzzle.matrix_world.translation if muzzle else unity_to_blender(base + Vector((0, 1.0, 0)))
+        at = start + unity_to_blender(fire) * 0.8
+        for o in import_model(fbx(NEW, proj), (0, 0, 0), yaw):
+            if o.parent is None:
+                o.matrix_world = Matrix.Translation(at) @ o.matrix_world
+    f = unity_to_blender(unity_forward(48, -32)); u = unity_to_blender(unity_forward(48, -32, (0, 1, 0)))
+    x = unity_to_blender(unity_forward(48, -32, (1, 0, 0)))
+    cam.matrix_world = Matrix.Translation(unity_to_blender(Vector((0.4, 0.8, 0.0))) - f * 60) @ Matrix((x, u, -f)).transposed().to_4x4()
+    cam.data.ortho_scale = 2 * size * (1920 / 1080)
+    render(out, 1920, 1080)
+    print("[CMP] projectile demo")
+
 def render_angles(name):
     p = fbx(NEW, name)
     if not p:
@@ -309,6 +342,8 @@ def render_angles(name):
 def main():
     if CELLS:
         render_cells(CELLS); return
+    if PROJ_DEMO:
+        os.makedirs(RAW, exist_ok=True); projectile_demo(os.path.join(RAW, "projdemo__new.png")); return
     if RING_DEMO:
         os.makedirs(RAW, exist_ok=True)
         ring_demo(os.path.join(RAW, "ringdemo__new.png"))
