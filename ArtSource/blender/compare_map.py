@@ -347,8 +347,175 @@ def road_game(out_layout, out_pieces):
     render(out_pieces, 1920, 1080)
     print("[MAPCMP] road game views")
 
+# ---------------------------------------------------------------- M3 data sky
+SKY_PNG = os.path.join(MAP, "Background", "Sky_DataNight.png")
+CAM_F, CAM_R, CAM_U = unity_forward(48, -32), unity_forward(48, -32, (1, 0, 0)), unity_forward(48, -32, (0, 1, 0))
+LAYER_HUG, LAYER_SEA, LAYER_DEEP = -3.3, -6.5, -9.5          # cloud heights: around the cliff tips, the sea, deeper
+FAR_ISLAND_Y, SPIRE_FOOT_Y = -15.0, -30.0
+
+def to_screen(p, centre):
+    d = Vector(p) - Vector(centre)
+    return d.dot(CAM_R), d.dot(CAM_U)
+
+def from_screen(sx, sy, y, centre):
+    """Unity point at height y that the game camera shows at screen offset (sx, sy) from the centre (units)."""
+    c = Vector(centre)
+    t = (y - c.y - sx * CAM_R.y - sy * CAM_U.y) / CAM_F.y
+    return c + CAM_R * sx + CAM_U * sy + CAM_F * t
+
+def island_hull(island, centre, bottom=-3.0):
+    """Screen-space convex hull of the island box (top surface + cliff tips)."""
+    x0, x1, z0, z1 = island
+    pts = [to_screen((x, y, z), centre) for x in (x0, x1) for z in (z0, z1) for y in (0.0, bottom)]
+    pts = sorted(set(pts))
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(p)
+        return h
+    lo, hi = half(pts), half(pts[::-1])
+    return lo[:-1] + hi[:-1]                                   # counter-clockwise
+
+def hull_distance(hull, s):
+    """Signed distance (screen units) from s to the hull: negative inside."""
+    inside, best = True, 1e9
+    for i in range(len(hull)):
+        a, b = Vector(hull[i]), Vector(hull[(i + 1) % len(hull)])
+        p = Vector(s)
+        e = b - a
+        if e.x * (p.y - a.y) - e.y * (p.x - a.x) < 0:
+            inside = False
+        t = max(0.0, min(1.0, (p - a).dot(e) / e.length_squared))
+        best = min(best, (a + e * t - p).length)
+    return -best if inside else best
+
+def background_layout(island, centre, size, seed=1, aspect=1920 / 1080):
+    """Clouds, data particles and far elements that fill what the game camera sees around the island.
+    island = (x0, x1, z0, z1) in Unity units, centre = the camera's look-at point, size = ortho size.
+    Returns [(model, (x, y, z), yaw_deg, scale)] in Unity coordinates."""
+    rng = random.Random(seed)
+    W2, H2 = size * aspect, size
+    hull = island_hull(island, centre)
+    out, reserved = [], []
+    # far city: islands and spire clusters in the screen corners away from the island
+    for sx, sy, scl in ((-0.74, 0.62, 0.42), (0.80, -0.62, 0.36), (0.58, 0.80, 0.28)):   # ortho: 'far' = small + dark
+        s = (sx * W2, sy * H2)
+        if hull_distance(hull, s) > 1.5:
+            out.append(("BG_FarIsland", tuple(from_screen(*s, FAR_ISLAND_Y, centre)), rng.uniform(0, 360), scl))
+            reserved.append((s, 2.6))
+    for cx, cy, n in ((0.82, 0.55, 5), (-0.88, -0.30, 3), (-0.45, 0.88, 3)):
+        for k in range(n):
+            s = (cx * W2 + (k - (n - 1) / 2) * 0.7 + rng.uniform(-0.15, 0.15), cy * H2 + rng.uniform(-0.5, 0.5))
+            if hull_distance(hull, s) > 1.0:
+                out.append(("BG_ServerSpire", tuple(from_screen(*s, SPIRE_FOOT_Y, centre)), rng.uniform(0, 90), rng.uniform(0.38, 0.55)))
+        reserved.append(((cx * W2, cy * H2 + 1.5), 2.4))
+    near_reserved = lambda s: any((Vector(s) - Vector(c)).length < r for c, r in reserved)
+    # clouds on a jittered screen grid (a little beyond the frame so drifting never shows an empty edge)
+    cell = 3.3
+    nx, ny = int((W2 + 3) * 2 / cell) + 1, int((H2 + 3) * 2 / cell) + 1
+    for i in range(nx):
+        for j in range(ny):
+            s = (-W2 - 3 + (i + rng.uniform(0.15, 0.85)) * cell, -H2 - 3 + (j + rng.uniform(0.15, 0.85)) * cell)
+            d = hull_distance(hull, s)
+            if d < -1.2:
+                continue                                        # hidden behind the island
+            if near_reserved(s) and rng.random() < 0.8:
+                continue                                        # gaps where the far city shows through
+            if d < 2.6:                                         # around the island: clouds the cliffs fall into
+                out.append((rng.choice(("Cloud_Medium", "Cloud_Medium", "Cloud_Small")), tuple(from_screen(*s, LAYER_HUG, centre)),
+                            rng.uniform(0, 360), rng.uniform(0.85, 1.2)))
+            elif rng.random() < 0.5:
+                y = LAYER_DEEP if rng.random() < 0.45 else LAYER_SEA
+                out.append((rng.choice(("Cloud_Large", "Cloud_Large", "Cloud_Medium")), tuple(from_screen(*s, y, centre)),
+                            rng.uniform(0, 360), rng.uniform(0.8, 1.25)))
+    # data particles: dim dots and short streaks drifting towards +X, never in front of the island
+    for k in range(44):
+        s = (rng.uniform(-W2, W2), rng.uniform(-H2, H2))
+        if hull_distance(hull, s) < 0.6:
+            continue
+        streak = k % 3 == 0
+        out.append(("FX_DataStreak" if streak else "FX_DataMote", tuple(from_screen(*s, rng.uniform(-1.5, -6.0), centre)),
+                    90 + rng.uniform(-12, 12) if streak else 0.0, rng.uniform(0.8, 1.2)))
+    return out
+
+def place_layout(items):
+    for name, pos, yaw, scale in items:
+        objs = place(name, pos, yaw)
+        for o in objs:
+            if o.parent is None:
+                o.scale = (scale, scale, scale)
+
+def sky_backdrop(centre, size, aspect=1920 / 1080):
+    """Sky_DataNight.png on an unlit quad filling the frame far behind everything (what a camera
+    background quad does in Unity)."""
+    c = unity_to_blender(Vector(centre) + CAM_F * 150)
+    r, u = unity_to_blender(CAM_R) * size * aspect, unity_to_blender(CAM_U) * size
+    me = bpy.data.meshes.new("Sky")
+    me.from_pydata([c - r - u, c + r - u, c + r + u, c - r + u], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new()
+    for li, (a, b) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[li].uv = (a, b)
+    m = bpy.data.materials.new("SkyMat")
+    try: m.use_nodes = True
+    except Exception: pass
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = bpy.data.images.load(SKY_PNG)
+    em = nt.nodes.new("ShaderNodeEmission"); out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(tex.outputs["Color"], em.inputs["Color"]); nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    me.materials.append(m)
+    o = bpy.data.objects.new("Sky", me); bpy.context.scene.collection.objects.link(o)
+
+TEST_ISLAND = (-5.0, 5.0, -3.0, 3.0)
+
+def report_visibility(island, centre, size, aspect=1920 / 1080):
+    """What the game camera sees around the island: free screen margin on each side, and how far the
+    frame reaches at each background layer."""
+    hull = island_hull(island, centre)
+    upx = 1080 / (2 * size)
+    xs, ys = [p[0] for p in hull], [p[1] for p in hull]
+    W2 = size * aspect
+    print("[MAPCMP] ortho size %.2f, %.1f px per unit" % (size, upx))
+    print("[MAPCMP] free margin around the island (screen units / px): left %.1f/%d right %.1f/%d top %.1f/%d bottom %.1f/%d" % (
+        min(xs) + W2, (min(xs) + W2) * upx, W2 - max(xs), (W2 - max(xs)) * upx, size - max(ys), (size - max(ys)) * upx,
+        min(ys) + size, (min(ys) + size) * upx))
+    for y in (LAYER_HUG, LAYER_SEA, LAYER_DEEP):
+        pts = [from_screen(sx, sy, y, centre) for sx in (-W2, W2) for sy in (-size, size)]
+        print("[MAPCMP] frame at y %.1f covers x %.1f..%.1f, z %.1f..%.1f" % (y, min(p.x for p in pts), max(p.x for p in pts),
+              min(p.z for p in pts), max(p.z for p in pts)))
+
+def sky_game(out_alone, out_island, out_overview):
+    centre = (0.0, 0.0, -0.4)
+    size = game_ortho_size()
+    items = background_layout(TEST_ISLAND, centre, size)
+    report_visibility(TEST_ISLAND, centre, size)
+    counts = {}
+    for n, *_ in items:
+        counts[n] = counts.get(n, 0) + 1
+    print("[MAPCMP] background:", ", ".join("%s %d" % kv for kv in sorted(counts.items())))
+    for out, island in ((out_alone, False), (out_island, True)):
+        sc, cam = reset(game=True)
+        if island:
+            test_layout(); enemy_on_road()
+        place_layout(items)
+        game_camera(cam, centre, size)
+        sky_backdrop(centre, size)
+        render(out, 1920, 1080)
+    # overview: same camera direction zoomed out x2.2 - shows the layout reaches past the frame
+    sc, cam = reset(game=True)
+    test_layout(); place_layout(items)
+    game_camera(cam, centre, size * 2.2)
+    sky_backdrop(centre, size * 2.2)
+    render(out_overview, 1920, 1080)
+    print("[MAPCMP] sky views")
+
 def main():
     os.makedirs(RAW, exist_ok=True)
+    if "--sky-game" in argv:
+        sky_game(os.path.join(RAW, "sky_alone.png"), os.path.join(RAW, "sky_island.png"), os.path.join(RAW, "sky_overview.png"))
     if "--road-top" in argv:
         road_top(RAW)
     if "--road-game" in argv:

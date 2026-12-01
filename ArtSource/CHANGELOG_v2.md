@@ -16,7 +16,8 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 | M1 | `map_m1_rocks` | `art-map-m1` | `cdc18b4` | 5 hex-basalt rocks + map tools |
 | M1b | `map_m1b_rocks` | `art-map-m1b` | `2da08db` | rock polish: shade variation, branching veins with dots, base shards, natural tilt |
 | M2 | `map_m2_road` | `art-map-m2` | `2921158` | road pieces (straight, corners L/R, merges L/R), 3 ground tiles, 3 island-edge cliff pieces; render mapping fix |
-| M2b | `map_m2b_road` | `art-map-m2b` | (tag) | less cyan: dimmer road borders (arrows stand out), ground lines/crack and cliff veins only hints; enemy check render |
+| M2b | `map_m2b_road` | `art-map-m2b` | `80e8e41` | less cyan: dimmer road borders (arrows stand out), ground lines/crack and cliff veins only hints; enemy check render |
+| M3 | `map_m3_sky` | `art-map-m3` | (tag) | data sky: clouds L/M/S, data mote/streak, far island, server spire, `Sky_DataNight.png`; screen-space background placement |
 
 **Tools** (all in `ArtSource/blender/`, run from there)
 * `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
@@ -100,10 +101,41 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 * Renders: `_Road_TopDown.png` (entry/exit per piece), `_GameCamera_RoadLayout.png` (test island 10 × 6 with a
   right corner, a merge and a left corner, cliffs, a platform), `_GameCamera_RoadPieces.png`.
 
+**Data sky** (`exports_map/Background/`) – dark and calm, navy → muted teal, no purple
+
+| Model | Size | Origin / notes |
+|---|---|---|
+| `Cloud_Large`, `Cloud_Medium`, `Cloud_Small` | 7.5 × 4.1 × 1.2, 3.9 × 2.1 × 0.9, 1.8 × 1.3 × 0.5 | centre of the cloud (drift/turn in place). Faceted puffs; faces get `KS_Cloud_Body` (dark navy), `KS_Cloud_Top` (moonlit top, faint emission) or `KS_Cloud_Rim` (upper rim, teal emission 0.3) by how much they face up |
+| `FX_DataMote` | 0.12 | centre; `KS_Glow_Data` (0.85) |
+| `FX_DataStreak` | 0.78 long | origin at the bright head, head = Unity +Z → `LookRotation(drift)`; tail fades (`KS_Glow_DataTail/Tail2`) |
+| `BG_FarIsland` | 5.8 × 4.0, 5 deep | centre of its top surface; `KS_Far_Body/Top`, two tiny `KS_Glow_FarLight` pylons |
+| `BG_ServerSpire` | 1.3 wide, 10.5 high | foot; tapering shaft, lit window dots, beacon |
+| `Sky_DataNight.png` | 1920 × 1080 | camera background (screen quad): navy top → teal horizon at 78 % height, faint perspective grid below. `Sky_DataNight_Panorama.png` (2048 × 1024, horizon on the middle row) for a Panoramic skybox. Made by `blender/make_sky.py` (Pillow) |
+
+* **What the game camera sees around the island** (today's board zoom, ortho size 7.65 = 70.6 px/unit, M2b test
+  island 10 × 6): ≈ 8 units (560 px) free left and right, 3.5 (250 px) above, 2.0 (140 px) below. Looking
+  down at 48°, the frame at height −6.5 spans x −20…14, z −11…21: the background is a cloud **floor** seen from
+  above, not a horizon. In an orthographic view distance does not shrink things, so "far" elements are made
+  far by being **small and dark** (far islands ×0.28–0.42, spires ×0.38–0.55).
+* **Placement** (`compare_map.background_layout(island, centre, size)`, reused by M4 and exported to JSON):
+  works in screen space – a jittered 3.3-unit grid over the frame + 3 units margin, converted to world
+  points at a layer height. Skipped where hidden behind the island; within 2.6 screen units of the island:
+  `Cloud_Medium/Small` at y −3.3 (the cliff tips, down to −3.0, fall into them); elsewhere 50 % filled with
+  `Cloud_Large/Medium` at −6.5 or −9.5 (gaps show the sky). Far islands at −15 and spire clusters (feet
+  at −30) in three screen corners, where the clouds are thinned so they show through. ~20 motes + ~13
+  streaks between −1.5 and −6, never over the island, streaks drifting towards +X.
+* Renders: `_Sky_Alone.png`, `_Sky_GameCamera_Island.png`, `_Sky_Overview.png` (×2.2 zoom-out: the layout
+  reaches past the frame on every side).
+* Lighting note: the game's Trilight ambient (`KernelSiegeBoard.cs:55`, sky 0.32/0.38/0.52) lights the
+  dark clouds about as much as these renders do; matte dark materials still keep a slight grey sheen
+  (metallic workflow, fixed 4 % reflectance). If the sky looks too light in Unity, use navy fog
+  (≈ `Camera.backgroundColor`) or a darker ambient for the background – a C# setting, not art.
+
 **Unity test checklist** (nothing here was checked in Unity; renders only)
 * Check the Carousel bombardier's throwing hand in game; mirror `ThrowArm` if he is left-handed.
 * Road arrows point the way enemies walk on every piece (straight, corners, merges).
 * With bloom/ACES: arrows still brighter than the road borders; ground lines and cliff veins stay faint.
+* Data sky: clouds stay darker than the island, data motes do not look like projectiles or enemy glows.
 
 **M4 placement notes**
 * Road is 1 tile wide but holds 3 enemy lanes 0.27 apart. In a 12 × 8 island, road rows 3 apart leave a
@@ -115,7 +147,7 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
   with ≥ 2.5 units of non-road behind them. Check this in the M4 game-camera render and report it.
 
 **Still to do**
-* **M3 – background "data sky"** (`exports_map/Background/`): `Cloud_Large/Medium/Small` (low-poly,
+* ~~M3~~ done (see above). Old brief kept for reference: **M3 – background "data sky"** (`exports_map/Background/`): `Cloud_Large/Medium/Small` (low-poly,
   dark navy + muted teal, slightly emissive edges, separate models), `FX_DataMote`, `FX_DataStreak`
   (small cyan dots / short lines), `BG_FarIsland`, `BG_ServerSpire` (faint, low contrast, tiny cyan
   lights), and `Sky_DataNight.png` (dark navy top → deep teal at the horizon, subtle grid; can be made

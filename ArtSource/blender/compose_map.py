@@ -81,6 +81,18 @@ def main():
         label(c, "M2 pieces at the game camera (100%), rotation 0 (cliffs turned 180 so they face the camera)", (14, 10), 18)
         label(c, "Straight | Corner_L | Corner_R | Merge_L | Merge_R    GroundTile A | B | C    IslandEdge Straight | Straight_B | Corner", (14, 36), 15, (150, 160, 175))
         save(c, "_GameCamera_RoadPieces.png")
+    for raw, out, title, sub in (
+        ("sky_alone.png", "_Sky_Alone.png", "M3 data sky alone at the game camera (1920x1080, today's board zoom)",
+         "Sky_DataNight.png backdrop, cloud sea at three heights, data motes/streaks, far islands and server spires (small = far)"),
+        ("sky_island.png", "_Sky_GameCamera_Island.png", "M3 data sky with the M2b test island at the game camera (1920x1080, 100%)",
+         "the cliffs fall away into the clouds; the background stays darker and calmer than the board"),
+        ("sky_overview.png", "_Sky_Overview.png", "M3 placement overview: same camera, zoomed out x2.2",
+         "the layout reaches past the frame on every side, so slowly drifting clouds never uncover an empty edge")):
+        p = os.path.join(RAW, raw)
+        if os.path.exists(p):
+            c = Image.open(p).convert("RGB")
+            label(c, title, (16, 12), 22); label(c, sub, (16, 42), 16, (150, 160, 175))
+            save(c, out)
     tops = [os.path.join(RAW, "top_" + d[0] + ".png") for d in ROAD_DOC]
     if all(os.path.exists(t) for t in tops):
         cw, head, foot = 420, 70, 92

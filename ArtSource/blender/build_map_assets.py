@@ -73,6 +73,16 @@ def reset():
     # M2b: less cyan - the road is the main cyan element; everything else only hints
     mat("Glow_RoadEdge",  (0.02, 0.24, 0.30), 0.0, 0.3, emit=(0.05, 0.85, 1.00), strength=0.36)  # borders well below the arrows (CyanDim 1.2), no clipping
     mat("Glow_GroundHint",(0.060, 0.095, 0.108), 0.0, 0.6, emit=(0.00, 0.55, 0.70), strength=0.09)  # ground traces + crack: a hint on the slate
+    # M3 data sky: dark navy + muted teal, moonlit emissive rims, dim cyan data, faint far city (no purple)
+    mat("Cloud_Body",    (0.007, 0.011, 0.022), 0.0, 1.0)
+    mat("Cloud_Top",     (0.011, 0.022, 0.031), 0.0, 1.0, emit=(0.00, 0.20, 0.24), strength=0.08)
+    mat("Cloud_Rim",     (0.010, 0.028, 0.036), 0.0, 1.0, emit=(0.00, 0.42, 0.48), strength=0.30)
+    mat("Glow_Data",     (0.00, 0.40, 0.55), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.85)
+    mat("Glow_DataTail", (0.00, 0.40, 0.55), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.55)
+    mat("Glow_DataTail2",(0.00, 0.25, 0.35), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.25)
+    mat("Far_Body",      (0.008, 0.013, 0.024), 0.0, 0.95)
+    mat("Far_Top",       (0.012, 0.020, 0.032), 0.0, 0.95)
+    mat("Glow_FarLight", (0.00, 0.30, 0.40), 0.0, 0.3, emit=(0.00, 0.72, 0.95), strength=1.0)
     mat("Glow_CliffVein", (0.060, 0.085, 0.105), 0.0, 0.5, emit=(0.00, 0.60, 0.85), strength=0.14)  # cliff veins and the rim shards: a hint
 
 # --------------------------------------------------------------------------- hex basalt helpers
@@ -435,6 +445,103 @@ def edge_corner():
     hang(root, 0.42, 0.05, -0.40, -2.6, 0.22)
     return root
 
+# --------------------------------------------------------------------------- M3 data sky
+CLOUD_MATS = ("Cloud_Body", "Cloud_Top", "Cloud_Rim")
+
+def cloud_blob(parent, x, y, z, sx, sy, sz, subd=2, seed=0):
+    """One low-poly rounded puff: a faceted icosphere, flatter underneath. Faces get a material by how
+    much they face up: moonlit top (Cloud_Top), glowing upper rim (Cloud_Rim), dark navy body."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=subd, radius=0.5)
+    for v in bm.verts:
+        v.co += Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.035
+        if v.co.z < 0:
+            v.co.z *= 0.45                                    # flat-ish underside
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((x, y, z)) @ Matrix.Diagonal((sx, sy, sz, 1.0)), verts=bm.verts)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = False
+        nz = f.normal.z
+        f.material_index = 1 if nz > 0.62 else 2 if nz > 0.18 else 0
+    me = bpy.data.meshes.new(parent.name + "_part")
+    bm.to_mesh(me); bm.free()
+    for m in CLOUD_MATS:
+        me.materials.append(ks.MATS[m])
+    o = bpy.data.objects.new(parent.name + "_part", me)
+    ks.CURRENT_COLL.objects.link(o)
+    o.parent = parent
+    return o
+
+def cloud(name, length, width, height, puffs, seed):
+    """A cloud = overlapping puffs along an elliptical footprint. Origin at the cloud's centre
+    (Unity drifts and turns it in place)."""
+    root = E(name, mesh_name=name + "_Mesh")
+    rng = random.Random(seed)
+    for i in range(puffs):
+        t = (i + 0.5) / puffs * 2 - 1                         # -1 .. 1 along the length
+        bulge = math.sqrt(max(0.0, 1 - t * t))
+        sx = length * rng.uniform(0.28, 0.40)
+        sy = width * rng.uniform(0.55, 0.85) * (0.55 + 0.45 * bulge)
+        sz = height * rng.uniform(0.65, 1.0) * (0.6 + 0.4 * bulge)
+        cloud_blob(root, t * length * 0.36, rng.uniform(-0.12, 0.12) * width, sz * 0.12, sx, sy, sz, seed=seed * 31 + i)
+    for i in range(max(1, puffs // 3)):                       # a few smaller puffs on top break the outline
+        cloud_blob(root, rng.uniform(-0.25, 0.25) * length, rng.uniform(-0.15, 0.15) * width, height * 0.38,
+                   length * 0.2, width * 0.35, height * 0.55, subd=1, seed=seed * 57 + i)
+    return root
+
+def fx_data_mote():
+    """Small dim cyan data dot (0.12). Origin at its centre."""
+    root = E("FX_DataMote", mesh_name="FX_DataMote_Mesh")
+    P("ico", root, "Glow_Data", size=(0.12, 0.12, 0.12), subd=1, smooth=False)
+    return root
+
+def fx_data_streak():
+    """Short line of data (0.75 long): bright head at the FRONT (Unity +Z), fading tail behind.
+    Origin at the head, so LookRotation(drift direction) aims it."""
+    root = E("FX_DataStreak", mesh_name="FX_DataStreak_Mesh")
+    for i, (mname, w) in enumerate((("Glow_Data", 0.04), ("Glow_DataTail", 0.03), ("Glow_DataTail2", 0.022))):
+        P("box", root, mname, loc=(0, 0.04 + 0.25 * i + 0.125 - 0.04, 0), size=(w, 0.25, w), bevel=0)   # here -Y = front
+    P("ico", root, "Glow_Data", loc=(0, 0.0, 0), size=(0.07, 0.07, 0.07), subd=1, smooth=False)
+    return root
+
+def bg_far_island():
+    """Faint distant floating island (about 6 x 4, 5 deep): flat top, hanging hex columns, two tiny
+    pylons with cyan lights. Low detail, low contrast. Origin at the centre of its top surface."""
+    root = E("BG_FarIsland", mesh_name="BG_FarIsland_Mesh")
+    P("cyl", root, "Far_Top", loc=(0, 0, -0.2), rot=(0, 0, R(10)), size=(6.0, 4.0, 0.4), segs=7, bevel=0, smooth=False)
+    rng = random.Random(5)
+    for i in range(16):
+        a = rng.uniform(0, 2 * math.pi); d = math.sqrt(rng.random())
+        x, y = math.cos(a) * d * 2.5, math.sin(a) * d * 1.6
+        depth = 1.2 + (1 - d) * 3.6 + rng.uniform(-0.4, 0.4)
+        r = rng.uniform(0.35, 0.6)
+        P("cyl", root, "Far_Body", loc=(x, y, -0.4 - depth / 2), rot=(0, 0, R(30)), size=(2 * r, 2 * r, depth), segs=6, bevel=0, smooth=False)
+        P("cone", root, "Far_Body", loc=(x, y, -0.4 - depth - 0.3), rot=(math.pi, 0, R(30)), size=(2 * r, 2 * r, 0.6), segs=6, r2=0.2, bevel=0, smooth=False)
+    for x, y, h in ((-1.2, 0.4, 1.6), (1.4, -0.5, 1.1)):
+        P("box", root, "Far_Body", loc=(x, y, h / 2), size=(0.22, 0.22, h), bevel=0, smooth=False)
+        P("ico", root, "Glow_FarLight", loc=(x, y, h + 0.08), size=(0.14, 0.14, 0.14), subd=1, smooth=False)
+    return root
+
+def bg_server_spire():
+    """Tall slim 'server spire' of the distant computer city (about 10.6 high): hex foot, tapering
+    shaft, two rings, a few tiny lit window dots and a beacon. Origin at the foot (ground)."""
+    root = E("BG_ServerSpire", mesh_name="BG_ServerSpire_Mesh")
+    P("cyl", root, "Far_Body", loc=(0, 0, 0.5), rot=(0, 0, R(30)), size=(1.3, 1.3, 1.0), segs=6, bevel=0, smooth=False, taper=(0.8, 0.8))
+    P("box", root, "Far_Body", loc=(0, 0, 5.2), size=(0.6, 0.6, 8.4), bevel=0, smooth=False, taper=(0.45, 0.45))
+    for z, w in ((3.6, 0.82), (7.0, 0.6)):
+        P("cyl", root, "Far_Top", loc=(0, 0, z), size=(w, w, 0.12), segs=8, bevel=0, smooth=False)
+    P("cone", root, "Far_Body", loc=(0, 0, 9.9), size=(0.3, 0.3, 0.9), segs=4, r2=0.1, bevel=0, smooth=False)
+    rng = random.Random(9)
+    for z in [1.6 + 0.62 * k for k in range(12)]:
+        half = 0.3 * (1 - (z - 1.0) / 8.4 * 0.55)
+        for side in (-1, 1):
+            if rng.random() < 0.55:
+                P("box", root, "Glow_FarLight", loc=(side * rng.uniform(-0.12, 0.12), -half - 0.005, z) if side > 0 else (-half - 0.005, rng.uniform(-0.12, 0.12), z),
+                  size=(0.07, 0.02, 0.07) if side > 0 else (0.02, 0.07, 0.07), bevel=0, smooth=False)
+    P("ico", root, "Glow_FarLight", loc=(0, 0, 10.45), size=(0.16, 0.16, 0.16), subd=1, smooth=False)
+    return root
+
 # --------------------------------------------------------------------------- registry and main
 MAP_ASSETS = [
     ("Rock_Pillar",  rock_pillar,  "Rocks"),
@@ -454,6 +561,14 @@ MAP_ASSETS = [
     ("IslandEdge_Straight",   lambda: edge_straight("IslandEdge_Straight", 4),   "Ground"),
     ("IslandEdge_Straight_B", lambda: edge_straight("IslandEdge_Straight_B", 11), "Ground"),
     ("IslandEdge_Corner",     edge_corner,         "Ground"),
+    # M3
+    ("Cloud_Large",    lambda: cloud("Cloud_Large", 8.0, 4.6, 1.9, 6, 3),  "Background"),
+    ("Cloud_Medium",   lambda: cloud("Cloud_Medium", 4.6, 2.8, 1.3, 4, 7), "Background"),
+    ("Cloud_Small",    lambda: cloud("Cloud_Small", 2.2, 1.5, 0.8, 3, 12), "Background"),
+    ("FX_DataMote",    fx_data_mote,     "Background"),
+    ("FX_DataStreak",  fx_data_streak,   "Background"),
+    ("BG_FarIsland",   bg_far_island,    "Background"),
+    ("BG_ServerSpire", bg_server_spire,  "Background"),
 ]
 if ONLY:
     MAP_ASSETS = [a for a in MAP_ASSETS if ONLY.lower() in a[0].lower()]
