@@ -618,6 +618,20 @@ def fx_enemy_ring():
     P("torus", root, "EnemyRing", loc=(0, 0, 0.008), size=(1, 1, 0.35), R=0.112, r=0.018, segs=48, rseg=8)
     return root
 
+def _ring(name, outer):
+    """Same thin band (0.036) for every enemy ring; only the diameter changes."""
+    root = E(name, mesh_name=name.replace("FX_", "") + "_Mesh")
+    P("torus", root, "EnemyRing", loc=(0, 0, 0.008), size=(1, 1, 0.35), R=outer / 2 - 0.018, r=0.018, segs=72, rseg=8)
+    return root
+
+def fx_enemy_ring_tank():
+    """Step 5b: ring for the Tank (0.82 wide), 0.90 across - visible around the hull."""
+    return _ring("FX_EnemyRing_Tank", 0.90)
+
+def fx_enemy_ring_boss():
+    """Step 5b: ring for the Boss (1.45 wide), 1.50 across - visible under the body, inside the feet."""
+    return _ring("FX_EnemyRing_Boss", 1.50)
+
 def fx_bomb():
     """Carousel projectile: a big round gunmetal bomb, white band, ivory fuse spark. Hits ONE enemy, no splash."""
     root = E("FX_Bomb", mesh_name="Bomb_Mesh")
@@ -906,6 +920,8 @@ ASSETS = [
     ("FX_RangeRing",   fx_range_ring,  "FX"),
     ("FX_Bomb",        fx_bomb,        "FX"),
     ("FX_EnemyRing",   fx_enemy_ring,  "FX"),
+    ("FX_EnemyRing_Tank", fx_enemy_ring_tank, "FX"),
+    ("FX_EnemyRing_Boss", fx_enemy_ring_boss, "FX"),
 ]
 if ONLY:
     ASSETS = [a for a in ASSETS if ONLY.lower() in a[0].lower()]

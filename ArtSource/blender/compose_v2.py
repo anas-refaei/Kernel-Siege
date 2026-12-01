@@ -97,10 +97,10 @@ def ring_demo():
     if not os.path.exists(p):
         return
     im = Image.open(p).convert("RGB"); w, h = im.size
-    cw, ch = 1300, 560
+    cw, ch = 1300, 760
     crop = im.crop(((w - cw) // 2, (h - ch) // 2, (w + cw) // 2, (h + ch) // 2))
     label(crop, "FX_EnemyRing at the game camera (100%), tinted per enemy as Unity would", (14, 10), 20)
-    label(crop, "top row: every enemy   |   bottom: three per tile, 0.27 apart", (14, 36), 17, (150, 160, 175))
+    label(crop, "top row: every enemy with its ring   |   below: three per tile, 0.27 apart (as on the board)", (14, 36), 17, (150, 160, 175))
     crop.save(os.path.join(OUT, "_GameCamera_EnemyRing.png"))
     q = os.path.join(RAW, "ringdemo__scaled.png")
     if os.path.exists(q):

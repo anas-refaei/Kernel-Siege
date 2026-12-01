@@ -203,6 +203,25 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
   only (Tank ×3.4, Boss ×5.8). Visible, but uniform scaling also thickens the band (heavy on the Boss).
 * `compare_v2.py --ring-demo` renders these views (tinted at render time only; the FBX stays white).
 
+### Step 5b – Rings for every enemy (incl. Tank and Boss)
+The ring links each enemy on the board to its colour in the Gantt chart and the tables, so every
+enemy gets one. All three rings: same thin band (0.036), same neutral `KS_EnemyRing` material
+(tint `_BaseColor` + `_EmissionColor` per enemy), origin at ground centre, flat on the ground.
+
+**Which ring goes with which enemy** (type comes from `EnemyCatalog.Classify(process)`):
+
+| Enemy type (HP) | Ring model | Diameter |
+|---|---|---|
+| Swarm (1) | `FX/FX_EnemyRing` | 0.26 |
+| Scout (2) | `FX/FX_EnemyRing` | 0.26 |
+| Carrier (3–5) | `FX/FX_EnemyRing` | 0.26 |
+| Tank (6–11) | `FX/FX_EnemyRing_Tank` | 0.90 |
+| Boss (≥ 12) | `FX/FX_EnemyRing_Boss` | 1.50 |
+
+* At the game camera (`_GameCamera_EnemyRing.png`) every enemy's ring is visible on its own.
+  Three-per-tile: the 0.26 rings never overlap; Tank/Boss rings overlap when three big enemies share
+  a tile – their bodies already overlap there (board spacing 0.27), so a model cannot avoid it.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
@@ -247,6 +266,6 @@ correct settings on their first import from `KernelSiegeModelPostprocessor`.
 | `Tower_Carousel` (new) | `TurretPivot/ThrowArm/MuzzlePoint`, `Carousel_Core`, `Pip_1..Pip_5` | No – needs a `KernelSiegeArt` field and a Round Robin scheduler. `TowerView` would still find `TurretPivot`/`MuzzlePoint`; swing `ThrowArm` on fire; switch pips off one per turn of the quantum. |
 | `FX_Bomb` (new) | – | No – can replace `FX_Bolt` for the Carousel in `KernelSiegeBoard` (it already flies a prefab from muzzle to target). |
 
-| `FX_EnemyRing` (new) | `EnemyRing_Mesh`, material `KS_EnemyRing` | No – spawn one per enemy at its ground position (not under `VisualRoot`, so it does not bob), tint `_BaseColor` + `_EmissionColor` per enemy, hide it when the enemy dies. |
+| `FX_EnemyRing`, `FX_EnemyRing_Tank`, `FX_EnemyRing_Boss` (new) | ring mesh, material `KS_EnemyRing` | No – pick the ring by enemy type (table in step 5b), spawn it at the enemy's ground position (not under `VisualRoot`, so it does not bob), tint `_BaseColor` + `_EmissionColor` with `KsColors.Enemy(id)`, hide it when the enemy dies. |
 
 *(more rows are added as the steps are completed)*
