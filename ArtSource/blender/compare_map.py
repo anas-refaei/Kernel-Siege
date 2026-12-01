@@ -394,7 +394,8 @@ def hull_distance(hull, s):
 def background_layout(island, centre, size, seed=1, aspect=1920 / 1080):
     """Clouds, data particles and far elements that fill what the game camera sees around the island.
     island = (x0, x1, z0, z1) in Unity units, centre = the camera's look-at point, size = ortho size.
-    Returns [(model, (x, y, z), yaw_deg, scale)] in Unity coordinates."""
+    Returns [(model, (x, y, z), yaw_deg, scale, group)] in Unity coordinates; group 'far' is drawn under
+    Fog_Vignette.png, group 'near' (clouds hugging the cliffs) with the island, above the fog."""
     rng = random.Random(seed)
     W2, H2 = size * aspect, size
     hull = island_hull(island, centre)
@@ -403,45 +404,53 @@ def background_layout(island, centre, size, seed=1, aspect=1920 / 1080):
     for sx, sy, scl in ((-0.74, 0.62, 0.42), (0.80, -0.62, 0.36), (0.58, 0.80, 0.28)):   # ortho: 'far' = small + dark
         s = (sx * W2, sy * H2)
         if hull_distance(hull, s) > 1.5:
-            out.append(("BG_FarIsland", tuple(from_screen(*s, FAR_ISLAND_Y, centre)), rng.uniform(0, 360), scl))
+            out.append(("BG_FarIsland", tuple(from_screen(*s, FAR_ISLAND_Y, centre)), rng.uniform(0, 360), scl, "far"))
             reserved.append((s, 2.6))
     for cx, cy, n in ((0.82, 0.55, 5), (-0.88, -0.30, 3), (-0.45, 0.88, 3)):
         for k in range(n):
             s = (cx * W2 + (k - (n - 1) / 2) * 0.7 + rng.uniform(-0.15, 0.15), cy * H2 + rng.uniform(-0.5, 0.5))
             if hull_distance(hull, s) > 1.0:
-                out.append(("BG_ServerSpire", tuple(from_screen(*s, SPIRE_FOOT_Y, centre)), rng.uniform(0, 90), rng.uniform(0.38, 0.55)))
+                out.append(("BG_ServerSpire", tuple(from_screen(*s, SPIRE_FOOT_Y, centre)), rng.uniform(0, 90), rng.uniform(0.38, 0.55), "far"))
         reserved.append(((cx * W2, cy * H2 + 1.5), 2.4))
     near_reserved = lambda s: any((Vector(s) - Vector(c)).length < r for c, r in reserved)
-    # clouds on a jittered screen grid (a little beyond the frame so drifting never shows an empty edge)
-    cell = 3.3
-    nx, ny = int((W2 + 3) * 2 / cell) + 1, int((H2 + 3) * 2 / cell) + 1
+    # M3b: fewer, wider banks on a coarser jittered screen grid (a little beyond the frame so drifting never
+    # shows an empty edge). 'near' = the ring the cliffs fall into: rendered with the island, never fogged.
+    cell = 5.2
+    nx, ny = int((W2 + 4) * 2 / cell) + 1, int((H2 + 4) * 2 / cell) + 1
     for i in range(nx):
         for j in range(ny):
-            s = (-W2 - 3 + (i + rng.uniform(0.15, 0.85)) * cell, -H2 - 3 + (j + rng.uniform(0.15, 0.85)) * cell)
+            s = (-W2 - 4 + (i + rng.uniform(0.2, 0.8)) * cell, -H2 - 4 + (j + rng.uniform(0.2, 0.8)) * cell)
             d = hull_distance(hull, s)
-            if d < -1.2:
+            if d < -2.0:
                 continue                                        # hidden behind the island
-            if near_reserved(s) and rng.random() < 0.8:
+            if near_reserved(s) and rng.random() < 0.85:
                 continue                                        # gaps where the far city shows through
-            if d < 2.6:                                         # around the island: clouds the cliffs fall into
-                out.append((rng.choice(("Cloud_Medium", "Cloud_Medium", "Cloud_Small")), tuple(from_screen(*s, LAYER_HUG, centre)),
-                            rng.uniform(0, 360), rng.uniform(0.85, 1.2)))
-            elif rng.random() < 0.5:
-                y = LAYER_DEEP if rng.random() < 0.45 else LAYER_SEA
-                out.append((rng.choice(("Cloud_Large", "Cloud_Large", "Cloud_Medium")), tuple(from_screen(*s, y, centre)),
-                            rng.uniform(0, 360), rng.uniform(0.8, 1.25)))
-    # data particles: dim dots and short streaks drifting towards +X, never in front of the island
-    for k in range(44):
+            yaw = 90 + rng.uniform(-20, 20)                     # banks lie roughly along one drift direction (+X)
+            if d < 2.2:
+                out.append((rng.choice(("Cloud_Medium", "Cloud_Small")), tuple(from_screen(*s, LAYER_HUG, centre)), yaw,
+                            rng.uniform(0.9, 1.15), "near"))
+            elif rng.random() < 0.72:
+                y = LAYER_DEEP if rng.random() < 0.35 else LAYER_SEA
+                out.append((rng.choice(("Cloud_Large", "Cloud_Large", "Cloud_Medium")), tuple(from_screen(*s, y, centre)), yaw,
+                            rng.uniform(0.9, 1.2), "far"))
+    # data particles: a few dim dots and only four short streaks drifting towards +X, never over the island
+    streaks = 0
+    for k in range(40):
         s = (rng.uniform(-W2, W2), rng.uniform(-H2, H2))
-        if hull_distance(hull, s) < 0.6:
+        if hull_distance(hull, s) < 0.8:
             continue
-        streak = k % 3 == 0
+        streak = streaks < 4 and k % 4 == 0
+        streaks += streak
+        if not streak and k % 2:
+            continue                                            # ~14 motes
         out.append(("FX_DataStreak" if streak else "FX_DataMote", tuple(from_screen(*s, rng.uniform(-1.5, -6.0), centre)),
-                    90 + rng.uniform(-12, 12) if streak else 0.0, rng.uniform(0.8, 1.2)))
+                    90 + rng.uniform(-10, 10) if streak else 0.0, rng.uniform(0.8, 1.1), "far"))
     return out
 
-def place_layout(items):
-    for name, pos, yaw, scale in items:
+def place_layout(items, group=None):
+    for name, pos, yaw, scale, g in items:
+        if group and g != group:
+            continue
         objs = place(name, pos, yaw)
         for o in objs:
             if o.parent is None:
@@ -496,14 +505,21 @@ def sky_game(out_alone, out_island, out_overview):
     for n, *_ in items:
         counts[n] = counts.get(n, 0) + 1
     print("[MAPCMP] background:", ", ".join("%s %d" % kv for kv in sorted(counts.items())))
+    # M3b: two passes, like the Unity set-up we suggest - far background (sky + far group) under the fog
+    # vignette, then the island with its near clouds on top (compose_map does the stacking).
+    sc, cam = reset(game=True)
+    place_layout(items, "far")
+    game_camera(cam, centre, size)
+    sky_backdrop(centre, size)
+    render(out_alone.replace(".png", "_far.png"), 1920, 1080)
     for out, island in ((out_alone, False), (out_island, True)):
         sc, cam = reset(game=True)
+        sc.render.film_transparent = True
         if island:
             test_layout(); enemy_on_road()
-        place_layout(items)
+        place_layout(items, "near")
         game_camera(cam, centre, size)
-        sky_backdrop(centre, size)
-        render(out, 1920, 1080)
+        render(out.replace(".png", "_near.png"), 1920, 1080)
     # overview: same camera direction zoomed out x2.2 - shows the layout reaches past the frame
     sc, cam = reset(game=True)
     test_layout(); place_layout(items)

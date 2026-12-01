@@ -80,6 +80,11 @@ def reset():
     mat("Glow_Data",     (0.00, 0.40, 0.55), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.85)
     mat("Glow_DataTail", (0.00, 0.40, 0.55), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.55)
     mat("Glow_DataTail2",(0.00, 0.25, 0.35), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.25)
+    # M3b: soft cloud banks - body and top almost the same (low contrast), a thin teal rim, dimmer streaks
+    mat("Cloud_Bank",    (0.008, 0.013, 0.026), 0.0, 1.0)
+    mat("Cloud_BankTop", (0.010, 0.019, 0.032), 0.0, 1.0, emit=(0.00, 0.16, 0.20), strength=0.06)
+    mat("Cloud_BankRim", (0.010, 0.024, 0.034), 0.0, 1.0, emit=(0.00, 0.40, 0.46), strength=0.20)
+    mat("Glow_DataStreak", (0.00, 0.30, 0.42), 0.0, 0.3, emit=(0.00, 0.70, 1.00), strength=0.55)
     mat("Far_Body",      (0.008, 0.013, 0.024), 0.0, 0.95)
     mat("Far_Top",       (0.012, 0.020, 0.032), 0.0, 0.95)
     mat("Glow_FarLight", (0.00, 0.30, 0.40), 0.0, 0.3, emit=(0.00, 0.72, 0.95), strength=1.0)
@@ -473,6 +478,49 @@ def cloud_blob(parent, x, y, z, sx, sy, sz, subd=2, seed=0):
     o.parent = parent
     return o
 
+BANK_MATS = ("Cloud_Bank", "Cloud_BankTop", "Cloud_BankRim")
+
+def bank_puff(parent, x, y, z, sx, sy, sz, seed):
+    """M3b: a soft, flat puff - smooth-shaded icosphere, gently flattened underneath. Thin glowing rim
+    only on the steep upper sides (the moonlit edge), tops barely lighter than the body."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.5)
+    for v in bm.verts:
+        v.co += Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.5, 0.5))) * 0.02
+        if v.co.z < 0:
+            v.co.z *= 0.35
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((x, y, z)) @ Matrix.Diagonal((sx, sy, sz, 1.0)), verts=bm.verts)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+        nz = f.normal.z
+        f.material_index = 1 if nz > 0.55 else 2 if nz > 0.12 else 0
+    me = bpy.data.meshes.new(parent.name + "_part")
+    bm.to_mesh(me); bm.free()
+    for m in BANK_MATS:
+        me.materials.append(ks.MATS[m])
+    o = bpy.data.objects.new(parent.name + "_part", me)
+    ks.CURRENT_COLL.objects.link(o)
+    o.parent = parent
+
+def cloud_bank(name, length, width, height, puffs, seed):
+    """M3b cloud: a wide, flat bank of overlapping soft puffs (taller in the middle, thin at the ends) so
+    banks blend into each other. Origin at the centre (Unity drifts and turns it in place)."""
+    root = E(name, mesh_name=name + "_Mesh")
+    rng = random.Random(seed)
+    for i in range(puffs):
+        t = (i + 0.5) / puffs * 2 - 1
+        bulge = math.sqrt(max(0.0, 1 - t * t))
+        sx = length * rng.uniform(0.30, 0.42)
+        sy = width * rng.uniform(0.6, 0.9) * (0.5 + 0.5 * bulge)
+        sz = height * rng.uniform(0.7, 1.0) * (0.45 + 0.55 * bulge)
+        bank_puff(root, t * length * 0.36, rng.uniform(-0.15, 0.15) * width, sz * 0.1, sx, sy, sz, seed * 31 + i)
+    for i in range(max(2, puffs // 3)):                       # low secondary puffs widen the bank sideways
+        bank_puff(root, rng.uniform(-0.3, 0.3) * length, rng.choice((-1, 1)) * width * rng.uniform(0.25, 0.4), -height * 0.05,
+                  length * 0.3, width * 0.45, height * 0.45, seed * 57 + i)
+    return root
+
 def cloud(name, length, width, height, puffs, seed):
     """A cloud = overlapping puffs along an elliptical footprint. Origin at the cloud's centre
     (Unity drifts and turns it in place)."""
@@ -500,9 +548,9 @@ def fx_data_streak():
     """Short line of data (0.75 long): bright head at the FRONT (Unity +Z), fading tail behind.
     Origin at the head, so LookRotation(drift direction) aims it."""
     root = E("FX_DataStreak", mesh_name="FX_DataStreak_Mesh")
-    for i, (mname, w) in enumerate((("Glow_Data", 0.04), ("Glow_DataTail", 0.03), ("Glow_DataTail2", 0.022))):
+    for i, (mname, w) in enumerate((("Glow_DataStreak", 0.04), ("Glow_DataTail", 0.03), ("Glow_DataTail2", 0.022))):
         P("box", root, mname, loc=(0, 0.04 + 0.25 * i + 0.125 - 0.04, 0), size=(w, 0.25, w), bevel=0)   # here -Y = front
-    P("ico", root, "Glow_Data", loc=(0, 0.0, 0), size=(0.07, 0.07, 0.07), subd=1, smooth=False)
+    P("ico", root, "Glow_DataStreak", loc=(0, 0.0, 0), size=(0.07, 0.07, 0.07), subd=1, smooth=False)
     return root
 
 def bg_far_island():
@@ -562,9 +610,9 @@ MAP_ASSETS = [
     ("IslandEdge_Straight_B", lambda: edge_straight("IslandEdge_Straight_B", 11), "Ground"),
     ("IslandEdge_Corner",     edge_corner,         "Ground"),
     # M3
-    ("Cloud_Large",    lambda: cloud("Cloud_Large", 8.0, 4.6, 1.9, 6, 3),  "Background"),
-    ("Cloud_Medium",   lambda: cloud("Cloud_Medium", 4.6, 2.8, 1.3, 4, 7), "Background"),
-    ("Cloud_Small",    lambda: cloud("Cloud_Small", 2.2, 1.5, 0.8, 3, 12), "Background"),
+    ("Cloud_Large",    lambda: cloud_bank("Cloud_Large", 12.0, 6.0, 1.1, 9, 3),  "Background"),   # M3b banks
+    ("Cloud_Medium",   lambda: cloud_bank("Cloud_Medium", 7.0, 4.0, 0.8, 6, 7),  "Background"),
+    ("Cloud_Small",    lambda: cloud_bank("Cloud_Small", 3.6, 2.2, 0.55, 4, 12), "Background"),
     ("FX_DataMote",    fx_data_mote,     "Background"),
     ("FX_DataStreak",  fx_data_streak,   "Background"),
     ("BG_FarIsland",   bg_far_island,    "Background"),

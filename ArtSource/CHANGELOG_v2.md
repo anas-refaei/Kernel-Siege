@@ -17,7 +17,8 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 | M1b | `map_m1b_rocks` | `art-map-m1b` | `2da08db` | rock polish: shade variation, branching veins with dots, base shards, natural tilt |
 | M2 | `map_m2_road` | `art-map-m2` | `2921158` | road pieces (straight, corners L/R, merges L/R), 3 ground tiles, 3 island-edge cliff pieces; render mapping fix |
 | M2b | `map_m2b_road` | `art-map-m2b` | `80e8e41` | less cyan: dimmer road borders (arrows stand out), ground lines/crack and cliff veins only hints; enemy check render |
-| M3 | `map_m3_sky` | `art-map-m3` | (tag) | data sky: clouds L/M/S, data mote/streak, far island, server spire, `Sky_DataNight.png`; screen-space background placement |
+| M3 | `map_m3_sky` | `art-map-m3` | `99e018c` | data sky: clouds L/M/S, data mote/streak, far island, server spire, `Sky_DataNight.png`; screen-space background placement |
+| M3b | `map_m3b_sky` | `art-map-m3b` | (tag) | soft flat cloud banks, calmer layout (fewer banks, 4 dim streaks), navy `Fog_Vignette.png` over the far background |
 
 **Tools** (all in `ArtSource/blender/`, run from there)
 * `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
@@ -105,12 +106,13 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 
 | Model | Size | Origin / notes |
 |---|---|---|
-| `Cloud_Large`, `Cloud_Medium`, `Cloud_Small` | 7.5 × 4.1 × 1.2, 3.9 × 2.1 × 0.9, 1.8 × 1.3 × 0.5 | centre of the cloud (drift/turn in place). Faceted puffs; faces get `KS_Cloud_Body` (dark navy), `KS_Cloud_Top` (moonlit top, faint emission) or `KS_Cloud_Rim` (upper rim, teal emission 0.3) by how much they face up |
+| `Cloud_Large`, `Cloud_Medium`, `Cloud_Small` | 11.7 × 6.6 × 0.6, 6.7 × 3.8 × 0.4, 3.1 × 2.4 × 0.3 | centre of the cloud (drift/turn in place). **M3b:** wide flat banks of smooth-shaded overlapping puffs; `KS_Cloud_Bank` (dark navy), `KS_Cloud_BankTop` (barely lighter top), thin `KS_Cloud_BankRim` (teal emission 0.2) on the steep upper sides. (M3's faceted `KS_Cloud_Body/Top/Rim` stay in the palette, unused) |
 | `FX_DataMote` | 0.12 | centre; `KS_Glow_Data` (0.85) |
-| `FX_DataStreak` | 0.78 long | origin at the bright head, head = Unity +Z → `LookRotation(drift)`; tail fades (`KS_Glow_DataTail/Tail2`) |
+| `FX_DataStreak` | 0.78 long | origin at the head, head = Unity +Z → `LookRotation(drift)`; M3b: dimmer head `KS_Glow_DataStreak` (0.55), tail fades (`KS_Glow_DataTail/Tail2`) |
 | `BG_FarIsland` | 5.8 × 4.0, 5 deep | centre of its top surface; `KS_Far_Body/Top`, two tiny `KS_Glow_FarLight` pylons |
 | `BG_ServerSpire` | 1.3 wide, 10.5 high | foot; tapering shaft, lit window dots, beacon |
 | `Sky_DataNight.png` | 1920 × 1080 | camera background (screen quad): navy top → teal horizon at 78 % height, faint perspective grid below. `Sky_DataNight_Panorama.png` (2048 × 1024, horizon on the middle row) for a Panoramic skybox. Made by `blender/make_sky.py` (Pillow) |
+| `Fog_Vignette.png` (M3b) | 1920 × 1080 RGBA | navy fog (5, 8, 18): clear around the screen centre, up to 90 % in the corners and towards the bottom. Draw it over the **far** background only, under the island (see layer order) |
 
 * **What the game camera sees around the island** (today's board zoom, ortho size 7.65 = 70.6 px/unit, M2b test
   island 10 × 6): ≈ 8 units (560 px) free left and right, 3.5 (250 px) above, 2.0 (140 px) below. Looking
@@ -124,8 +126,14 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
   `Cloud_Large/Medium` at −6.5 or −9.5 (gaps show the sky). Far islands at −15 and spire clusters (feet
   at −30) in three screen corners, where the clouds are thinned so they show through. ~20 motes + ~13
   streaks between −1.5 and −6, never over the island, streaks drifting towards +X.
-* Renders: `_Sky_Alone.png`, `_Sky_GameCamera_Island.png`, `_Sky_Overview.png` (×2.2 zoom-out: the layout
-  reaches past the frame on every side).
+* **M3b layout:** a coarser 5.2-unit grid, 72 % filled, banks turned roughly along the drift direction (+X ±20°) so
+  they read as one soft sea; ~12 motes and only 4 dim streaks. Each placement has a group: **near** = the banks
+  within 2.2 screen units of the island at y −3.3 (the cliffs fall into them), **far** = everything else.
+* **Layer order** (what the renders do, and the suggested Unity set-up): (1) sky backdrop + far group, (2)
+  `Fog_Vignette.png` as a screen overlay, (3) the island, board, enemies and the near group on top – e.g. a
+  background camera (depth −1) that draws the far layer and the fog quad, and the board camera clearing depth only.
+* Renders: `_Sky_Alone.png`, `_Sky_GameCamera_Island.png`, `_Sky_Overview.png` (×2.2 zoom-out without fog:
+  the layout reaches past the frame on every side).
 * Lighting note: the game's Trilight ambient (`KernelSiegeBoard.cs:55`, sky 0.32/0.38/0.52) lights the
   dark clouds about as much as these renders do; matte dark materials still keep a slight grey sheen
   (metallic workflow, fixed 4 % reflectance). If the sky looks too light in Unity, use navy fog

@@ -7,6 +7,9 @@ Writes ArtSource/exports_map/Background/
                                               perspective grid below it fading into the distance
     Sky_DataNight_Panorama.png   2048 x 1024  the same idea as a 2:1 panorama for a Panoramic skybox
                                               (horizon on the middle row, grid on the lower half)
+    Fog_Vignette.png             1920 x 1080  M3b: navy fog (RGBA) drawn over the far background only (sky, cloud
+                                              sea, far city) and under the island: clear in the middle, denser
+                                              towards the bottom and the corners, so the eye goes to the island
 No purple: every colour is navy -> teal. A little noise dither keeps the gradient from banding.
 """
 import math, os, random
@@ -67,11 +70,31 @@ def sky(w, h, horizon):
     base.alpha_composite(over)
     return base.convert("RGB")
 
+FOG = (5, 8, 18)
+
+def fog_vignette(w, h, cx=0.5, cy=0.44, max_a=0.9):
+    """Alpha: 0 in an ellipse around (cx, cy) (screen fractions, y down), rising smoothly to max_a in the
+    corners; an extra ramp darkens the bottom of the screen."""
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    for y in range(h):
+        v = y / h
+        bottom = max(0.0, (v - 0.62) / 0.38) ** 1.4 * 0.75
+        for x in range(w):
+            u = x / w
+            d = math.hypot((u - cx) / 0.62, (v - cy) / 0.56)
+            r = max(0.0, min(1.0, (d - 0.48) / 0.62))
+            r = r * r * (3 - 2 * r)
+            a = min(max_a, max(r * max_a, bottom))
+            px[x, y] = (*FOG, int(a * 255))
+    return img
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sky(1920, 1080, int(1080 * 0.78)).save(os.path.join(OUT, "Sky_DataNight.png"))
     sky(2048, 1024, 512).save(os.path.join(OUT, "Sky_DataNight_Panorama.png"))
-    print("wrote Sky_DataNight.png, Sky_DataNight_Panorama.png")
+    fog_vignette(1920, 1080).save(os.path.join(OUT, "Fog_Vignette.png"))
+    print("wrote Sky_DataNight.png, Sky_DataNight_Panorama.png, Fog_Vignette.png")
 
 if __name__ == "__main__":
     main()
