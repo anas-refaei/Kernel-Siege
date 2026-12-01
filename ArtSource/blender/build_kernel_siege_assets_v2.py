@@ -147,6 +147,8 @@ def reset_scene():
     make_mat("Metal_Silver", (0.86, 0.88, 0.92), 0.35, 0.26, coat=0.5)   # partly metallic: stays bright on the dark board
     make_mat("Gunmetal",     (0.10, 0.11, 0.13), 0.90, 0.30)
     glow("Glow_Carousel_Spark", (1.00, 0.92, 0.78), 8.0)     # step 9b: brighter fuse spark (ivory, hue-safe)
+    # step 5: neutral enemy ring - white base + white emission, Unity tints both per enemy (no baked colour)
+    make_mat("EnemyRing", (0.92, 0.92, 0.92), 0.0, 0.5, emit=(0.92, 0.92, 0.92), strength=1.5)
 
     # aliens: glossy dark carapace + per-type glow
     make_mat("Alien_Shell", (0.180, 0.050, 0.270), 0.35, 0.22, coat=1.0)
@@ -609,6 +611,13 @@ def tower_carousel():
     E("MuzzlePoint", arm, (-0.07, 0.05, 0.38))                                                                  # at the held bomb
     return root
 
+def fx_enemy_ring():
+    """Neutral ring under an enemy, tinted per enemy in Unity. 0.26 across: enemies on one tile stand
+    0.27 apart (KernelSiegeBoard.EnemyPosition), so neighbouring rings never overlap. Origin: ground centre."""
+    root = E("FX_EnemyRing", mesh_name="EnemyRing_Mesh")
+    P("torus", root, "EnemyRing", loc=(0, 0, 0.008), size=(1, 1, 0.35), R=0.112, r=0.018, segs=48, rseg=8)
+    return root
+
 def fx_bomb():
     """Carousel projectile: a big round gunmetal bomb, white band, ivory fuse spark. Hits ONE enemy, no splash."""
     root = E("FX_Bomb", mesh_name="Bomb_Mesh")
@@ -896,6 +905,7 @@ ASSETS = [
     ("FX_Bolt",        fx_bolt,        "FX"),
     ("FX_RangeRing",   fx_range_ring,  "FX"),
     ("FX_Bomb",        fx_bomb,        "FX"),
+    ("FX_EnemyRing",   fx_enemy_ring,  "FX"),
 ]
 if ONLY:
     ASSETS = [a for a in ASSETS if ONLY.lower() in a[0].lower()]

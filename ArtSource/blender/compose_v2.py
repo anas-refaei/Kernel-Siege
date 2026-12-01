@@ -92,6 +92,25 @@ def showcases():
         crop.save(os.path.join(OUT, "_GameCamera_Towers.png"))
         print("towers game camera")
 
+def ring_demo():
+    p = os.path.join(RAW, "ringdemo__new.png")
+    if not os.path.exists(p):
+        return
+    im = Image.open(p).convert("RGB"); w, h = im.size
+    cw, ch = 1300, 560
+    crop = im.crop(((w - cw) // 2, (h - ch) // 2, (w + cw) // 2, (h + ch) // 2))
+    label(crop, "FX_EnemyRing at the game camera (100%), tinted per enemy as Unity would", (14, 10), 20)
+    label(crop, "top row: every enemy   |   bottom: three per tile, 0.27 apart", (14, 36), 17, (150, 160, 175))
+    crop.save(os.path.join(OUT, "_GameCamera_EnemyRing.png"))
+    q = os.path.join(RAW, "ringdemo__scaled.png")
+    if os.path.exists(q):
+        im2 = Image.open(q).convert("RGB")
+        c2 = im2.crop(((w - cw) // 2, (h - ch) // 2, (w + cw) // 2, (h + ch) // 2))
+        label(c2, "Option: same ring scaled in Unity for the big enemies only (Tank x3.4, Boss x5.8)", (14, 10), 20, (110, 230, 255))
+        sheet = Image.new("RGB", (cw, ch * 2 + 8), BG); sheet.paste(crop, (0, 0)); sheet.paste(c2, (0, ch + 8))
+        sheet.save(os.path.join(OUT, "_GameCamera_EnemyRing_Options.png"))
+    print("ring demo")
+
 def contact_sheet():
     files = [f for f in sorted(glob.glob(os.path.join(OUT, "*.png"))) if not os.path.basename(f).startswith("_")]
     if not files:
@@ -108,4 +127,4 @@ def contact_sheet():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    compare_models(); compare_game(); showcases(); contact_sheet()
+    compare_models(); compare_game(); showcases(); ring_demo(); contact_sheet()

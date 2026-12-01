@@ -189,6 +189,20 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
   (`KS_Glow_Carousel`) and a brighter fuse spark (new `KS_Glow_Carousel_Spark`, strength 8) on a
   short fuse. The 4 rack bombs keep silver bands so the live bomb stands out.
 
+### Step 5 – `FX_EnemyRing`
+* Neutral flat ring (FX folder), **0.26 across** (band 0.036), origin at ground centre, material
+  `KS_EnemyRing` = white base + white emission (no baked colour). In Unity tint **both** `_BaseColor`
+  and `_EmissionColor` with the enemy's colour (`KsColors.Enemy(id)`).
+* Why 0.26: on the board up to 3 enemies stand side by side on one tile **0.27 apart**
+  (`KernelSiegeBoard.EnemyPosition`), so any wider ring overlaps its neighbour's ring.
+* Result at the game camera (`_GameCamera_EnemyRing.png`): clearly visible under the hovering
+  Swarm, Scout and Carrier (their hover pushes the ring into view), and side by side without
+  overlap at 3 per tile. **Hidden under the Tank and Boss**, which stand on the ground and are
+  0.82 / 1.45 wide.
+* Option shown in `_GameCamera_EnemyRing_Options.png`: scale the ring in Unity for the big enemies
+  only (Tank ×3.4, Boss ×5.8). Visible, but uniform scaling also thickens the band (heavy on the Boss).
+* `compare_v2.py --ring-demo` renders these views (tinted at render time only; the FBX stays white).
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
@@ -232,5 +246,7 @@ correct settings on their first import from `KernelSiegeModelPostprocessor`.
 
 | `Tower_Carousel` (new) | `TurretPivot/ThrowArm/MuzzlePoint`, `Carousel_Core`, `Pip_1..Pip_5` | No – needs a `KernelSiegeArt` field and a Round Robin scheduler. `TowerView` would still find `TurretPivot`/`MuzzlePoint`; swing `ThrowArm` on fire; switch pips off one per turn of the quantum. |
 | `FX_Bomb` (new) | – | No – can replace `FX_Bolt` for the Carousel in `KernelSiegeBoard` (it already flies a prefab from muzzle to target). |
+
+| `FX_EnemyRing` (new) | `EnemyRing_Mesh`, material `KS_EnemyRing` | No – spawn one per enemy at its ground position (not under `VisualRoot`, so it does not bob), tint `_BaseColor` + `_EmissionColor` per enemy, hide it when the enemy dies. |
 
 *(more rows are added as the steps are completed)*

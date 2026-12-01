@@ -31,6 +31,7 @@ DO_GAME = "--no-game" not in argv
 CELLS = argv[argv.index("--cells") + 1] if "--cells" in argv else None      # a versions/<name> folder
 ANGLES = argv[argv.index("--angles") + 1].split(",") if "--angles" in argv else None   # new models, 2 views each
 TOWERS_GAME = "--towers-game" in argv                                     # towers-only game-camera lineup
+RING_DEMO = "--ring-demo" in argv                                         # FX_EnemyRing under every enemy
 if "--old" in argv: OLD = os.path.abspath(argv[argv.index("--old") + 1])     # default: Assets/Art/Models (v1)
 if "--new" in argv: NEW = os.path.abspath(argv[argv.index("--new") + 1])     # default: ArtSource/exports_v2
 
@@ -241,6 +242,52 @@ def render_cells(folder):
             render(out, CELL_PX, CELL_PX)
             print("[CMP] cell", name)
 
+ENEMY_TINTS = ["4F81BD", "9BBB59", "C0504D", "F79646", "8064A2", "4BACC6", "E6C229", "E377C2", "17BECF"]   # game palette E1..
+
+def srgb(hexv):
+    c = [int(hexv[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+def tint(objs, rgb):
+    """Tint a neutral ring the way Unity would (base + emission colour); the FBX stays white."""
+    for o in objs:
+        if o.type == 'MESH':
+            for m in o.data.materials:
+                b = m.node_tree.nodes.get("Principled BSDF") if m.node_tree else None
+                if b:
+                    b.inputs["Base Color"].default_value = (*rgb, 1)
+                    b.inputs["Emission Color"].default_value = (*rgb, 1)
+                    b.inputs["Emission Strength"].default_value = 2.0
+
+def ring_demo(out, big_scale=None):
+    """Row 1: every enemy with its tinted ring. Rows 2-3: three per tile, 0.27 apart (as on the board)."""
+    sc, cam = reset(game=True)
+    size = game_ortho_size()
+    floor(0.0, (0.03, 0.045, 0.075))
+    ring = fbx(NEW, "FX_EnemyRing"); face = R(90)          # enemies walk towards Unity +X
+    def place(name, ux, uz, k):
+        at = unity_to_blender(Vector((ux, 0.0, uz)))
+        import_model(fbx(NEW, name), at, face)
+        r = import_model(ring, at)
+        s = (big_scale or {}).get(name, 1.0)          # optional per-type scale, as Unity could apply it
+        for o in r:
+            if o.parent is None:
+                o.matrix_world = Matrix.Translation(Vector(at)) @ Matrix.Scale(s, 4) @ Matrix.Translation(-Vector(at)) @ o.matrix_world
+        tint(r, srgb(ENEMY_TINTS[k % len(ENEMY_TINTS)]))
+    row = [("Enemy_Swarm", -3.0), ("Enemy_Scout", -1.6), ("Enemy_Carrier", -0.2), ("Enemy_Tank", 1.4), ("Enemy_Boss", 3.4)]
+    for k, (n, x) in enumerate(row):
+        place(n, x, 1.0, k)
+    k = 0
+    for n, x in (("Enemy_Swarm", -2.4), ("Enemy_Scout", -0.6), ("Enemy_Carrier", 1.2)):
+        for lane in (-1, 0, 1):
+            place(n, x, -1.6 + lane * 0.27, k); k += 1
+    f = unity_to_blender(unity_forward(48, -32)); u = unity_to_blender(unity_forward(48, -32, (0, 1, 0)))
+    x = unity_to_blender(unity_forward(48, -32, (1, 0, 0)))
+    cam.matrix_world = Matrix.Translation(unity_to_blender(Vector((0.2, 0.4, -0.3))) - f * 60) @ Matrix((x, u, -f)).transposed().to_4x4()
+    cam.data.ortho_scale = 2 * size * (1920 / 1080)
+    render(out, 1920, 1080)
+    print("[CMP] ring demo")
+
 def render_angles(name):
     p = fbx(NEW, name)
     if not p:
@@ -260,6 +307,11 @@ def render_angles(name):
 def main():
     if CELLS:
         render_cells(CELLS); return
+    if RING_DEMO:
+        os.makedirs(RAW, exist_ok=True)
+        ring_demo(os.path.join(RAW, "ringdemo__new.png"))
+        ring_demo(os.path.join(RAW, "ringdemo__scaled.png"), {"Enemy_Tank": 3.4, "Enemy_Boss": 5.8})
+        return
     if ANGLES or TOWERS_GAME:
         os.makedirs(RAW, exist_ok=True)
         for n in ANGLES or []:
