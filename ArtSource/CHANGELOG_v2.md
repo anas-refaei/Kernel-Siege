@@ -177,6 +177,18 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
 * Not wired into the game: `KernelSiegeArt.cs` has no field for these models yet, and there is no
   Round Robin scheduler in the C# code (by request, models only).
 
+### Step 9b – Carousel polish
+* **Bombardier = the launcher**: the stubby mortar is removed. The robot has cute, exaggerated
+  proportions: big round head (0.28) with two big glowing ivory eyes and an antenna bulb, chunky
+  body (0.30 × 0.22), stubby legs and big feet, a wooden backpack.
+* **Right-handed**: `ThrowArm` moved to the robot's right shoulder (still a separate child of
+  `TurretPivot`, pivot at the shoulder); thicker arm, bigger hand, bigger held bomb (0.24).
+  `MuzzlePoint` is still at the centre of the held bomb.
+* The turret is no longer scaled (the robot itself is bigger); height **1.719** (1.974 in game).
+* **Live bombs glow**: `FX_Bomb` and the bomb in the robot's hand have a glowing ivory band
+  (`KS_Glow_Carousel`) and a brighter fuse spark (new `KS_Glow_Carousel_Spark`, strength 8) on a
+  short fuse. The 4 rack bombs keep silver bands so the live bomb stands out.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
