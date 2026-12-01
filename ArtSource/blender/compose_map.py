@@ -49,6 +49,90 @@ ROAD_DOC = [
     ("PathTile_Merge_R",  "in +X, +Z", "out -X", "branch from the right"),
 ]
 
+def level1(fog):
+    """M4 compositions from level_map.py's raw renders and ArtSource/maps/level1_power_on.json."""
+    import json
+    jp = os.path.join(HERE, "..", "maps", "level1_power_on.json")
+    if not os.path.exists(jp):
+        return
+    L = json.load(open(jp, encoding="utf-8"))
+    far, near = os.path.join(RAW, "l1_game_far.png"), os.path.join(RAW, "l1_game_near.png")
+    game = None
+    if os.path.exists(far) and os.path.exists(near):
+        fogp = os.path.join(HERE, "..", "exports_map", "Background", "Fog_Vignette_Playback.png")
+        game = stack(far, fogp if os.path.exists(fogp) else fog, near)
+        g = game.copy()
+        d = ImageDraw.Draw(g)
+        fx0, fy0, fx1, fy1 = 450, 108, 1920 * 0.99, 1080 - 310       # Playback focus (screen pixels, y down)
+        for x in range(int(fx0), int(fx1), 24):
+            d.line([(x, fy0), (x + 12, fy0)], fill=(90, 110, 130)); d.line([(x, fy1), (x + 12, fy1)], fill=(90, 110, 130))
+        for y in range(int(fy0), int(fy1), 24):
+            d.line([(fx0, y), (fx0, y + 12)], fill=(90, 110, 130)); d.line([(fx1, y), (fx1, y + 12)], fill=(90, 110, 130))
+        label(g, "Level 1 \"Power On\" - game camera 1920x1080, KernelSiegeBoard framing (Playback focus, dashed), real heights", (16, 12), 20)
+        label(g, "ortho size %.2f (today's board %.2f, x%.2f)  -  gate top-left, vault bottom-right, 7 platforms (6 with towers), a wave of 8 enemies" % (
+            L["camera"]["orthographic_size"], L["camera"]["today_board_orthographic_size"],
+            L["camera"]["orthographic_size"] / L["camera"]["today_board_orthographic_size"]), (16, 40), 15, (150, 160, 175))
+        label(g, "UI panels (left / bottom)", (16, 1050), 14, (110, 125, 140))
+        save(g, "_Level1_GameCamera.png")
+    top = os.path.join(RAW, "l1_top.png")
+    if os.path.exists(top):
+        im = Image.new("RGBA", (1900, 1300), (12, 18, 34, 255)); im.alpha_composite(Image.open(top).convert("RGBA"))
+        img = im.convert("RGB"); d = ImageDraw.Draw(img)
+        P = lambda x, z: ((x + 2) * 100, (11 - z) * 100)
+        g = L["grid"]["island_rect"]
+        for k in range(17):
+            x = g["x_min"] + k; d.line([P(x, g["z_min"]), P(x, g["z_max"])], fill=(70, 90, 105), width=1)
+        for k in range(11):
+            z = g["z_min"] + k; d.line([P(g["x_min"], z), P(g["x_max"], z)], fill=(70, 90, 105), width=1)
+        for x in range(16):
+            label(img, str(x), (P(x, 0)[0] - 6, P(0, -0.5)[1] + 8), 16, (150, 160, 175))
+        for z in range(10):
+            label(img, str(z), (P(-0.5, z)[0] - 30, P(0, z)[1] - 9), 16, (150, 160, 175))
+        label(img, "x ->  (Unity +X)", (P(13, 0)[0], P(0, -1.4)[1]), 15, (150, 160, 175))
+        label(img, "z (Unity +Z)", (8, P(0, 9.9)[1]), 15, (150, 160, 175))
+        for t in L["road"]["waypoints"]:
+            cx, cy = P(t["x"], t["z"])
+            d.rectangle([cx - 15, cy - 11, cx + 15, cy + 11], fill=(10, 16, 28))
+            label(img, str(t["i"]), (cx - (5 if t["i"] < 10 else 10), cy - 10), 16, (110, 230, 255))
+        for p_ in L["platforms"]:
+            cx, cy = P(p_["position"][0], p_["position"][2])
+            d.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=(255, 200, 90), outline=(20, 20, 20), width=2)
+            label(img, str(p_["spot"]), (cx - 6, cy - 12), 22, (20, 20, 30))
+            label(img, p_["rock"].replace("Rock_", ""), (cx - 26, cy + 24), 14, (255, 220, 150))
+        for key, text in (("gate", "GATE"), ("vault", "VAULT")):
+            cx, cy = P(L[key]["position"][0], L[key]["position"][2])
+            d.rectangle([cx - 34, cy - 14, cx + 34, cy + 14], fill=(255, 90, 160) if key == "gate" else (90, 255, 170))
+            label(img, text, (cx - 27, cy - 11), 18, (20, 20, 30))
+        label(img, "Level 1 \"Power On\" from above - tile grid with coordinates (tile (x, z) centred on world x, z), road order 0..%d gate -> vault, platform spots 1-7" % (
+            L["road"]["length"] - 1), (16, 10), 18)
+        label(img, "road %d tiles (Straight + Corner_L/R), island 16 x 10, preview towers on spots 1-5 and 7, spot 6 empty" % L["road"]["length"], (16, 36), 15, (150, 160, 175))
+        save(img, "_Level1_TopDown.png")
+    hero = os.path.join(RAW, "l1_hero.png")
+    if os.path.exists(hero):
+        sky = Image.open(os.path.join(HERE, "..", "exports_map", "Background", "Sky_DataNight.png")).convert("RGBA").resize((1920, 1080))
+        sky.alpha_composite(Image.open(hero).convert("RGBA"))
+        h = sky.convert("RGB")
+        label(h, "Kernel Siege  -  Episode 1 \"Boot Sequence\"  -  Level 1 \"Power On\"", (24, 20), 26)
+        label(h, "the first curve in front, column 1 rising to the gate at the back", (24, 56), 17, (150, 160, 175))
+        save(h, "_Level1_Hero.png")
+    oj = os.path.join(RAW, "l1_occlusion.json")
+    if game is not None and os.path.exists(oj):
+        O = json.load(open(oj))
+        g = game.copy(); d = ImageDraw.Draw(g)
+        for t in O["preview"]["tiles"]:
+            for x, y, hid in t["samples"]:
+                c = (255, 60, 60) if hid else (60, 230, 110)
+                d.ellipse([x - 1.6, y - 1.6, x + 1.6, y + 1.6], fill=c)
+        label(g, "Occlusion check at the game camera: dots = sample points on every road tile (green visible, red hidden behind a rock/tower/deco/gate/vault)", (16, 12), 18)
+        y = 40
+        for key in ("preview", "worst"):
+            r = O[key]; hidden = [t for t in r["tiles"] if t["hidden_pct"] > 0]
+            txt = "%s: %d of %d tiles fully visible" % (r["label"], len(r["tiles"]) - len(hidden), len(r["tiles"]))
+            if hidden:
+                txt += "; " + ", ".join("tile %d (%d,%d) %.1f%% by %s" % (t["i"], t["x"], t["z"], t["hidden_pct"], "/".join(t["by"])) for t in hidden)
+            label(g, txt, (16, y), 15, (150, 160, 175)); y += 22
+        save(g, "_Level1_Occlusion.png")
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(RAW, "rocks_game.png")
@@ -106,6 +190,7 @@ def main():
             c = Image.open(p).convert("RGB")
             label(c, title, (16, 12), 22); label(c, sub, (16, 42), 16, (150, 160, 175))
             save(c, out)
+    level1(fog)
     tops = [os.path.join(RAW, "top_" + d[0] + ".png") for d in ROAD_DOC]
     if all(os.path.exists(t) for t in tops):
         cw, head, foot = 420, 70, 92

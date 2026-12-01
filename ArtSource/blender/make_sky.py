@@ -7,6 +7,7 @@ Writes ArtSource/exports_map/Background/
                                               perspective grid below it fading into the distance
     Sky_DataNight_Panorama.png   2048 x 1024  the same idea as a 2:1 panorama for a Panoramic skybox
                                               (horizon on the middle row, grid on the lower half)
+    Fog_Vignette_Playback.png    1920 x 1080  M4: the same, centred on the Playback focus (island right of the UI)
     Fog_Vignette.png             1920 x 1080  M3b: navy fog (RGBA) drawn over the far background only (sky, cloud
                                               sea, far city) and under the island: clear in the middle, denser
                                               towards the bottom and the corners, so the eye goes to the island
@@ -94,7 +95,10 @@ def main():
     sky(1920, 1080, int(1080 * 0.78)).save(os.path.join(OUT, "Sky_DataNight.png"))
     sky(2048, 1024, 512).save(os.path.join(OUT, "Sky_DataNight_Panorama.png"))
     fog_vignette(1920, 1080).save(os.path.join(OUT, "Fog_Vignette.png"))
-    print("wrote Sky_DataNight.png, Sky_DataNight_Panorama.png, Fog_Vignette.png")
+    # M4: the same fog centred on the board's Playback focus (KernelSiegeGame: x 450 px .. 99 %, y 108 px .. 310 px from the bottom)
+    fx, fy = (450 / 1920 + 0.99) / 2, ((108 / 1080) + (1 - 310 / 1080)) / 2
+    fog_vignette(1920, 1080, cx=fx, cy=fy).save(os.path.join(OUT, "Fog_Vignette_Playback.png"))
+    print("wrote Sky_DataNight.png, Sky_DataNight_Panorama.png, Fog_Vignette.png, Fog_Vignette_Playback.png")
 
 if __name__ == "__main__":
     main()

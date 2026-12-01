@@ -18,7 +18,8 @@ lightweight tag per step, update the choose sheet, no amend, no push.
 | M2 | `map_m2_road` | `art-map-m2` | `2921158` | road pieces (straight, corners L/R, merges L/R), 3 ground tiles, 3 island-edge cliff pieces; render mapping fix |
 | M2b | `map_m2b_road` | `art-map-m2b` | `80e8e41` | less cyan: dimmer road borders (arrows stand out), ground lines/crack and cliff veins only hints; enemy check render |
 | M3 | `map_m3_sky` | `art-map-m3` | `99e018c` | data sky: clouds L/M/S, data mote/streak, far island, server spire, `Sky_DataNight.png`; screen-space background placement |
-| M3b | `map_m3b_sky` | `art-map-m3b` | (tag) | soft flat cloud banks, calmer layout (fewer banks, 4 dim streaks), navy `Fog_Vignette.png` over the far background |
+| M3b | `map_m3b_sky` | `art-map-m3b` | `b39e5d8` | soft flat cloud banks, calmer layout (fewer banks, 4 dim streaks), navy `Fog_Vignette.png` over the far background |
+| M4 | `map_m4_level1` | `art-map-m4` | (tag) | Level 1 "Power On": 16 × 10 island, 36-tile road, 7 platform spots, `maps/level1_power_on.json`, 4 renders + size report |
 
 **Tools** (all in `ArtSource/blender/`, run from there)
 * `build_map_assets.py` – map builder. Imports `build_kernel_siege_assets_v2.py` read-only (`ks.reset_scene`
@@ -138,6 +139,37 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
   dark clouds about as much as these renders do; matte dark materials still keep a slight grey sheen
   (metallic workflow, fixed 4 % reflectance). If the sky looks too light in Unity, use navy fog
   (≈ `Camera.backgroundColor`) or a darker ambient for the background – a C# setting, not art.
+
+**Level 1 "Power On"** (Episode 1 "Boot Sequence") – `blender/level_map.py`, data `ArtSource/maps/level1_power_on.json`
+
+* Island 16 × 10 tiles (cells x 0..15, z 0..9; rectangle x −0.5..15.5, z −0.5..9.5), 40 ground tiles (2 × 2),
+  30 island-edge pieces. Road **36 tiles** (Straight + 5 corners) winding in three columns along Z:
+  gate (1, 8.15) top-left on screen → down column x = 1 → first curve along z = 0 → up column x = 6 → second
+  curve along z = 9 → down column x = 11 → short +X run into the vault (13.55, 1) bottom-right on screen.
+  Why columns: the camera hides ≈ 0.9 × height of ground towards +Z/−X behind anything tall, so platforms
+  between columns have open ground behind them; the last +X run keeps the vault from standing in front of
+  the last tiles.
+* **7 platform spots** (rock clearance to the road ≥ 0.14): 1 Pillar near the gate; **2 Cluster** inside the first
+  curve and **3 Mesa** inside the second curve (each reaches 14 road tiles within 3.5 units: two columns + the
+  turn); 4 Pillar between columns 2 and 3; 5, 6 Pillars beside column 3 (4 tiles each); 7 Pillar near the
+  vault. Decorations: 2 `Rock_Broken`, 4 `Rock_Pebbles`, never on the road or in front of a platform.
+* Preview only: towers Sentinel (1, 7), Finisher (2), Carousel (3), Guardian (4), Sniper (5), spot 6 empty;
+  8 enemies (Swarm ×2, Scout ×2, Carrier ×2, Tank, Boss) at `EnemyPosition` lanes with tinted rings.
+* Renders: `_Level1_GameCamera.png` (1920 × 1080, `KernelSiegeBoard.Frame` with the Playback focus, bounds =
+  island × y −1.0..tallest), `_Level1_TopDown.png` (grid, coordinates, road order 0–35, spots, gate/vault),
+  `_Level1_Hero.png` (perspective: first curve in front, column 1 rising to the gate), `_Level1_Occlusion.png`.
+* **Size report:** ortho size **12.99** vs **7.65** for today's Trial 1 board → **×1.70 zoomed out** (8.85 if the
+  board had the whole screen). At 1920 × 1080: **Scout ≈ 38–41 px** on screen (body 0.58 = 24 px across;
+  ≈ 65–69 px today), **Swarm ≈ 29 px** (body 0.50 = 21 px; ≈ 49 px today). Readable but small – see the
+  camera zoom/pan item in the C# list. **Tallest point** in the preview 2.622 (spot 4 Pillar + Guardian);
+  **worst case 2.777** = Cluster + slot + Guardian (Guardian's crown, 1.81, is the tallest tower – M1's 2.706
+  only compared three pairs).
+* **Occlusion check** (ray casts from 49 points per road tile and the 3 enemy lanes towards the game camera):
+  with the preview towers 34 of 36 tiles fully visible – tile 0 has 2 % (one edge sample) under the spot-1
+  Sentinel's barrel, tile 35 6 % (one lane sample) under the vault body; with the **tallest tower on all 7
+  platforms** 35 of 36 fully visible, only the same 6 % at the vault mouth. No rock, decoration or platform
+  hides the road.
+* Fog: `Fog_Vignette_Playback.png` = the M3b fog centred on the Playback focus (where the island sits).
 
 **Unity test checklist** (nothing here was checked in Unity; renders only)
 * Check the Carousel bombardier's throwing hand in game; mirror `ThrowArm` if he is left-handed.

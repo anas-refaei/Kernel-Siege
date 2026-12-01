@@ -1,0 +1,2547 @@
+{
+ "format": "kernel-siege-level/1",
+ "level": {
+  "episode": 1,
+  "episode_name": "Boot Sequence",
+  "level": 1,
+  "name": "Power On",
+  "id": "level1_power_on"
+ },
+ "coordinates": {
+  "x": "Unity +X",
+  "z": "Unity +Z",
+  "tile_size": 1.0,
+  "tile_centre": "tile (x, z) is centred on world (x, 0, z)",
+  "rotation": "yaw = Unity degrees about +Y, Quaternion.Euler(0, yaw, 0)",
+  "models": "names are files in ArtSource/exports_map/<Road|Ground|Rocks|Background>/ or exports_v2/World/"
+ },
+ "grid": {
+  "width": 16,
+  "height": 10,
+  "cells_x": [
+   0,
+   15
+  ],
+  "cells_z": [
+   0,
+   9
+  ],
+  "island_rect": {
+   "x_min": -0.5,
+   "x_max": 15.5,
+   "z_min": -0.5,
+   "z_max": 9.5
+  }
+ },
+ "road": {
+  "length": 36,
+  "tile_y": 0.04,
+  "placement_rule": "yaw = LookRotation(dir_in) * Euler(0, 90, 0); dir_in = direction travelled INTO the tile (first tile: its own direction). Piece: Cross(dir_in, dir_out).y == 0 Straight, < 0 Corner_L, > 0 Corner_R. Note: today's board turns tiles with dirs[i] (the direction OUT of the tile) - same for straights, corners need dir_in.",
+  "enemy_lanes": "KernelSiegeBoard.EnemyPosition: side offset ((id % 3) - 1) * 0.27, back offset ((id / 3) % 2) * 0.2",
+  "waypoints": [
+   {
+    "i": 0,
+    "x": 1,
+    "z": 7,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 1,
+    "x": 1,
+    "z": 6,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 2,
+    "x": 1,
+    "z": 5,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 3,
+    "x": 1,
+    "z": 4,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 4,
+    "x": 1,
+    "z": 3,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 5,
+    "x": 1,
+    "z": 2,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 6,
+    "x": 1,
+    "z": 1,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 7,
+    "x": 1,
+    "z": 0,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Corner_L",
+    "yaw": 270.0
+   },
+   {
+    "i": 8,
+    "x": 2,
+    "z": 0,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 9,
+    "x": 3,
+    "z": 0,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 10,
+    "x": 4,
+    "z": 0,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 11,
+    "x": 5,
+    "z": 0,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 12,
+    "x": 6,
+    "z": 0,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Corner_L",
+    "yaw": 180.0
+   },
+   {
+    "i": 13,
+    "x": 6,
+    "z": 1,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 14,
+    "x": 6,
+    "z": 2,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 15,
+    "x": 6,
+    "z": 3,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 16,
+    "x": 6,
+    "z": 4,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 17,
+    "x": 6,
+    "z": 5,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 18,
+    "x": 6,
+    "z": 6,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 19,
+    "x": 6,
+    "z": 7,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 20,
+    "x": 6,
+    "z": 8,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     0,
+     1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 90.0
+   },
+   {
+    "i": 21,
+    "x": 6,
+    "z": 9,
+    "dir_in": [
+     0,
+     1
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Corner_R",
+    "yaw": 90.0
+   },
+   {
+    "i": 22,
+    "x": 7,
+    "z": 9,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 23,
+    "x": 8,
+    "z": 9,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 24,
+    "x": 9,
+    "z": 9,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 25,
+    "x": 10,
+    "z": 9,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   },
+   {
+    "i": 26,
+    "x": 11,
+    "z": 9,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Corner_R",
+    "yaw": 180.0
+   },
+   {
+    "i": 27,
+    "x": 11,
+    "z": 8,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 28,
+    "x": 11,
+    "z": 7,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 29,
+    "x": 11,
+    "z": 6,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 30,
+    "x": 11,
+    "z": 5,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 31,
+    "x": 11,
+    "z": 4,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 32,
+    "x": 11,
+    "z": 3,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 33,
+    "x": 11,
+    "z": 2,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     0,
+     -1
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 270.0
+   },
+   {
+    "i": 34,
+    "x": 11,
+    "z": 1,
+    "dir_in": [
+     0,
+     -1
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Corner_L",
+    "yaw": 270.0
+   },
+   {
+    "i": 35,
+    "x": 12,
+    "z": 1,
+    "dir_in": [
+     1,
+     0
+    ],
+    "dir_out": [
+     1,
+     0
+    ],
+    "piece": "PathTile_Straight",
+    "yaw": 180.0
+   }
+  ]
+ },
+ "gate": {
+  "model": "SpawnPortal",
+  "position": [
+   1.0,
+   0,
+   8.15
+  ],
+  "yaw": 90.0,
+  "rule": "first waypoint - dir * 1.15, LookRotation(dir) * Euler(0, -90, 0) (as KernelSiegeBoard)"
+ },
+ "vault": {
+  "model": "DataVault",
+  "position": [
+   13.55,
+   0,
+   1.0
+  ],
+  "yaw": 0,
+  "rule": "last waypoint + dir * 1.55, no rotation (as KernelSiegeBoard)"
+ },
+ "platforms": [
+  {
+   "spot": 1,
+   "rock": "Rock_Pillar",
+   "position": [
+    3.5,
+    0,
+    6.2
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.562,
+   "build_anchor_y": 0.817,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "near the gate: column 1 and the gate",
+   "reach_tiles_within_3_5": [
+    0,
+    1,
+    2,
+    3,
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "road_clearance": 0.99
+  },
+  {
+   "spot": 2,
+   "rock": "Rock_Cluster",
+   "position": [
+    3.5,
+    0,
+    1.95
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.712,
+   "build_anchor_y": 0.967,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "inside the first curve: columns 1 and 2 and the bottom turn (strong)",
+   "reach_tiles_within_3_5": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "road_clearance": 0.14
+  },
+  {
+   "spot": 3,
+   "rock": "Rock_Mesa",
+   "position": [
+    8.8,
+    0,
+    6.0
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.512,
+   "build_anchor_y": 0.767,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "inside the second curve: columns 2 and 3 and the top turn (strongest)",
+   "reach_tiles_within_3_5": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    22,
+    23,
+    24,
+    25,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "road_clearance": 0.36
+  },
+  {
+   "spot": 4,
+   "rock": "Rock_Pillar",
+   "position": [
+    8.5,
+    0,
+    2.2
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.562,
+   "build_anchor_y": 0.817,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "between columns 2 and 3, low",
+   "reach_tiles_within_3_5": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    31,
+    32,
+    33,
+    34
+   ],
+   "road_clearance": 0.99
+  },
+  {
+   "spot": 5,
+   "rock": "Rock_Pillar",
+   "position": [
+    13.6,
+    0,
+    8.0
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.562,
+   "build_anchor_y": 0.817,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "right of column 3, top",
+   "reach_tiles_within_3_5": [
+    26,
+    27,
+    28,
+    29
+   ],
+   "road_clearance": 1.11
+  },
+  {
+   "spot": 6,
+   "rock": "Rock_Pillar",
+   "position": [
+    13.6,
+    0,
+    5.55
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.562,
+   "build_anchor_y": 0.817,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "right of column 3, middle",
+   "reach_tiles_within_3_5": [
+    28,
+    29,
+    30,
+    31
+   ],
+   "road_clearance": 1.11
+  },
+  {
+   "spot": 7,
+   "rock": "Rock_Pillar",
+   "position": [
+    13.6,
+    0,
+    3.2
+   ],
+   "yaw": 0,
+   "slot_anchor_y": 0.562,
+   "build_anchor_y": 0.817,
+   "slot": "TowerSlot origin on the rock's SlotAnchor; tower origin on the slot's BuildAnchor",
+   "role": "near the vault: the end of column 3 and the last turn",
+   "reach_tiles_within_3_5": [
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+   ],
+   "road_clearance": 0.69
+  }
+ ],
+ "decorations": [
+  {
+   "model": "Rock_Broken",
+   "position": [
+    3.5,
+    0,
+    8.95
+   ],
+   "yaw": 20,
+   "scale": 1.0
+  },
+  {
+   "model": "Rock_Pebbles",
+   "position": [
+    3.5,
+    0,
+    4.15
+   ],
+   "yaw": 0,
+   "scale": 1.0
+  },
+  {
+   "model": "Rock_Pebbles",
+   "position": [
+    8.6,
+    0,
+    3.95
+   ],
+   "yaw": 140,
+   "scale": 1.0
+  },
+  {
+   "model": "Rock_Broken",
+   "position": [
+    8.6,
+    0,
+    0.35
+   ],
+   "yaw": 200,
+   "scale": 1.0
+  },
+  {
+   "model": "Rock_Pebbles",
+   "position": [
+    0.0,
+    0,
+    3.0
+   ],
+   "yaw": 90,
+   "scale": 0.9
+  },
+  {
+   "model": "Rock_Pebbles",
+   "position": [
+    15.0,
+    0,
+    0.4
+   ],
+   "yaw": 60,
+   "scale": 0.9
+  }
+ ],
+ "ground": [
+  {
+   "model": "GroundTile_A",
+   "position": [
+    0.5,
+    0,
+    0.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    0.5,
+    0,
+    2.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    0.5,
+    0,
+    4.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    0.5,
+    0,
+    6.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    0.5,
+    0,
+    8.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    2.5,
+    0,
+    0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    2.5,
+    0,
+    2.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    2.5,
+    0,
+    4.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    2.5,
+    0,
+    6.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    2.5,
+    0,
+    8.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    4.5,
+    0,
+    0.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_B",
+   "position": [
+    4.5,
+    0,
+    2.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    4.5,
+    0,
+    4.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    4.5,
+    0,
+    6.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    4.5,
+    0,
+    8.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    6.5,
+    0,
+    0.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    6.5,
+    0,
+    2.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    6.5,
+    0,
+    4.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    6.5,
+    0,
+    6.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    6.5,
+    0,
+    8.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    8.5,
+    0,
+    0.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    8.5,
+    0,
+    2.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    8.5,
+    0,
+    4.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    8.5,
+    0,
+    6.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    8.5,
+    0,
+    8.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    10.5,
+    0,
+    0.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_B",
+   "position": [
+    10.5,
+    0,
+    2.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    10.5,
+    0,
+    4.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_B",
+   "position": [
+    10.5,
+    0,
+    6.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_C",
+   "position": [
+    10.5,
+    0,
+    8.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    12.5,
+    0,
+    0.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    12.5,
+    0,
+    2.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    12.5,
+    0,
+    4.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    12.5,
+    0,
+    6.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_B",
+   "position": [
+    12.5,
+    0,
+    8.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    14.5,
+    0,
+    0.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "GroundTile_B",
+   "position": [
+    14.5,
+    0,
+    2.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_B",
+   "position": [
+    14.5,
+    0,
+    4.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    14.5,
+    0,
+    6.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "GroundTile_A",
+   "position": [
+    14.5,
+    0,
+    8.5
+   ],
+   "yaw": 0
+  }
+ ],
+ "island_edges": [
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    0.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    0.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    2.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    2.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    4.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    4.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    6.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    6.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    8.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    8.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    10.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    10.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    12.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    12.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    14.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    14.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    15.5,
+    0,
+    0.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    -0.5,
+    0,
+    0.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    15.5,
+    0,
+    2.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    -0.5,
+    0,
+    2.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    15.5,
+    0,
+    4.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    -0.5,
+    0,
+    4.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    15.5,
+    0,
+    6.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    -0.5,
+    0,
+    6.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "IslandEdge_Straight",
+   "position": [
+    15.5,
+    0,
+    8.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "IslandEdge_Straight_B",
+   "position": [
+    -0.5,
+    0,
+    8.5
+   ],
+   "yaw": 270
+  },
+  {
+   "model": "IslandEdge_Corner",
+   "position": [
+    15.5,
+    0,
+    9.5
+   ],
+   "yaw": 0
+  },
+  {
+   "model": "IslandEdge_Corner",
+   "position": [
+    15.5,
+    0,
+    -0.5
+   ],
+   "yaw": 90
+  },
+  {
+   "model": "IslandEdge_Corner",
+   "position": [
+    -0.5,
+    0,
+    -0.5
+   ],
+   "yaw": 180
+  },
+  {
+   "model": "IslandEdge_Corner",
+   "position": [
+    -0.5,
+    0,
+    9.5
+   ],
+   "yaw": 270
+  }
+ ],
+ "camera": {
+  "rotation": [
+   48,
+   -32,
+   0
+  ],
+  "orthographic": true,
+  "orthographic_size": 12.993,
+  "look_at": [
+   4.062,
+   -0.815,
+   0.222
+  ],
+  "position": [
+   25.337,
+   43.774,
+   -33.825
+  ],
+  "framing": "KernelSiegeBoard.Frame with the Playback focus; bounds = island rect, y -1.0 .. tallest point",
+  "bounds_min": [
+   -0.5,
+   -1.0,
+   -0.5
+  ],
+  "bounds_max": [
+   15.5,
+   2.622,
+   9.5
+  ],
+  "today_board_orthographic_size": 7.651
+ },
+ "background": {
+  "sky_texture": "Background/Sky_DataNight.png",
+  "fog_overlay": "Background/Fog_Vignette_Playback.png",
+  "fog_note": "Fog_Vignette.png is centred on the screen; _Playback is centred on the Playback focus where the island sits",
+  "layer_order": "sky + group 'far' -> fog overlay -> island, board and group 'near'",
+  "drift": {
+   "direction": [
+    1,
+    0,
+    0
+   ],
+   "suggested_speed": 0.08,
+   "note": "clouds/particles drift slowly; wrap at the frame + 3 units"
+  },
+  "placed_for": {
+   "look_at": [
+    4.062,
+    -0.815,
+    0.222
+   ],
+   "orthographic_size": 12.993
+  },
+  "items": [
+   {
+    "model": "BG_FarIsland",
+    "position": [
+     -22.946,
+     -15.0,
+     11.188
+    ],
+    "yaw": 162.9,
+    "scale": 0.42,
+    "group": "far"
+   },
+   {
+    "model": "BG_FarIsland",
+    "position": [
+     18.709,
+     -15.0,
+     11.653
+    ],
+    "yaw": 201.5,
+    "scale": 0.36,
+    "group": "far"
+   },
+   {
+    "model": "BG_FarIsland",
+    "position": [
+     1.243,
+     -15.0,
+     30.014
+    ],
+    "yaw": 332.7,
+    "scale": 0.28,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -0.098,
+     -30.0,
+     39.961
+    ],
+    "yaw": 52.9,
+    "scale": 0.411,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     0.42,
+     -30.0,
+     40.478
+    ],
+    "yaw": 71.4,
+    "scale": 0.396,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     1.345,
+     -30.0,
+     40.201
+    ],
+    "yaw": 72.9,
+    "scale": 0.498,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     1.237,
+     -30.0,
+     41.548
+    ],
+    "yaw": 86.8,
+    "scale": 0.491,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     2.564,
+     -30.0,
+     41.069
+    ],
+    "yaw": 1.4,
+    "scale": 0.47,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -24.807,
+     -30.0,
+     6.493
+    ],
+    "yaw": 21.8,
+    "scale": 0.385,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -24.289,
+     -30.0,
+     7.214
+    ],
+    "yaw": 75.8,
+    "scale": 0.468,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -23.693,
+     -30.0,
+     7.681
+    ],
+    "yaw": 59.6,
+    "scale": 0.458,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -27.836,
+     -30.0,
+     30.209
+    ],
+    "yaw": 89.6,
+    "scale": 0.523,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -26.647,
+     -30.0,
+     29.869
+    ],
+    "yaw": 20.7,
+    "scale": 0.429,
+    "group": "far"
+   },
+   {
+    "model": "BG_ServerSpire",
+    "position": [
+     -26.537,
+     -30.0,
+     30.653
+    ],
+    "yaw": 36.0,
+    "scale": 0.524,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -11.914,
+     -9.5,
+     -21.11
+    ],
+    "yaw": 103.9,
+    "scale": 1.041,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -11.372,
+     -6.5,
+     -18.481
+    ],
+    "yaw": 72.9,
+    "scale": 1.001,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -21.715,
+     -6.5,
+     -6.909
+    ],
+    "yaw": 70.4,
+    "scale": 1.068,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -23.446,
+     -6.5,
+     -2.296
+    ],
+    "yaw": 99.3,
+    "scale": 1.018,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -32.274,
+     -6.5,
+     12.686
+    ],
+    "yaw": 70.8,
+    "scale": 1.093,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -6.9,
+     -6.5,
+     -21.007
+    ],
+    "yaw": 78.5,
+    "scale": 1.149,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -9.247,
+     -9.5,
+     -15.567
+    ],
+    "yaw": 78.3,
+    "scale": 1.012,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -16.496,
+     -6.5,
+     -2.858
+    ],
+    "yaw": 77.3,
+    "scale": 0.975,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -20.939,
+     -6.5,
+     1.987
+    ],
+    "yaw": 107.6,
+    "scale": 1.081,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -8.4,
+     -9.5,
+     -5.767
+    ],
+    "yaw": 106.7,
+    "scale": 1.023,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -11.123,
+     -6.5,
+     -3.56
+    ],
+    "yaw": 81.3,
+    "scale": 1.009,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -15.21,
+     -6.5,
+     6.761
+    ],
+    "yaw": 96.3,
+    "scale": 1.077,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -19.138,
+     -9.5,
+     13.239
+    ],
+    "yaw": 84.3,
+    "scale": 1.091,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -7.923,
+     -6.5,
+     2.122
+    ],
+    "yaw": 104.5,
+    "scale": 1.014,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -12.536,
+     -9.5,
+     7.121
+    ],
+    "yaw": 73.6,
+    "scale": 1.118,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     7.007,
+     -6.5,
+     -14.238
+    ],
+    "yaw": 89.2,
+    "scale": 1.134,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     3.791,
+     -9.5,
+     -5.381
+    ],
+    "yaw": 105.9,
+    "scale": 0.961,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -0.717,
+     -6.5,
+     -1.055
+    ],
+    "yaw": 96.4,
+    "scale": 1.021,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -2.079,
+     -3.3,
+     1.602
+    ],
+    "yaw": 102.1,
+    "scale": 1.12,
+    "group": "near"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -6.847,
+     -6.5,
+     10.019
+    ],
+    "yaw": 82.7,
+    "scale": 1.113,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -9.808,
+     -9.5,
+     18.089
+    ],
+    "yaw": 76.8,
+    "scale": 1.149,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -14.127,
+     -6.5,
+     21.66
+    ],
+    "yaw": 96.9,
+    "scale": 1.036,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     12.803,
+     -6.5,
+     -13.437
+    ],
+    "yaw": 104.9,
+    "scale": 1.006,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     7.999,
+     -9.5,
+     -2.366
+    ],
+    "yaw": 95.6,
+    "scale": 0.971,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     5.528,
+     -6.5,
+     -1.405
+    ],
+    "yaw": 95.2,
+    "scale": 1.092,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -1.939,
+     -3.3,
+     10.88
+    ],
+    "yaw": 80.2,
+    "scale": 1.089,
+    "group": "near"
+   },
+   {
+    "model": "Cloud_Small",
+    "position": [
+     -3.003,
+     -3.3,
+     14.567
+    ],
+    "yaw": 79.1,
+    "scale": 1.035,
+    "group": "near"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -8.181,
+     -6.5,
+     25.278
+    ],
+    "yaw": 109.9,
+    "scale": 1.172,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     15.241,
+     -6.5,
+     -7.453
+    ],
+    "yaw": 98.9,
+    "scale": 1.166,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     12.171,
+     -6.5,
+     -3.014
+    ],
+    "yaw": 96.1,
+    "scale": 1.039,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     12.464,
+     -3.3,
+     0.314
+    ],
+    "yaw": 98.9,
+    "scale": 0.953,
+    "group": "near"
+   },
+   {
+    "model": "Cloud_Small",
+    "position": [
+     5.171,
+     -3.3,
+     13.903
+    ],
+    "yaw": 101.6,
+    "scale": 0.965,
+    "group": "near"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -1.021,
+     -9.5,
+     22.287
+    ],
+    "yaw": 90.2,
+    "scale": 1.13,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     -3.936,
+     -6.5,
+     25.594
+    ],
+    "yaw": 102.4,
+    "scale": 1.06,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     19.017,
+     -6.5,
+     1.106
+    ],
+    "yaw": 97.1,
+    "scale": 1.185,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Small",
+    "position": [
+     15.341,
+     -3.3,
+     2.193
+    ],
+    "yaw": 91.1,
+    "scale": 1.108,
+    "group": "near"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     6.005,
+     -6.5,
+     19.655
+    ],
+    "yaw": 80.3,
+    "scale": 0.962,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     1.62,
+     -9.5,
+     28.654
+    ],
+    "yaw": 91.0,
+    "scale": 0.934,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     -1.579,
+     -6.5,
+     28.793
+    ],
+    "yaw": 91.5,
+    "scale": 1.14,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     26.302,
+     -6.5,
+     -2.727
+    ],
+    "yaw": 97.6,
+    "scale": 1.176,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     14.616,
+     -9.5,
+     18.077
+    ],
+    "yaw": 74.3,
+    "scale": 0.939,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     13.084,
+     -6.5,
+     19.7
+    ],
+    "yaw": 77.8,
+    "scale": 1.117,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     6.902,
+     -6.5,
+     26.444
+    ],
+    "yaw": 90.0,
+    "scale": 0.975,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     3.0,
+     -6.5,
+     32.413
+    ],
+    "yaw": 87.5,
+    "scale": 1.085,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     28.385,
+     -9.5,
+     3.606
+    ],
+    "yaw": 91.4,
+    "scale": 1.084,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     16.115,
+     -9.5,
+     21.358
+    ],
+    "yaw": 105.5,
+    "scale": 0.926,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     15.542,
+     -6.5,
+     23.275
+    ],
+    "yaw": 107.6,
+    "scale": 1.021,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     13.548,
+     -6.5,
+     28.216
+    ],
+    "yaw": 78.0,
+    "scale": 0.935,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     6.287,
+     -9.5,
+     38.78
+    ],
+    "yaw": 90.1,
+    "scale": 1.045,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     30.437,
+     -9.5,
+     9.801
+    ],
+    "yaw": 74.6,
+    "scale": 1.178,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     27.423,
+     -6.5,
+     12.351
+    ],
+    "yaw": 108.1,
+    "scale": 1.017,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     23.94,
+     -6.5,
+     19.875
+    ],
+    "yaw": 78.4,
+    "scale": 1.153,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Large",
+    "position": [
+     17.931,
+     -9.5,
+     28.048
+    ],
+    "yaw": 99.6,
+    "scale": 0.928,
+    "group": "far"
+   },
+   {
+    "model": "Cloud_Medium",
+    "position": [
+     11.34,
+     -9.5,
+     42.683
+    ],
+    "yaw": 107.6,
+    "scale": 1.195,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataStreak",
+    "position": [
+     18.2,
+     -5.601,
+     4.17
+    ],
+    "yaw": 94.9,
+    "scale": 1.033,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     10.74,
+     -4.627,
+     24.104
+    ],
+    "yaw": 0.0,
+    "scale": 1.03,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataStreak",
+    "position": [
+     19.681,
+     -3.038,
+     -5.365
+    ],
+    "yaw": 89.4,
+    "scale": 0.803,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     11.529,
+     -5.751,
+     -0.917
+    ],
+    "yaw": 0.0,
+    "scale": 1.0,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataStreak",
+    "position": [
+     -18.684,
+     -4.825,
+     -4.976
+    ],
+    "yaw": 85.1,
+    "scale": 0.92,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     5.766,
+     -2.629,
+     -13.344
+    ],
+    "yaw": 0.0,
+    "scale": 1.072,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataStreak",
+    "position": [
+     18.64,
+     -5.978,
+     17.616
+    ],
+    "yaw": 92.8,
+    "scale": 1.043,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     20.323,
+     -5.686,
+     -3.201
+    ],
+    "yaw": 0.0,
+    "scale": 0.848,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     -8.737,
+     -4.023,
+     2.026
+    ],
+    "yaw": 0.0,
+    "scale": 0.885,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     -10.672,
+     -1.692,
+     -18.566
+    ],
+    "yaw": 0.0,
+    "scale": 0.847,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     14.6,
+     -1.726,
+     18.014
+    ],
+    "yaw": 0.0,
+    "scale": 1.097,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     19.904,
+     -3.649,
+     10.224
+    ],
+    "yaw": 0.0,
+    "scale": 1.092,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     15.733,
+     -3.608,
+     19.664
+    ],
+    "yaw": 0.0,
+    "scale": 1.094,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     -14.625,
+     -3.551,
+     -3.427
+    ],
+    "yaw": 0.0,
+    "scale": 0.861,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     -11.358,
+     -4.506,
+     -7.851
+    ],
+    "yaw": 0.0,
+    "scale": 0.937,
+    "group": "far"
+   },
+   {
+    "model": "FX_DataMote",
+    "position": [
+     -5.708,
+     -3.888,
+     8.842
+    ],
+    "yaw": 0.0,
+    "scale": 1.099,
+    "group": "far"
+   }
+  ]
+ },
+ "preview_only": {
+  "note": "towers and enemies used for the renders only - the player builds towers, the waves come from the game",
+  "towers": [
+   {
+    "spot": 1,
+    "model": "Tower_Sentinel"
+   },
+   {
+    "spot": 2,
+    "model": "Tower_Finisher"
+   },
+   {
+    "spot": 3,
+    "model": "Tower_Carousel"
+   },
+   {
+    "spot": 4,
+    "model": "Tower_Guardian"
+   },
+   {
+    "spot": 5,
+    "model": "Tower_Sniper"
+   },
+   {
+    "spot": 7,
+    "model": "Tower_Sentinel"
+   }
+  ],
+  "enemies": [
+   {
+    "id": 1,
+    "model": "Enemy_Swarm",
+    "tile": 3,
+    "ring_color": "#4F81BD"
+   },
+   {
+    "id": 2,
+    "model": "Enemy_Scout",
+    "tile": 6,
+    "ring_color": "#9BBB59"
+   },
+   {
+    "id": 3,
+    "model": "Enemy_Carrier",
+    "tile": 10,
+    "ring_color": "#C0504D"
+   },
+   {
+    "id": 4,
+    "model": "Enemy_Swarm",
+    "tile": 13,
+    "ring_color": "#F79646"
+   },
+   {
+    "id": 5,
+    "model": "Enemy_Tank",
+    "tile": 17,
+    "ring_color": "#8064A2"
+   },
+   {
+    "id": 6,
+    "model": "Enemy_Scout",
+    "tile": 21,
+    "ring_color": "#4BACC6"
+   },
+   {
+    "id": 7,
+    "model": "Enemy_Boss",
+    "tile": 26,
+    "ring_color": "#E6C229"
+   },
+   {
+    "id": 8,
+    "model": "Enemy_Carrier",
+    "tile": 31,
+    "ring_color": "#E377C2"
+   }
+  ]
+ },
+ "checks": {
+  "tallest_point": 2.622,
+  "tallest_where": "spot 4 Rock_Pillar + Tower_Guardian",
+  "worst_case_tallest": 2.777,
+  "worst_case_where": "Rock_Cluster + TowerSlot + Tower_Guardian",
+  "road_clearance_min": 0.14
+ }
+}
