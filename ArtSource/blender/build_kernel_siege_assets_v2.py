@@ -117,15 +117,28 @@ def reset_scene():
     make_mat("Crystal", (0.10, 0.90, 1.00), 0.0, 0.05, emit=(0.10, 0.90, 1.00), strength=1.8, coat=1.0)
 
     # tower identities (colour + silhouette; never colour alone)
-    TOWER_COL = {
-        "Sentinel": (0.12, 0.42, 1.00),   # FCFS
-        "Sniper":   (0.20, 0.85, 0.30),   # SJF
-        "Finisher": (1.00, 0.22, 0.12),   # SRTF
-        "Guardian": (1.00, 0.72, 0.12),   # Priority
+    # v2: paint and glow are separate. Glow colours are SATURATED (weak channels near 0) so that a
+    # bright emission keeps its hue instead of clipping towards white/yellow (that is what made the
+    # v1 Finisher glow look peach, like the gold Guardian). Finisher = clear red-orange.
+    TOWER_PAINT = {   # colour, metallic
+        "Sentinel": ((0.10, 0.38, 1.00), 0.55),   # FCFS     blue
+        "Sniper":   ((0.16, 0.85, 0.26), 0.50),   # SJF      green
+        "Finisher": ((0.92, 0.12, 0.03), 0.25),   # SRTF     red-orange (less metallic -> no brown)
+        "Guardian": ((1.00, 0.72, 0.12), 0.55),   # Priority gold
     }
-    for k, c in TOWER_COL.items():
-        make_mat("Paint_" + k, c, 0.55, 0.30, coat=0.6)
-        glow("Glow_" + k, c, 3.5)
+    TOWER_GLOW = {    # glow colour, normal strength, bright strength (seams, antenna tips, gyro)
+        # rule: weak channel x strength <= ~0.3, otherwise the colour clips to cyan / yellow / white
+        "Sentinel": ((0.00, 0.06, 1.00), 3.5, 5.0),   # -> blue        (not cyan)
+        "Sniper":   ((0.00, 1.00, 0.04), 3.0, 5.0),   # -> green       (not mint)
+        "Finisher": ((1.00, 0.05, 0.00), 3.5, 5.0),   # -> red-orange  (not yellow)
+        "Guardian": ((1.00, 0.50, 0.00), 2.2, 3.2),   # -> gold/yellow
+    }
+    for k, (c, metal) in TOWER_PAINT.items():
+        make_mat("Paint_" + k, c, metal, 0.30, coat=0.6)
+    for k, (c, s, sb) in TOWER_GLOW.items():
+        glow("Glow_" + k, c, s)
+        glow("Glow_" + k + "_Bright", c, sb)       # name contains "Glow": dims when the tower is idle
+    make_mat("Hull_Step", (0.36, 0.40, 0.48), 0.6, 0.32)  # lighter upper base step (reads at game size)
 
     # aliens: glossy dark carapace + per-type glow
     make_mat("Alien_Shell", (0.180, 0.050, 0.270), 0.35, 0.22, coat=1.0)
@@ -335,184 +348,157 @@ def scale_group(pivot, s):
         if o.type == 'MESH':
             o.data.transform(m)
 
-def antenna(parent, x, y, z, h, glow, tip=0.05):
-    P("cyl", parent, "Trim", loc=(x, y, z + h / 2), size=(0.024, 0.024, h), segs=6, bevel=0)
-    P("cyl", parent, "Hull_Mid", loc=(x, y, z + 0.015), size=(0.06, 0.06, 0.03), segs=8, bevel=0.004)
-    P("sphere", parent, glow, loc=(x, y, z + h + 0.015), size=(tip, tip, tip), segs=10)
+def antenna(parent, x, y, z, h, bright, tip=0.07):
+    P("cyl", parent, "Trim", loc=(x, y, z + h / 2), size=(0.03, 0.03, h), segs=6, bevel=0)
+    P("cyl", parent, "Hull_Mid", loc=(x, y, z + 0.015), size=(0.07, 0.07, 0.03), segs=8, bevel=0.004)
+    P("sphere", parent, bright, loc=(x, y, z + h + 0.02), size=(tip, tip, tip), segs=12)
 
-def vent(parent, x, y, z, length, n=3, step=0.04, along="x", rotz=0.0):
-    """Grille of n slats lying on a flat surface at height z (slats run along local 'along')."""
+def vent(parent, x, y, z, length, n=3, step=0.045):
     for i in range(n):
-        o = (i - (n - 1) / 2) * step
-        ox, oy = (0, o) if along == "x" else (o, 0)
-        c, s_ = math.cos(rotz), math.sin(rotz)
-        lx, ly = x + ox * c - oy * s_, y + ox * s_ + oy * c
-        size = (length, 0.018, 0.014) if along == "x" else (0.018, length, 0.014)
-        P("box", parent, "Trim", loc=(lx, ly, z), rot=(0, 0, rotz), size=size, bevel=0)
+        P("box", parent, "Trim", loc=(x, y + (i - (n - 1) / 2) * step, z), size=(length, 0.02, 0.014), bevel=0)
 
 # --------------------------------------------------------------------------
 # TOWERS  (each tower = one CPU; identical footprint, different silhouette)
-# v2: stepped two-level hex base with panel lines + vents, detailed turret tops,
-#     larger turrets and thicker barrels for the far isometric camera.
+# v2 (bold pass): tall stepped hex base with a light upper step and a thick bright seam,
+# one strong silhouette per tower (Sentinel wide/boxy, Sniper tall/thin, Finisher big gatling,
+# Guardian big crown), bright saturated glow on seams and antenna tips.
 # --------------------------------------------------------------------------
+BASE_TOP = 0.45
+
 def tower_base(root, key, column_top):
-    accent = "Glow_" + key
+    bright = "Glow_" + key + "_Bright"
     base = E("Base", root, mesh_name="Base_Mesh")
-    # step 1: wide hex plinth (corner radius 0.71 -> stays inside the 1.5 tower slot)
-    P("cyl", base, "Hull_Dark", loc=(0, 0, 0.075), size=(1.42, 1.42, 0.15), segs=6, bevel=0.03)
-    # glow seam between the two steps
-    P("cyl", base, accent, loc=(0, 0, 0.158), size=(1.28, 1.28, 0.024), segs=6, bevel=0)
-    # step 2: narrower hex
-    P("cyl", base, "Hull_Mid", loc=(0, 0, 0.23), size=(1.12, 1.12, 0.12), segs=6, bevel=0.025, taper=(0.93, 0.93))
-    P("cyl", base, "Trim", loc=(0, 0, 0.302), size=(0.96, 0.96, 0.03), segs=6, bevel=0.008)
-    # panel lines on every face of step 1, vents on alternating faces of step 2
-    for i, a, x, y in ring_of(6, 1.0, R(30)):
-        P("box", base, "Trim", loc=(x * 0.617, y * 0.617, 0.075), rot=(0, 0, a), size=(0.014, 0.4, 0.07), bevel=0)
-        P("box", base, "Trim", loc=(x * 0.617, y * 0.617, 0.075), rot=(0, 0, a), size=(0.016, 0.012, 0.13), bevel=0)
-        if i % 2 == 0:
-            for k in range(3):
-                P("box", base, "Trim", loc=(x * 0.478, y * 0.478, 0.2 + k * 0.03), rot=(0, 0, a), size=(0.014, 0.24, 0.014), bevel=0)
-    # bolts on the corners of step 1
-    for i, a, x, y in ring_of(6, 0.62, 0.0):
-        P("cyl", base, "Trim", loc=(x, y, 0.175), size=(0.06, 0.06, 0.02), segs=8, bevel=0.005)
+    # step 1: wide dark hex plinth (corner radius 0.71 -> inside the 1.5 tower slot)
+    P("cyl", base, "Hull_Dark", loc=(0, 0, 0.07), size=(1.42, 1.42, 0.14), segs=6, bevel=0.03)
+    # thick bright seam between the steps (sticks out past the upper step -> a coloured ring from above)
+    P("cyl", base, bright, loc=(0, 0, 0.17), size=(1.36, 1.36, 0.06), segs=6, bevel=0.01)
+    # step 2: taller, lighter hex step
+    P("cyl", base, "Hull_Step", loc=(0, 0, 0.31), size=(1.1, 1.1, 0.22), segs=6, bevel=0.03, taper=(0.9, 0.9))
+    P("cyl", base, "Trim", loc=(0, 0, 0.435), size=(0.94, 0.94, 0.03), segs=6, bevel=0.008)
     # buttresses
-    for i, a, x, y in ring_of(3, 0.34, R(90)):
-        P("box", base, "Hull_Dark", loc=(x, y, 0.317 + 0.16), rot=(0, 0, a),
-          size=(0.34, 0.16, 0.32), taper=(0.35, 0.8), bevel=0.02)
-        P("box", base, accent, loc=(x * 1.02, y * 1.02, 0.44), rot=(0, 0, a),
-          size=(0.2, 0.17, 0.02), bevel=0)
+    for i, a, x, y in ring_of(3, 0.32, R(90)):
+        P("box", base, "Hull_Dark", loc=(x, y, BASE_TOP + 0.13), rot=(0, 0, a),
+          size=(0.3, 0.15, 0.26), taper=(0.35, 0.8), bevel=0.02)
+        P("box", base, bright, loc=(x * 1.04, y * 1.04, BASE_TOP + 0.09), rot=(0, 0, a), size=(0.16, 0.16, 0.025), bevel=0)
     # column
-    h = column_top - 0.317
-    P("cyl", base, "Hull_Mid", loc=(0, 0, 0.317 + h / 2), size=(0.42, 0.42, h), segs=20, bevel=0.02)
+    h = max(0.06, column_top - BASE_TOP)
+    P("cyl", base, "Hull_Mid", loc=(0, 0, BASE_TOP + h / 2), size=(0.42, 0.42, h), segs=20, bevel=0.02)
     P("cyl", base, "Trim", loc=(0, 0, column_top - 0.03), size=(0.5, 0.5, 0.06), segs=20, bevel=0.015)
     return base
 
 def tower_sentinel():
-    k = "Sentinel"; paint = "Paint_" + k; g = "Glow_" + k
+    """FCFS - WIDE and BOXY: a heavy armoured block with widely spaced twin cannons."""
+    k = "Sentinel"; paint = "Paint_" + k; g = "Glow_" + k; gb = g + "_Bright"
     root = E("Tower_Sentinel", mesh_name="Base_Mesh")
     tower_base(root, k, 0.78)
     pv = E("TurretPivot", root, (0, 0, 0.8), mesh_name="Turret")
-    # armoured housing
-    P("box", pv, paint, loc=(0, 0.02, 0.2), size=(0.72, 0.78, 0.4), taper=(0.82, 0.78), bevel=0.045, seg=3)
-    for s in (-1, 1):
-        P("box", pv, "Hull_Dark", loc=(s * 0.39, 0.05, 0.17), size=(0.08, 0.66, 0.3), taper=(0.6, 0.85), bevel=0.02)
-        P("box", pv, g, loc=(s * 0.435, 0.05, 0.17), size=(0.01, 0.4, 0.04), bevel=0)
-    P("box", pv, "Hull_Dark", loc=(0, -0.38, 0.19), size=(0.52, 0.14, 0.3), taper=(0.9, 0.7), bevel=0.03)
-    # twin cannons (thicker)
-    for s in (-1, 1):
-        x = s * 0.14
-        P("cyl", pv, "Hull_Mid", loc=(x, -0.72, 0.19), rot=(R(90), 0, 0), size=(0.14, 0.14, 0.62), segs=16, bevel=0.012)
-        P("cyl", pv, "Trim", loc=(x, -1.0, 0.19), rot=(R(90), 0, 0), size=(0.19, 0.19, 0.13), segs=8, bevel=0.014)
-        P("cyl", pv, g, loc=(x, -0.58, 0.19), rot=(R(90), 0, 0), size=(0.155, 0.155, 0.03), segs=16, bevel=0)
-        P("cyl", pv, g, loc=(x, -1.068, 0.19), rot=(R(90), 0, 0), size=(0.09, 0.09, 0.01), segs=12, bevel=0)
-    # FIFO queue lights on the back (first-come, first-served)
-    for i in range(4):
-        P("box", pv, g if i == 0 else "Glow_CyanDim", loc=(-0.21 + i * 0.14, 0.415, 0.27), size=(0.09, 0.03, 0.07), bevel=0.008)
-    # top: hatch, sensor, panel line, vents, antennas
-    P("cyl", pv, "Hull_Mid", loc=(0, 0.1, 0.42), size=(0.28, 0.28, 0.05), segs=16, bevel=0.012)
-    P("sphere", pv, "Glow_Cyan", loc=(0, -0.24, 0.39), size=(0.11, 0.11, 0.08), segs=16)
-    P("box", pv, "Trim", loc=(0, -0.1, 0.402), size=(0.5, 0.014, 0.012), bevel=0)
-    for s in (-1, 1):
-        vent(pv, s * 0.2, 0.12, 0.404, 0.12, n=3, along="x")
-    antenna(pv, -0.22, 0.27, 0.4, 0.3, g)
-    antenna(pv, 0.22, 0.27, 0.4, 0.18, g, tip=0.04)
-    E("MuzzlePoint", pv, (0, -1.08, 0.19))
+    P("box", pv, paint, loc=(0, 0.04, 0.22), size=(0.94, 0.86, 0.44), taper=(0.93, 0.9), bevel=0.05, seg=3)
+    for s in (-1, 1):   # side armour blocks make the outline wide and square
+        P("box", pv, "Hull_Dark", loc=(s * 0.53, 0.06, 0.2), size=(0.14, 0.76, 0.38), taper=(0.8, 0.9), bevel=0.025)
+        P("box", pv, gb, loc=(s * 0.605, 0.06, 0.22), size=(0.012, 0.5, 0.06), bevel=0)
+    P("box", pv, "Hull_Dark", loc=(0, -0.42, 0.21), size=(0.74, 0.14, 0.32), taper=(0.92, 0.75), bevel=0.03)
+    for s in (-1, 1):   # twin cannons, wide apart
+        x = s * 0.21
+        P("cyl", pv, "Hull_Mid", loc=(x, -0.74, 0.21), rot=(R(90), 0, 0), size=(0.16, 0.16, 0.62), segs=16, bevel=0.012)
+        P("cyl", pv, "Trim", loc=(x, -1.02, 0.21), rot=(R(90), 0, 0), size=(0.21, 0.21, 0.14), segs=8, bevel=0.014)
+        P("cyl", pv, g, loc=(x, -0.6, 0.21), rot=(R(90), 0, 0), size=(0.175, 0.175, 0.035), segs=16, bevel=0)
+        P("cyl", pv, gb, loc=(x, -1.093, 0.21), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.012), segs=12, bevel=0)
+    for i in range(4):  # FIFO queue lights on the back
+        P("box", pv, gb if i == 0 else "Glow_CyanDim", loc=(-0.27 + i * 0.18, 0.47, 0.3), size=(0.12, 0.03, 0.09), bevel=0.008)
+    P("box", pv, "Hull_Mid", loc=(0, 0.1, 0.455), size=(0.4, 0.34, 0.05), bevel=0.012)
+    P("sphere", pv, "Glow_Cyan", loc=(0, -0.26, 0.44), size=(0.13, 0.13, 0.09), segs=16)
+    vent(pv, 0.0, -0.02, 0.442, 0.3)
+    antenna(pv, -0.32, 0.32, 0.44, 0.32, gb)
+    antenna(pv, 0.32, 0.32, 0.44, 0.2, gb, tip=0.06)
+    E("MuzzlePoint", pv, (0, -1.1, 0.21))
     scale_group(pv, 1.12)
     return root
 
 def tower_sniper():
-    k = "Sniper"; paint = "Paint_" + k; g = "Glow_" + k
+    """SJF - TALL and THIN: a needle mast with a slim rail gun on top."""
+    k = "Sniper"; paint = "Paint_" + k; g = "Glow_" + k; gb = g + "_Bright"
     root = E("Tower_Sniper", mesh_name="Base_Mesh")
-    base = tower_base(root, k, 0.5)
-    # tall slim mast
-    P("cyl", base, "Hull_Dark", loc=(0, 0, 0.5 + 0.34), size=(0.2, 0.2, 0.68), segs=12, bevel=0.01, taper=(0.8, 0.8))
-    for z in (0.7, 0.95):
-        P("cyl", base, g, loc=(0, 0, z), size=(0.24, 0.24, 0.025), segs=16, bevel=0)
-    for i, a, x, y in ring_of(3, 0.15, R(90)):
-        P("box", base, "Hull_Mid", loc=(x, y, 0.75), rot=(0, 0, a), size=(0.05, 0.06, 0.55), taper=(0.5, 0.5), bevel=0.01)
-    pv = E("TurretPivot", root, (0, 0, 1.2), mesh_name="Turret")
-    P("cyl", pv, "Trim", loc=(0, 0, -0.01), size=(0.3, 0.3, 0.06), segs=16, bevel=0.01)
-    P("box", pv, paint, loc=(0, 0.05, 0.12), size=(0.36, 0.64, 0.26), taper=(0.75, 0.85), bevel=0.06, seg=3)
-    P("box", pv, "Hull_Dark", loc=(0, 0.4, 0.12), size=(0.3, 0.22, 0.22), taper=(0.85, 0.85), bevel=0.03)
-    # long rail barrel (thicker rails, brighter core)
+    base = tower_base(root, k, BASE_TOP + 0.06)
+    top = 1.42
+    P("cyl", base, "Hull_Dark", loc=(0, 0, (BASE_TOP + top) / 2), size=(0.15, 0.15, top - BASE_TOP), segs=12, bevel=0.01, taper=(0.75, 0.75))
+    for z in (0.72, 1.0, 1.26):
+        P("cyl", base, gb, loc=(0, 0, z), size=(0.2, 0.2, 0.03), segs=16, bevel=0)
+    for i, a, x, y in ring_of(3, 0.14, R(90)):
+        P("box", base, "Hull_Mid", loc=(x, y, 0.8), rot=(0, 0, a), size=(0.045, 0.05, 0.7), taper=(0.4, 0.4), bevel=0.008)
+    pv = E("TurretPivot", root, (0, 0, top), mesh_name="Turret")
+    P("cyl", pv, "Trim", loc=(0, 0, -0.01), size=(0.24, 0.24, 0.06), segs=16, bevel=0.01)
+    P("box", pv, paint, loc=(0, 0.08, 0.11), size=(0.26, 0.6, 0.22), taper=(0.7, 0.85), bevel=0.05, seg=3)
+    P("box", pv, "Hull_Dark", loc=(0, 0.42, 0.11), size=(0.24, 0.2, 0.2), taper=(0.85, 0.85), bevel=0.03)
+    for s in (-1, 1):   # long slim rail
+        P("box", pv, "Hull_Mid", loc=(s * 0.05, -0.86, 0.11), size=(0.045, 1.3, 0.08), bevel=0.01)
+    P("box", pv, gb, loc=(0, -0.86, 0.11), size=(0.045, 1.24, 0.035), bevel=0)
+    P("box", pv, "Trim", loc=(0, -1.5, 0.11), size=(0.18, 0.09, 0.13), bevel=0.015)
+    P("box", pv, "Trim", loc=(0, -0.3, 0.11), size=(0.17, 0.09, 0.13), bevel=0.012)
+    P("cyl", pv, "Trim", loc=(0, -0.1, 0.27), rot=(R(90), 0, 0), size=(0.1, 0.1, 0.34), segs=12, bevel=0.008)
+    P("sphere", pv, gb, loc=(0, -0.27, 0.27), size=(0.08, 0.035, 0.08), segs=12)
     for s in (-1, 1):
-        P("box", pv, "Hull_Mid", loc=(s * 0.06, -0.78, 0.12), size=(0.05, 1.12, 0.09), bevel=0.01)
-    P("box", pv, g, loc=(0, -0.78, 0.12), size=(0.045, 1.05, 0.03), bevel=0)
-    P("box", pv, "Trim", loc=(0, -1.33, 0.12), size=(0.21, 0.1, 0.15), bevel=0.016)
-    P("box", pv, "Trim", loc=(0, -0.3, 0.12), size=(0.2, 0.1, 0.14), bevel=0.012)
-    P("box", pv, "Trim", loc=(0, -0.82, 0.12), size=(0.17, 0.06, 0.12), bevel=0.01)
-    # scope
-    P("cyl", pv, "Trim", loc=(0, -0.12, 0.31), rot=(R(90), 0, 0), size=(0.11, 0.11, 0.36), segs=12, bevel=0.008)
-    P("sphere", pv, g, loc=(0, -0.3, 0.31), size=(0.085, 0.035, 0.085), segs=12)
-    P("box", pv, "Hull_Dark", loc=(0, -0.08, 0.255), size=(0.04, 0.1, 0.06), bevel=0.005)
-    # stabiliser fins
-    for s in (-1, 1):
-        P("box", pv, paint, loc=(s * 0.21, 0.3, 0.14), rot=(0, 0, s * R(-12)), size=(0.04, 0.34, 0.12), taper=(1, 0.5), shift=(0, 0.06), bevel=0.01)
-    # top vents + antenna
-    vent(pv, 0, 0.2, 0.253, 0.16, n=3, along="x")
-    antenna(pv, 0.08, 0.44, 0.23, 0.3, g)
-    E("MuzzlePoint", pv, (0, -1.39, 0.12))
+        P("box", pv, paint, loc=(s * 0.17, 0.32, 0.12), rot=(0, 0, s * R(-12)), size=(0.035, 0.32, 0.11), taper=(1, 0.5), shift=(0, 0.06), bevel=0.01)
+    antenna(pv, 0.07, 0.46, 0.21, 0.12, gb, tip=0.055)
+    E("MuzzlePoint", pv, (0, -1.55, 0.11))
     scale_group(pv, 1.1)
     return root
 
 def tower_finisher():
-    k = "Finisher"; paint = "Paint_" + k; g = "Glow_" + k
+    """SRTF - BIG GATLING: a red-orange ball turret with an oversized rotating barrel cluster."""
+    k = "Finisher"; paint = "Paint_" + k; g = "Glow_" + k; gb = g + "_Bright"
     root = E("Tower_Finisher", mesh_name="Base_Mesh")
     tower_base(root, k, 0.72)
-    # floating gyro rings -> animate (spin) in Unity: preemption = constant switching
-    gy = E("Gyro", root, (0, 0, 0.56), mesh_name="Gyro_Mesh")
-    P("torus", gy, g, size=(1, 1, 1), R=0.4, r=0.022, segs=40, rseg=8)
-    P("torus", gy, "Hull_Mid", rot=(R(20), 0, 0), R=0.47, r=0.018, segs=40, rseg=8)
-    for i, a, x, y in ring_of(4, 0.4):
-        P("sphere", gy, "Hull_Light", loc=(x, y, 0), size=(0.07, 0.07, 0.07), segs=12)
+    gy = E("Gyro", root, (0, 0, 0.6), mesh_name="Gyro_Mesh")      # spins in Unity (preemption)
+    P("torus", gy, gb, size=(1, 1, 1), R=0.42, r=0.03, segs=40, rseg=8)
+    P("torus", gy, "Hull_Mid", rot=(R(20), 0, 0), R=0.49, r=0.02, segs=40, rseg=8)
+    for i, a, x, y in ring_of(4, 0.42):
+        P("sphere", gy, "Hull_Light", loc=(x, y, 0), size=(0.08, 0.08, 0.08), segs=12)
     pv = E("TurretPivot", root, (0, 0, 0.78), mesh_name="Turret")
-    P("sphere", pv, paint, loc=(0, 0.05, 0.2), size=(0.6, 0.64, 0.48), segs=28)
-    P("cyl", pv, "Trim", loc=(0, 0.05, 0.03), size=(0.5, 0.5, 0.07), segs=24, bevel=0.012)
-    P("torus", pv, "Trim", loc=(0, 0.05, 0.28), R=0.27, r=0.012, segs=32, rseg=6)   # panel line
+    P("sphere", pv, paint, loc=(0, 0.08, 0.2), size=(0.58, 0.62, 0.46), segs=28)
+    P("cyl", pv, "Trim", loc=(0, 0.06, 0.03), size=(0.5, 0.5, 0.07), segs=24, bevel=0.012)
     for s in (-1, 1):
-        P("cyl", pv, "Hull_Dark", loc=(s * 0.32, 0.06, 0.2), rot=(0, R(90), 0), size=(0.28, 0.28, 0.14), segs=20, bevel=0.015)
-        P("cyl", pv, g, loc=(s * 0.395, 0.06, 0.2), rot=(0, R(90), 0), size=(0.16, 0.16, 0.015), segs=20, bevel=0)
+        P("cyl", pv, "Hull_Dark", loc=(s * 0.31, 0.08, 0.2), rot=(0, R(90), 0), size=(0.26, 0.26, 0.13), segs=20, bevel=0.015)
+        P("cyl", pv, gb, loc=(s * 0.38, 0.08, 0.2), rot=(0, R(90), 0), size=(0.15, 0.15, 0.015), segs=20, bevel=0)
     for i in range(3):
-        P("box", pv, g, loc=(-0.08 + i * 0.08, 0.16, 0.44), size=(0.035, 0.18, 0.02), bevel=0.004)
+        P("box", pv, gb, loc=(-0.08 + i * 0.08, 0.2, 0.43), size=(0.035, 0.18, 0.02), bevel=0.004)
     for s in (-1, 1):
-        antenna(pv, s * 0.13, 0.3, 0.33, 0.2, g, tip=0.04)
-    # gatling housing + spinning barrel cluster (thicker barrels)
-    P("cyl", pv, "Hull_Dark", loc=(0, -0.28, 0.2), rot=(R(90), 0, 0), size=(0.34, 0.34, 0.2), segs=20, bevel=0.02)
-    sp = E("BarrelSpin", pv, (0, -0.38, 0.2), mesh_name="Barrels")
-    for i, a, x, z in ring_of(6, 0.1):
-        P("cyl", sp, "Hull_Mid", loc=(x, -0.33, z), rot=(R(90), 0, 0), size=(0.075, 0.075, 0.68), segs=10, bevel=0.006)
-    P("cyl", sp, "Trim", loc=(0, -0.2, 0), rot=(R(90), 0, 0), size=(0.32, 0.32, 0.045), segs=20, bevel=0.008)
-    P("cyl", sp, "Trim", loc=(0, -0.6, 0), rot=(R(90), 0, 0), size=(0.31, 0.31, 0.045), segs=20, bevel=0.008)
-    P("cyl", sp, g, loc=(0, -0.64, 0), rot=(R(90), 0, 0), size=(0.08, 0.08, 0.06), segs=12, bevel=0)
-    E("MuzzlePoint", pv, (0, -1.06, 0.2))
-    scale_group(pv, 1.12)
+        antenna(pv, s * 0.13, 0.32, 0.33, 0.2, gb, tip=0.06)
+    # oversized gatling
+    P("cyl", pv, "Hull_Dark", loc=(0, -0.3, 0.2), rot=(R(90), 0, 0), size=(0.46, 0.46, 0.24), segs=24, bevel=0.025)
+    sp = E("BarrelSpin", pv, (0, -0.42, 0.2), mesh_name="Barrels")
+    for i, a, x, z in ring_of(6, 0.135):
+        P("cyl", sp, "Hull_Mid", loc=(x, -0.39, z), rot=(R(90), 0, 0), size=(0.095, 0.095, 0.8), segs=10, bevel=0.007)
+    P("cyl", sp, "Trim", loc=(0, -0.12, 0), rot=(R(90), 0, 0), size=(0.42, 0.42, 0.05), segs=24, bevel=0.01)
+    P("cyl", sp, "Trim", loc=(0, -0.7, 0), rot=(R(90), 0, 0), size=(0.4, 0.4, 0.05), segs=24, bevel=0.01)
+    P("cyl", sp, gb, loc=(0, -0.76, 0), rot=(R(90), 0, 0), size=(0.11, 0.11, 0.07), segs=12, bevel=0)
+    E("MuzzlePoint", pv, (0, -1.22, 0.2))
+    scale_group(pv, 1.1)
     return root
 
 def tower_guardian():
-    k = "Guardian"; paint = "Paint_" + k; g = "Glow_" + k
+    """Priority - BIG CROWN: a gold shield dome under a tall three-fin crown and crystal."""
+    k = "Guardian"; paint = "Paint_" + k; g = "Glow_" + k; gb = g + "_Bright"
     root = E("Tower_Guardian", mesh_name="Base_Mesh")
     base = tower_base(root, k, 0.72)
-    # shield pylons around the base
-    for i, a, x, y in ring_of(4, 0.58, R(45)):
-        P("box", base, "Hull_Light", loc=(x, y, 0.44), rot=(0, 0, a), size=(0.1, 0.22, 0.5), taper=(0.6, 0.5), shift=(-x * 0.12, -y * 0.12), bevel=0.015)
-        P("box", base, g, loc=(x * 1.07, y * 1.07, 0.42), rot=(0, 0, a), size=(0.02, 0.05, 0.3), bevel=0)
+    for i, a, x, y in ring_of(4, 0.56, R(45)):
+        P("box", base, "Hull_Light", loc=(x, y, 0.58), rot=(0, 0, a), size=(0.1, 0.22, 0.44), taper=(0.6, 0.5), shift=(-x * 0.12, -y * 0.12), bevel=0.015)
+        P("box", base, gb, loc=(x * 1.07, y * 1.07, 0.56), rot=(0, 0, a), size=(0.02, 0.05, 0.26), bevel=0)
     pv = E("TurretPivot", root, (0, 0, 0.76), mesh_name="Turret")
     P("torus", pv, "Hull_Dark", loc=(0, 0, 0.05), R=0.36, r=0.06, segs=32, rseg=10)
-    P("sphere", pv, paint, loc=(0, 0, 0.08), size=(0.74, 0.74, 0.62), segs=32)
-    P("torus", pv, g, loc=(0, 0, 0.16), R=0.37, r=0.014, segs=40, rseg=6)
-    P("torus", pv, "Trim", loc=(0, 0, 0.29), R=0.29, r=0.011, segs=36, rseg=6)       # panel line
-    # front shield + beam emitter (bigger)
+    P("sphere", pv, paint, loc=(0, 0, 0.08), size=(0.74, 0.74, 0.6), segs=32)
+    P("torus", pv, gb, loc=(0, 0, 0.16), R=0.37, r=0.02, segs=40, rseg=6)
     P("box", pv, "Hull_Light", loc=(0, -0.37, 0.16), rot=(R(-12), 0, 0), size=(0.58, 0.07, 0.36), taper=(0.75, 1), bevel=0.025)
-    P("box", pv, g, loc=(0, -0.41, 0.2), rot=(R(-12), 0, 0), size=(0.36, 0.01, 0.03), bevel=0)
+    P("box", pv, gb, loc=(0, -0.41, 0.2), rot=(R(-12), 0, 0), size=(0.36, 0.012, 0.035), bevel=0)
     P("cyl", pv, "Hull_Mid", loc=(0, -0.57, 0.24), rot=(R(90), 0, 0), size=(0.2, 0.2, 0.42), segs=16, bevel=0.014)
-    P("cyl", pv, "Trim", loc=(0, -0.6, 0.24), rot=(R(90), 0, 0), size=(0.23, 0.23, 0.05), segs=16, bevel=0.008)
     P("cone", pv, "Trim", loc=(0, -0.82, 0.24), rot=(R(90), 0, 0), size=(0.25, 0.25, 0.13), r2=0.55, segs=16, bevel=0.01)
-    P("sphere", pv, g, loc=(0, -0.87, 0.24), size=(0.12, 0.12, 0.12), segs=16)
-    # crown fins (priority = rank) + a crystal on top
-    for i, a, x, y in ring_of(3, 0.18, R(90)):
-        P("box", pv, paint, loc=(x, y + 0.08, 0.5), rot=(0, 0, a), size=(0.05, 0.12, 0.3), taper=(0.4, 0.3), shift=(x * 0.1, y * 0.1), bevel=0.01)
-    P("gem", pv, "Crystal", loc=(0, 0.08, 0.62), size=(0.12, 0.12, 0.24), smooth=False)
-    antenna(pv, 0.13, 0.27, 0.24, 0.24, g, tip=0.04)
+    P("sphere", pv, gb, loc=(0, -0.87, 0.24), size=(0.12, 0.12, 0.12), segs=16)
+    # big crown: three tall gold fins + a large crystal with a bright halo
+    for i, a, x, y in ring_of(3, 0.2, R(90)):
+        P("box", pv, paint, loc=(x * 1.1, y * 1.1 + 0.08, 0.6), rot=(0, 0, a), size=(0.1, 0.22, 0.56), taper=(0.35, 0.25), shift=(x * 0.18, y * 0.18), bevel=0.012)
+        P("sphere", pv, gb, loc=(x * 1.28, y * 1.28 + 0.08, 0.885), size=(0.065, 0.065, 0.065), segs=10)   # on the fin tip
+    P("cyl", pv, "Trim", loc=(0, 0.08, 0.4), size=(0.3, 0.3, 0.05), segs=16, bevel=0.01)
+    P("gem", pv, "Crystal", loc=(0, 0.08, 0.72), size=(0.22, 0.22, 0.46), smooth=False)
+    P("torus", pv, gb, loc=(0, 0.08, 0.66), R=0.2, r=0.018, segs=32, rseg=6)
     E("MuzzlePoint", pv, (0, -0.93, 0.24))
     scale_group(pv, 1.1)
     return root

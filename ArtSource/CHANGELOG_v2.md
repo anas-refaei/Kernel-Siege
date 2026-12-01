@@ -54,6 +54,31 @@ at 1920×1080) and is cropped without scaling, so it shows the models at 100 % i
   (it is scaled with the turret, so it is still at the barrel tip).
 * No new objects or names in this step.
 
+### Step 1b – Bold readability pass (towers) + Step 3 (Finisher red-orange)
+Judged at the in-game camera size (`_Compare_GameCamera.png`), where small details disappear.
+* **Base steps readable from the game camera**: the upper hex step is taller (0.22) and uses a new
+  lighter material `KS_Hull_Step`; the seam between the steps is thicker (0.06) and uses the new
+  bright glow material, so each base shows a coloured ring. Base top is now 0.45 (was 0.32).
+  The small base panel lines, vents and bolts were dropped (they did not read at game size).
+* **One silhouette per tower**
+  * Sentinel (FCFS): wide, boxy armoured block (0.94 × 0.86) with side armour blocks and twin
+    cannons spaced wider (±0.21).
+  * Sniper (SJF): tall and thin – needle mast with three bright rings, slim body, longer rail.
+    **`TurretPivot` raised from 1.2 to 1.42** (it is still the rotation point; the game code reads
+    its position, it does not assume a height).
+  * Finisher (SRTF): oversized gatling (cluster radius 0.135, barrels 0.095 × 0.8, housing 0.46).
+    `Gyro` moved from 0.56 to 0.60 (spins as before).
+  * Guardian (Priority): big crown – three tall gold fins with bright tips, a larger crystal and a
+    bright halo ring.
+* **Brighter, hue-safe glow**: new materials `KS_Glow_<Tower>_Bright` (seams, antenna tips, gyro,
+  fin tips, rail core). Glow colours are saturated so high emission does not clip to cyan/yellow/
+  white: Sentinel blue, Sniper green, **Finisher red-orange**, Guardian gold/yellow.
+  Rule used: weak colour channel × emission strength ≤ about 0.3.
+* **Finisher paint** changed to a saturated red-orange (`0.92, 0.12, 0.03`, lower metallic so it
+  does not render brown), clearly different from the gold Guardian.
+* All `Bright` materials contain `Glow` in the name, so `TowerView` dims them when the tower is idle.
+* Turrets still scaled about their pivots (×1.10–1.12); `MuzzlePoint` is at each barrel tip.
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model

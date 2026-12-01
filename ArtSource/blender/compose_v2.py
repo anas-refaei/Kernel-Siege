@@ -4,7 +4,7 @@ Run with normal Python (needs Pillow):   python compose_v2.py
 Writes into ArtSource/previews_v2/:
     _Compare_<Model>.png      BEFORE (v1) left | AFTER (v2) right
     _GameCamera.png           v2 lineup through the in-game camera, cropped at 100% (no scaling)
-    _Compare_GameCamera.png   v1 (top) vs v2 (bottom), same crop, 100%
+    _Compare_GameCamera.png   v1 (left) vs v2 (right), same crop, 100%
     _ContactSheet.png         all v2 preview renders
 """
 import glob, os, tempfile
@@ -42,7 +42,7 @@ def compare_models():
 
 def crop_game(img):
     w, h = img.size
-    cw, ch = 1240, 640                      # 100% pixels, centred on the lineup
+    cw, ch = 900, 560                       # 100% pixels, centred on the lineup
     return img.crop(((w - cw) // 2, (h - ch) // 2 - 40, (w + cw) // 2, (h + ch) // 2 - 40))
 
 def compare_game():
@@ -54,10 +54,10 @@ def compare_game():
     g.save(os.path.join(OUT, "_GameCamera.png"))
     if os.path.exists(old):
         a = crop_game(Image.open(old).convert("RGB"))
-        sheet = Image.new("RGB", (a.width, a.height * 2 + 8), BG)
-        sheet.paste(a, (0, 0)); sheet.paste(b, (0, a.height + 8))
+        sheet = Image.new("RGB", (a.width * 2 + 10, a.height), BG)          # side by side, 100% pixels
+        sheet.paste(a, (0, 0)); sheet.paste(b, (a.width + 10, 0))
         label(sheet, "BEFORE (v1) - game camera, 100%", (14, 10), 22)
-        label(sheet, "AFTER (v2) - game camera, 100%", (14, a.height + 18), 22, (110, 230, 255))
+        label(sheet, "AFTER (v2) - game camera, 100%", (a.width + 24, 10), 22, (110, 230, 255))
         sheet.save(os.path.join(OUT, "_Compare_GameCamera.png"))
     print("game camera images")
 
