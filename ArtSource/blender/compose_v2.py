@@ -70,6 +70,28 @@ def compare_game():
         sheet.save(os.path.join(OUT, "_Compare_GameCamera.png"))
     print("game camera images")
 
+def showcases():
+    for first in sorted(glob.glob(os.path.join(RAW, "*__angle1.png"))):
+        name = os.path.basename(first)[:-len("__angle1.png")]
+        second = first.replace("__angle1.png", "__angle2.png")
+        if not os.path.exists(second):
+            continue
+        a, b = Image.open(first).convert("RGB"), Image.open(second).convert("RGB")
+        w, h = a.size
+        sheet = Image.new("RGB", (w * 2 + 12, h + 56), BG)
+        sheet.paste(a, (0, 56)); sheet.paste(b, (w + 12, 56))
+        label(sheet, name + "   front 3/4", (16, 14), 22); label(sheet, "back / other side", (w + 28, 14), 22, (110, 230, 255))
+        sheet.save(os.path.join(OUT, "_Showcase_" + name + ".png"))
+        print("showcase", name)
+    p = os.path.join(RAW, "gametowers__new.png")
+    if os.path.exists(p):
+        im = Image.open(p).convert("RGB"); w, h = im.size
+        cw, ch = 1500, 460
+        crop = im.crop(((w - cw) // 2, (h - ch) // 2 - 60, (w + cw) // 2, (h + ch) // 2 - 60))
+        label(crop, "All towers at the in-game camera angle and zoom (100% pixels)", (14, 10), 20)
+        crop.save(os.path.join(OUT, "_GameCamera_Towers.png"))
+        print("towers game camera")
+
 def contact_sheet():
     files = [f for f in sorted(glob.glob(os.path.join(OUT, "*.png"))) if not os.path.basename(f).startswith("_")]
     if not files:
@@ -86,4 +108,4 @@ def contact_sheet():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    compare_models(); compare_game(); contact_sheet()
+    compare_models(); compare_game(); showcases(); contact_sheet()

@@ -149,6 +149,34 @@ Judged at the in-game camera size (`_Compare_GameCamera.png`), where small detai
   `(1.0, 0.8, 0.0)` (same family as the Swarm, which is the smallest enemy, the Tank one of the
   largest). Enemy accents are now: Swarm yellow, Scout pink, Carrier magenta, Tank yellow, Boss red.
 
+### Step 9 – Round Robin bomber tower `Tower_Carousel` + `FX_Bomb`
+* **Colour**: seam, core, pips and fuse sparks use **warm ivory white** `(1.0, 0.92, 0.78)`.
+  Every chromatic hue was already taken (towers: blue, green, red-orange, gold; UI: cyan;
+  enemies: purple, magenta, pink, yellow, red; teal and lime are too close to cyan and green).
+  No purple anywhere on the tower.
+* **Body**: same stepped hex base family (bright ivory seam), an octagonal drum of white panels with
+  warm wooden slats and light silver rims. `Carousel_Core` = glowing ivory band around the drum.
+  `Pip_1..Pip_5` = five ivory light pips on the front face (time quantum).
+* **Turret** (`TurretPivot`, turns to the target): wooden deck, **4 big bombs in a ring** (the
+  circular ready queue), a stubby mortar at the front, and a small friendly bombardier robot in
+  white/silver armour holding a bomb overhead. Turret scaled ×1.1 about its pivot for readability.
+* **`ThrowArm`**: separate child of `TurretPivot`, pivot at the robot's shoulder (no animation in
+  the FBX). **`MuzzlePoint`** is inside `ThrowArm`, at the centre of the held bomb, so it follows
+  the arm if Unity swings it.
+* Size: height **1.702** (1.957 in the game on the slot), base 1.23 wide – inside the slot.
+* **`FX_Bomb`** (FX folder): round bomb, 0.30 across, dark gunmetal casing, white metal band,
+  silver fuse cap and an ivory glowing spark; origin at the bomb's centre. No explosion/area parts
+  (it hits one enemy for 1 damage per turn).
+* New materials: `KS_Panel_White`, `KS_Wood_Warm`, `KS_Metal_Silver` (partly metallic so it stays
+  bright on the dark board), `KS_Gunmetal`, `KS_Glow_Carousel`, `KS_Glow_Carousel_Bright`,
+  `KS_Glow_Core_Carousel`.
+* Separate objects (cores, pips, crystals) now have their pivot at their own centre, so Unity can
+  pulse or hide one in place (positions unchanged).
+* New preview images: `_GameCamera_Towers.png` (all 5 towers at game size),
+  `_Showcase_Tower_Carousel.png`, `_Showcase_FX_Bomb.png` (two angles each).
+* Not wired into the game: `KernelSiegeArt.cs` has no field for these models yet, and there is no
+  Round Robin scheduler in the C# code (by request, models only).
+
 ## How to switch the game to v2 (swap plan)
 
 **Why it is safe:** Unity identifies every model by the GUID in its `.meta` file. The game's model
@@ -189,5 +217,8 @@ correct settings on their first import from `KernelSiegeModelPostprocessor`.
 | all 4 towers | `KS_Glow_<Tower>_Bright` (seams, tips), `KS_Hull_Step` | Bright glows dim when idle; nothing else needed. |
 
 | Carrier, Tank, Boss | `Crystals/Crystal_1..N` (one object per crystal), `Crystals/CrystalHalo` | The group is shown/hidden as before. A later code change can show exactly `priority` crystals by enabling `Crystal_1..priority`. |
+
+| `Tower_Carousel` (new) | `TurretPivot/ThrowArm/MuzzlePoint`, `Carousel_Core`, `Pip_1..Pip_5` | No – needs a `KernelSiegeArt` field and a Round Robin scheduler. `TowerView` would still find `TurretPivot`/`MuzzlePoint`; swing `ThrowArm` on fire; switch pips off one per turn of the quantum. |
+| `FX_Bomb` (new) | – | No – can replace `FX_Bolt` for the Carousel in `KernelSiegeBoard` (it already flies a prefab from muzzle to target). |
 
 *(more rows are added as the steps are completed)*

@@ -132,6 +132,7 @@ def reset_scene():
         "Sniper":   ((0.00, 1.00, 0.04), 3.0, 5.0),   # -> green       (not mint)
         "Finisher": ((1.00, 0.05, 0.00), 3.5, 5.0),   # -> red-orange  (not yellow)
         "Guardian": ((1.00, 0.50, 0.00), 2.2, 3.2),   # -> gold/yellow
+        "Carousel": ((1.00, 0.92, 0.78), 3.0, 4.0),   # -> warm ivory white (step 9; the only free colour)
     }
     for k, (c, metal) in TOWER_PAINT.items():
         make_mat("Paint_" + k, c, metal, 0.30, coat=0.6)
@@ -140,6 +141,11 @@ def reset_scene():
         glow("Glow_" + k + "_Bright", c, sb)       # name contains "Glow": dims when the tower is idle
         glow("Glow_Core_" + k, c, sb)              # <Tower>_Core (step 2); "Glow" -> dimmed when idle
     make_mat("Hull_Step", (0.36, 0.40, 0.48), 0.6, 0.32)  # lighter upper base step (reads at game size)
+    # step 9: Carousel / bomb materials (no purple)
+    make_mat("Panel_White",  (0.86, 0.87, 0.90), 0.15, 0.32, coat=0.4)
+    make_mat("Wood_Warm",    (0.50, 0.28, 0.12), 0.00, 0.65)
+    make_mat("Metal_Silver", (0.86, 0.88, 0.92), 0.35, 0.26, coat=0.5)   # partly metallic: stays bright on the dark board
+    make_mat("Gunmetal",     (0.10, 0.11, 0.13), 0.90, 0.30)
 
     # aliens: glossy dark carapace + per-type glow
     make_mat("Alien_Shell", (0.180, 0.050, 0.270), 0.35, 0.22, coat=1.0)
@@ -329,6 +335,14 @@ def finalize(root):
         j = bpy.context.view_layer.objects.active
         j.name = JOIN_NAMES.get(emp, emp.name + "_Mesh")
         j.data.name = j.name
+    # v2: separate objects (cores, pips, crystals) get their pivot at their own centre, so Unity can
+    # pulse/scale/hide one in place. The geometry does not move.
+    for o in descendants(root):
+        if o.type == 'MESH' and o in NO_JOIN and len(o.data.vertices):
+            vs = [v.co for v in o.data.vertices]
+            c = Vector((sum(v.x for v in vs), sum(v.y for v in vs), sum(v.z for v in vs))) / len(vs)
+            o.data.transform(Matrix.Translation(-c))
+            o.location = o.location + c
     # Turn the finished model 180 deg so its front (modelled at -Y) ends up at +Y,
     # which Unity imports as +Z (forward). Baked into vertices/locations: no node rotations.
     flip = Matrix.Rotation(math.pi, 4, 'Z')
@@ -512,6 +526,90 @@ def tower_guardian():
     P("torus", pv, gb, loc=(0, 0.08, 0.66), R=0.2, r=0.018, segs=32, rseg=6)
     E("MuzzlePoint", pv, (0, -0.93, 0.24))
     scale_group(pv, 1.1)
+    return root
+
+def bomb(parent, loc, d, spark=True):
+    """Round bomb: dark gunmetal casing, white metal band, fuse cap and a glowing ivory spark."""
+    x, y, z = loc
+    P("sphere", parent, "Gunmetal", loc=loc, size=(d, d, d), segs=20)
+    P("torus", parent, "Metal_Silver", loc=loc, R=d * 0.5, r=d * 0.065, segs=28, rseg=6)
+    P("cyl", parent, "Metal_Silver", loc=(x, y, z + d * 0.5), size=(d * 0.3, d * 0.3, d * 0.16), segs=10, bevel=0.004)
+    if spark:
+        P("ico", parent, "Glow_Carousel_Bright", loc=(x, y, z + d * 0.5 + d * 0.17), size=(d * 0.24, d * 0.24, d * 0.24), subd=1, smooth=False)
+
+def tower_carousel():
+    """Round Robin - THE BOMBER: a squat white-and-wood carousel drum on the shared stepped base,
+    a ring of big bombs on a turning deck (the circular ready queue), five quantum pips and a small
+    bombardier robot throwing a bomb. Seam/core colour: warm ivory (no other tower, enemy or UI uses it)."""
+    k = "Carousel"; g = "Glow_" + k; gb = g + "_Bright"
+    root = E("Tower_Carousel", mesh_name="Base_Mesh")
+    base = tower_base(root, k, BASE_TOP + 0.06)
+    oct_ = (0, 0, R(22.5))                      # octagon with one face pointing to the front
+    # drum: white panels, silver rims, warm wooden slats
+    P("cyl", base, "Panel_White", loc=(0, 0, 0.62), rot=oct_, size=(0.92, 0.92, 0.28), segs=8, bevel=0.025)
+    P("cyl", base, "Metal_Silver", loc=(0, 0, 0.495), rot=oct_, size=(0.99, 0.99, 0.05), segs=8, bevel=0.01)
+    P("cyl", base, "Metal_Silver", loc=(0, 0, 0.765), rot=oct_, size=(0.99, 0.99, 0.05), segs=8, bevel=0.01)
+    apothem = 0.46 * math.cos(R(22.5))
+    for i, a, x, y in ring_of(8, 1.0, 0.0):
+        if abs(a - R(270)) < 0.01:             # front face: pip panel instead of slats
+            continue
+        for o in (-0.085, 0.0, 0.085):
+            tx, ty = -math.sin(a) * o, math.cos(a) * o
+            P("box", base, "Wood_Warm", loc=(x * (apothem + 0.012) + tx, y * (apothem + 0.012) + ty, 0.675), rot=(0, 0, a),
+              size=(0.024, 0.07, 0.15), bevel=0.004)
+    # glowing core band around the drum (visible from every side)
+    P("cyl", base, "Glow_Core_" + k, loc=(0, 0, 0.555), rot=oct_, size=(0.955, 0.955, 0.05), segs=8, bevel=0.006,
+      name="Carousel_Core", join=False)
+    # time-quantum pips on the front face
+    P("box", base, "Trim", loc=(0, -(apothem + 0.008), 0.675), size=(0.32, 0.02, 0.11), bevel=0.01)
+    for i in range(5):
+        P("sphere", base, gb, loc=(-0.12 + i * 0.06, -(apothem + 0.025), 0.675), size=(0.045, 0.03, 0.045), segs=10,
+          name="Pip_%d" % (i + 1), join=False)
+
+    pv = E("TurretPivot", root, (0, 0, 0.795), mesh_name="Turret")
+    P("cyl", pv, "Metal_Silver", loc=(0, 0, 0.03), size=(0.86, 0.86, 0.06), segs=32, bevel=0.012)
+    P("cyl", pv, "Wood_Warm", loc=(0, 0, 0.068), size=(0.78, 0.78, 0.02), segs=32, bevel=0.004)      # wooden deck
+    # bomb rack: 4 big bombs in a ring (the circular ready queue)
+    for i, a, x, y in ring_of(4, 0.29, R(45)):
+        P("torus", pv, "Metal_Silver", loc=(x, y, 0.09), R=0.085, r=0.016, segs=20, rseg=6)
+        bomb(pv, (x, y, 0.175), 0.19, spark=False)
+    # stubby mortar at the front (the launcher)
+    P("box", pv, "Trim", loc=(0, -0.28, 0.11), size=(0.16, 0.14, 0.08), bevel=0.015)
+    P("cyl", pv, "Gunmetal", loc=(0, -0.3, 0.2), rot=(R(50), 0, 0), size=(0.17, 0.17, 0.26), segs=16, bevel=0.012)
+    P("cyl", pv, "Metal_Silver", loc=(0, -0.4, 0.284), rot=(R(50), 0, 0), size=(0.2, 0.2, 0.04), segs=16, bevel=0.006)
+    # the bombardier: a small stocky robot in white/silver armour, facing the front (-Y)
+    bx, by = 0.0, 0.05
+    for s in (-1, 1):
+        P("box", pv, "Gunmetal", loc=(bx + s * 0.05, by - 0.01, 0.095), size=(0.065, 0.09, 0.05), bevel=0.012)
+        P("cyl", pv, "Panel_White", loc=(bx + s * 0.05, by, 0.16), size=(0.065, 0.065, 0.12), segs=10, bevel=0.006)
+    P("box", pv, "Panel_White", loc=(bx, by, 0.3), size=(0.22, 0.16, 0.19), taper=(0.88, 0.85), bevel=0.035, seg=3)
+    P("box", pv, "Metal_Silver", loc=(bx, by, 0.215), size=(0.225, 0.165, 0.035), bevel=0.008)
+    P("box", pv, gb, loc=(bx, by - 0.082, 0.32), size=(0.06, 0.012, 0.04), bevel=0)               # chest light
+    P("box", pv, "Wood_Warm", loc=(bx, by + 0.1, 0.31), size=(0.14, 0.05, 0.14), bevel=0.012)     # backpack
+    P("sphere", pv, "Panel_White", loc=(bx, by, 0.46), size=(0.17, 0.16, 0.15), segs=18)          # head
+    P("box", pv, gb, loc=(bx, by - 0.072, 0.465), size=(0.11, 0.025, 0.035), bevel=0.006)         # visor
+    for s in (-1, 1):
+        P("sphere", pv, "Metal_Silver", loc=(bx + s * 0.085, by, 0.47), size=(0.04, 0.04, 0.04), segs=8)
+    # left arm resting forward
+    P("sphere", pv, "Metal_Silver", loc=(bx - 0.13, by, 0.36), size=(0.08, 0.08, 0.08), segs=10)
+    P("cyl", pv, "Panel_White", loc=(bx - 0.15, by - 0.04, 0.29), rot=(R(-25), R(-10), 0), size=(0.055, 0.055, 0.15), segs=8, bevel=0.005)
+    P("sphere", pv, "Panel_White", loc=(bx - 0.16, by - 0.08, 0.22), size=(0.06, 0.06, 0.06), segs=8)
+    # throwing arm: separate child with its pivot at the right shoulder; holds a bomb overhead
+    arm = E("ThrowArm", pv, (bx + 0.13, by, 0.36), mesh_name="ThrowArm_Mesh")
+    P("sphere", arm, "Metal_Silver", size=(0.085, 0.085, 0.085), segs=10)                         # shoulder pad
+    for a_, b_, w in ((Vector((0, 0, 0)), Vector((0.02, 0.04, 0.13)), 0.055), (Vector((0.02, 0.04, 0.13)), Vector((0.0, 0.07, 0.24)), 0.05)):
+        d = b_ - a_
+        P("cyl", arm, "Panel_White", loc=(a_ + b_) / 2, rot=d.to_track_quat('Z', 'Y').to_euler(), size=(w, w, d.length), segs=8, bevel=0.004)
+    P("sphere", arm, "Panel_White", loc=(0.0, 0.07, 0.25), size=(0.06, 0.06, 0.06), segs=8)       # hand
+    bomb(arm, (0.0, 0.07, 0.33), 0.17)
+    E("MuzzlePoint", arm, (0.0, 0.07, 0.33))                                                       # the bomb in his hand
+    scale_group(pv, 1.1)          # bigger crew, bombs and mortar for the game camera (height stays <= 1.745)
+    return root
+
+def fx_bomb():
+    """Carousel projectile: a big round gunmetal bomb, white band, ivory fuse spark. Hits ONE enemy, no splash."""
+    root = E("FX_Bomb", mesh_name="Bomb_Mesh")
+    bomb(root, (0, 0, 0), 0.3)
     return root
 
 # --------------------------------------------------------------------------
@@ -778,6 +876,7 @@ ASSETS = [
     ("Tower_Sniper",   tower_sniper,   "Towers"),
     ("Tower_Finisher", tower_finisher, "Towers"),
     ("Tower_Guardian", tower_guardian, "Towers"),
+    ("Tower_Carousel", tower_carousel, "Towers"),
     ("Enemy_Scout",    enemy_scout,    "Enemies"),
     ("Enemy_Swarm",    enemy_swarm,    "Enemies"),
     ("Enemy_Carrier",  enemy_carrier,  "Enemies"),
@@ -793,6 +892,7 @@ ASSETS = [
     ("Crystal",        item_crystal,   "Items"),
     ("FX_Bolt",        fx_bolt,        "FX"),
     ("FX_RangeRing",   fx_range_ring,  "FX"),
+    ("FX_Bomb",        fx_bomb,        "FX"),
 ]
 if ONLY:
     ASSETS = [a for a in ASSETS if ONLY.lower() in a[0].lower()]

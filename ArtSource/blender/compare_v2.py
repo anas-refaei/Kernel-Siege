@@ -29,6 +29,8 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MODELS = argv[argv.index("--models") + 1].split(",") if "--models" in argv else None
 DO_GAME = "--no-game" not in argv
 CELLS = argv[argv.index("--cells") + 1] if "--cells" in argv else None      # a versions/<name> folder
+ANGLES = argv[argv.index("--angles") + 1].split(",") if "--angles" in argv else None   # new models, 2 views each
+TOWERS_GAME = "--towers-game" in argv                                     # towers-only game-camera lineup
 if "--old" in argv: OLD = os.path.abspath(argv[argv.index("--old") + 1])     # default: Assets/Art/Models (v1)
 if "--new" in argv: NEW = os.path.abspath(argv[argv.index("--new") + 1])     # default: ArtSource/exports_v2
 
@@ -187,7 +189,7 @@ def game_ortho_size(path_length=14, W=1920, H=1080):
 LINEUP_TOWERS = ["Tower_Sentinel", "Tower_Sniper", "Tower_Finisher", "Tower_Guardian", "Tower_Carousel"]
 LINEUP_ENEMIES = ["Enemy_Swarm", "Enemy_Scout", "Enemy_Carrier", "Enemy_Tank", "Enemy_Boss"]
 
-def game_lineup(root, out):
+def game_lineup(root, out, towers_only=False):
     sc, cam = reset(game=True)
     size = game_ortho_size()
     floor(0.0, (0.03, 0.045, 0.075))
@@ -195,9 +197,9 @@ def game_lineup(root, out):
     objs = []
     towers = [n for n in LINEUP_TOWERS if fbx(root, n)]
     for i, n in enumerate(towers):
-        ux = (i - (len(towers) - 1) / 2) * 2.3
-        objs += import_model(fbx(root, n), unity_to_blender(Vector((ux, 0.26, 0.6))), yaw)
-    enemies = [n for n in LINEUP_ENEMIES if fbx(root, n)]
+        ux = (i - (len(towers) - 1) / 2) * (1.9 if towers_only else 2.3)
+        objs += import_model(fbx(root, n), unity_to_blender(Vector((ux, 0.26, 0.6 if not towers_only else 0.0))), yaw)
+    enemies = [] if towers_only else [n for n in LINEUP_ENEMIES if fbx(root, n)]
     xs = [-3.2, -2.2, -1.0, 0.5, 2.6]
     for i, n in enumerate(enemies):
         objs += import_model(fbx(root, n), unity_to_blender(Vector((xs[i], 0.04, -2.0))), R(115))
@@ -205,7 +207,7 @@ def game_lineup(root, out):
     f = unity_to_blender(unity_forward(48, -32)); u = unity_to_blender(unity_forward(48, -32, (0, 1, 0)))
     x = unity_to_blender(unity_forward(48, -32, (1, 0, 0))); z = -f
     rot = Matrix((x, u, z)).transposed()
-    center = unity_to_blender(Vector((0, 0.5, -0.6)))
+    center = unity_to_blender(Vector((0, 0.8, 0.0) if towers_only else (0, 0.5, -0.6)))
     cam.matrix_world = Matrix.Translation(center - f * 60) @ rot.to_4x4()
     cam.data.ortho_scale = 2 * size * (1920 / 1080)
     render(out, 1920, 1080)
@@ -239,9 +241,32 @@ def render_cells(folder):
             render(out, CELL_PX, CELL_PX)
             print("[CMP] cell", name)
 
+def render_angles(name):
+    p = fbx(NEW, name)
+    if not p:
+        print("[CMP] no new model", name); return
+    for k, view in enumerate([Vector((0.85, 1.15, 0.85)), Vector((-1.15, -0.55, 0.8))]):
+        sc, cam = reset()
+        objs = import_model(p)
+        lo, hi = bounds(objs)
+        floor(min(0.0, lo.z) - 0.002)
+        center = (lo + hi) / 2; span = max(hi - lo); view = view.normalized()
+        cam.location = center + view * (span * 4 + 5)
+        cam.rotation_euler = (-view).to_track_quat('-Z', 'Y').to_euler()
+        cam.data.ortho_scale = span * 1.45 + 0.05
+        render(os.path.join(RAW, "%s__angle%d.png" % (name, k + 1)), 720, 720)
+    print("[CMP] angles", name)
+
 def main():
     if CELLS:
         render_cells(CELLS); return
+    if ANGLES or TOWERS_GAME:
+        os.makedirs(RAW, exist_ok=True)
+        for n in ANGLES or []:
+            render_angles(n)
+        if TOWERS_GAME:
+            game_lineup(NEW, os.path.join(RAW, "gametowers__new.png"), towers_only=True)
+        return
     os.makedirs(RAW, exist_ok=True)
     with open(os.path.join(RAW, "_labels.txt"), "w", encoding="utf-8") as fh:
         fh.write(label_for(OLD) + chr(10) + label_for(NEW) + chr(10))
