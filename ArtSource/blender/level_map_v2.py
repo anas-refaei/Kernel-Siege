@@ -319,10 +319,36 @@ def do_json():
         json.dump(data, fh, indent=1)
     print("[L2] wrote", JSON_PATH, "road", len(tiles), "clearance", clear, "close size %.2f (%.0f%%) overview %.2f" % (size_close, cov * 100, size_over))
 
+# M5b: enemies whose ring colour matches the nearby tower's pad (the case that used to clash)
+RING_CHECK = [(7, "Enemy_Boss", 4),       # E7 yellow  - next to the Guardian (gold) on spot 3
+              (1, "Enemy_Scout", 1),      # E1 blue    - Sentinel (blue) on spot 1
+              (3, "Enemy_Tank", 13),      # E3 red     - Finisher (red-orange) on spot 2
+              (4, "Enemy_Swarm", 12),     # E4 orange  - Finisher
+              (15, "Enemy_Carrier", 8),   # E15 red    - Finisher
+              (2, "Enemy_Carrier", 19),   # E2 green   - Sniper (green) on spot 5
+              (12, "Enemy_Swarm", 20),    # E12 green  - Sniper
+              (14, "Enemy_Scout", 39)]    # E14 blue   - Sentinel on spot 7
+
+def do_rings():
+    keep = lm.PREVIEW_ENEMIES
+    lm.PREVIEW_ENEMIES = RING_CHECK
+    info = level_info()
+    items, _, _ = background_items(info)
+    size, centre, cov = close_camera()
+    render_level(size, centre, items, "l2b_rings")
+    tiles, dirs, *_ = lm.road_data()
+    pix = {}
+    for eid, kind, tile in RING_CHECK:
+        pix["%s_%d" % (kind, eid)] = lm.to_pixel(Vector((lm.ROAD[tile][0], 0.3, lm.ROAD[tile][1])), centre, size)
+    with open(os.path.join(RAW, "l2b_rings.json"), "w") as fh:
+        json.dump(pix, fh)
+    lm.PREVIEW_ENEMIES = keep
+    print("[L2] ring check rendered", pix["Enemy_Boss_7"])
+
 def main():
     os.makedirs(RAW, exist_ok=True)
     for flag, fn in (("--json", do_json), ("--sizes", do_sizes), ("--pads", do_pads), ("--close", do_close), ("--overview", do_overview),
-                     ("--top", do_top), ("--occlusion", do_occlusion)):
+                     ("--top", do_top), ("--occlusion", do_occlusion), ("--rings", do_rings)):
         if flag in cm.argv:
             lm.TEMPLATES.clear(); lm.ROLE.clear()
             fn()

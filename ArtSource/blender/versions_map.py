@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import versions_v2 as vv                     # read-only reuse
 
-MAP_SUBS = ["Rocks", "Road", "Ground", "Background", "Levels"]
+MAP_SUBS = ["Rocks", "Road", "Ground", "Background", "FX", "Structures", "Levels"]
 ALL_SUBS = vv.SUBS + MAP_SUBS
 
 def save(name, commit=None):

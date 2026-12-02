@@ -2,14 +2,14 @@
 
 ## MAP ART
 
-**Status: finished (tag `art-map-final`), extended by M5 (tag `art-map-m5`, waiting for review).** Branch `map-art` (based on `art-final`, not pushed). Art only –
+**Status: finished (tag `art-map-final`), extended by M5/M5b (tags `art-map-m5`, `art-map-m5b`).** Branch `map-art` (based on `art-final`, not pushed). Art only –
 nothing was copied into `Assets/`, no C# was changed, the original/v2 scripts and `exports_v2` were not modified.
 Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Background/`, the level data
 `ArtSource/maps/level1_power_on.json`, and preview images in `ArtSource/previews_map/`.
 
 **Versions and tags** (each step: one commit, a local lightweight tag, a snapshot folder `ArtSource/versions/<name>/`
 – git-ignored, re-create with `python versions_map.py save <name> --commit <tag>` – and a column in
-`versions/_ChooseSheet.png`, now 54 models × 19 versions)
+`versions/_ChooseSheet.png`, now 57 models × 20 versions)
 
 | Step | Version folder | Tag | Commit | Content |
 |---|---|---|---|---|
@@ -21,7 +21,8 @@ Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Bac
 | M3b | `map_m3b_sky` | `art-map-m3b` | `b39e5d8` | soft flat cloud banks, calmer layout (fewer banks, 4 dim streaks), navy `Fog_Vignette.png` over the far background |
 | M4 | `map_m4_level1` | `art-map-m4` | `ad10a6b` | Level 1 "Power On": 16 × 10 island, 36-tile road, 7 platform spots, `maps/level1_power_on.json`, 4 renders + size report |
 | final | – | `art-map-final` | `c5a1fee` | this section: models + anchors, JSON format, checklist, C# work list |
-| M5 | `map_m5_platforms` | `art-map-m5` | (tag) | wide platforms with a tintable `PadGlow` pad; Level 1 v2 (20 × 12, 46-tile road) with a closer pan camera + overview; `maps/level1_power_on_v2.json` |
+| M5 | `map_m5_platforms` | `art-map-m5` | `d941241` | wide platforms with a tintable `PadGlow` pad; Level 1 v2 (20 × 12, 46-tile road) with a closer pan camera + overview; `maps/level1_power_on_v2.json` |
+| M5b | `map_m5b_rings` | `art-map-m5b` | (tag) | dashed enemy rings (`FX/FX_EnemyRing`, `_Tank`, `_Boss`) so they never look like the tower pads |
 
 **All map models** (FBX, 1 unit = 1 Unity unit, front = Unity +Z, node rotations 0, same export settings as v2)
 
@@ -30,6 +31,7 @@ Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Bac
 | `Rocks/` | `Rock_Pillar`, `Rock_Cluster`, `Rock_Mesa` (M1 platforms); `Rock_Broken`, `Rock_Pebbles` (decoration); **M5:** `Platform_Pillar`, `Platform_Cluster`, `Platform_Mesa` | ground; M1 platforms have `SlotAnchor` (Pillar 0.562, Cluster 0.712, Mesa 0.512) = TowerSlot origin; M5 platforms have `BuildAnchor` on the pad (0.56 / 0.78 / 0.51) = tower origin, and the child `PadGlow` |
 | `Road/` | `PathTile_Straight`, `PathTile_Corner_L/R`, `PathTile_Merge_L/R` | tile centre, top at 0 (place at `TileY` 0.04); in/out sides below |
 | `Ground/` | `GroundTile_A/B/C` (2 × 2), `IslandEdge_Straight`, `IslandEdge_Straight_B`, `IslandEdge_Corner` | ground tile centre, top 0; edges: on the edge line / corner point at ground level |
+| `FX/` (M5b) | `FX_EnemyRing`, `FX_EnemyRing_Tank`, `FX_EnemyRing_Boss` – dashed replacements of the v2 rings (same names) | ground centre, flat |
 | `Background/` | `Cloud_Large/Medium/Small`, `FX_DataMote`, `FX_DataStreak`, `BG_FarIsland`, `BG_ServerSpire`; textures `Sky_DataNight.png`, `Sky_DataNight_Panorama.png`, `Fog_Vignette.png`, `Fog_Vignette_Playback.png` | clouds/mote: centre; streak: head (front = +Z); far island: top centre; spire: foot |
 
 Reused unchanged from `exports_v2/World/`: `SpawnPortal`, `DataVault`, `TowerSlot` (`BuildAnchor` +0.255), plus towers,
@@ -196,6 +198,7 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 * Level 1: corners turn the right way with the `dir_in` rule; enemies (≈ 29–41 px) stay readable, with zoom.
 * Fog overlay sits under the island (not over it) and lines up with the Playback focus.
 * Imported map FBX get the usual `KernelSiegeModelPostprocessor` settings (bake axis conversion).
+* M5b: the dashed rings stay readable with bloom (dashes do not blur into a solid circle at 60 px).
 * M5: `PadGlow` is its own renderer and the tint reaches it (and not the rock); tinted pads stay below the
   road arrows in brightness with bloom.
 
@@ -237,6 +240,20 @@ the M4 level and its JSON are kept unchanged)
 * Top-down: `_Level1v2_TopDown.png` (grid, coordinates, road order 0–45, spots, gate/vault).
 * JSON v2 (`"format": "kernel-siege-level/2"`): like v1, plus `platforms[].build_anchor_y` (instead of
   slot anchors), `pad_tint`, and `camera.start` / `camera.overview` / `camera.zoom_limits` / `camera.pan_clamp`.
+
+**M5b – dashed enemy rings** (`exports_map/FX/`; the v2 rings in `exports_v2/FX/` are untouched)
+* Problem: rings use the Gantt palette, pads the tower colours – e.g. the Boss's yellow ring (E7) looked like
+  the Guardian's gold pad. Fix by **style**, not colour: rings are now **thin, round and made of separate
+  dashes**, pads stay **thick, solid hexagons**.
+* `FX_EnemyRing` (0.26, 8 dashes), `FX_EnemyRing_Tank` (0.90, 18), `FX_EnemyRing_Boss` (1.50, 28); band 0.026,
+  0.012 high, origin at the ground centre. Same names, mesh names (`EnemyRing_Mesh`, …) and the same neutral
+  `KS_EnemyRing` material as v2, so the tint code planned for v2 works unchanged; the 0.26 ring still fits
+  three enemies per tile (0.27 apart).
+* Renders: `_Rings_Dashed_Close.png` (Level 1 v2 closer camera; enemies beside towers of the same colour:
+  yellow Boss / Guardian, blue Scouts / Sentinels, red Tank + Carrier and orange Swarm / Finisher, green
+  Carrier + Swarm / Sniper), `_Rings_Dashed_Zoom.png` (2× on the Boss beside the Guardian).
+* Swap: copy `exports_map/FX/FX_EnemyRing*.fbx` over `Assets/Art/Models/FX/` instead of the v2 ones (keep the
+  `.meta`), no code change.
 
 **Level JSON format** (`ArtSource/maps/level1_power_on.json`, `"format": "kernel-siege-level/1"`)
 

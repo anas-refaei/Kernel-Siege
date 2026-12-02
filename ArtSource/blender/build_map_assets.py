@@ -526,6 +526,19 @@ def platform_mesa():
     pad(root, h, 1.25)
     return root
 
+# --------------------------------------------------------------------------- M5b dashed enemy rings
+def dashed_ring(name, mesh_name, outer, n, width=0.026, fill=0.55):
+    """A thin ring of n separate dashes (round, unlike the solid hex pads) in the neutral KS_EnemyRing
+    material (white + white emission, tinted per enemy in Unity). Same names and diameters as the v2
+    rings (0.26 / 0.90 / 1.50), origin at the ground centre, flat."""
+    root = E(name, mesh_name=mesh_name)
+    r = outer / 2 - width / 2
+    step = 2 * math.pi / n
+    for i in range(n):
+        a0 = i * step + step * (1 - fill) / 2
+        arc_band(root, "EnemyRing", 0, 0, r - width / 2, r + width / 2, a0, a0 + step * fill, 0.004, 0.012, segs=3)
+    return root
+
 # --------------------------------------------------------------------------- M3 data sky
 CLOUD_MATS = ("Cloud_Body", "Cloud_Top", "Cloud_Rim")
 
@@ -689,6 +702,10 @@ MAP_ASSETS = [
     ("Platform_Pillar",  platform_pillar,  "Rocks"),
     ("Platform_Cluster", platform_cluster, "Rocks"),
     ("Platform_Mesa",    platform_mesa,    "Rocks"),
+    # M5b: dashed rings (replace the v2 solid rings by name; the v2 files are not touched)
+    ("FX_EnemyRing",      lambda: dashed_ring("FX_EnemyRing", "EnemyRing_Mesh", 0.26, 8, width=0.026, fill=0.5), "FX"),
+    ("FX_EnemyRing_Tank", lambda: dashed_ring("FX_EnemyRing_Tank", "EnemyRing_Tank_Mesh", 0.90, 18), "FX"),
+    ("FX_EnemyRing_Boss", lambda: dashed_ring("FX_EnemyRing_Boss", "EnemyRing_Boss_Mesh", 1.50, 28), "FX"),
     # M3
     ("Cloud_Large",    lambda: cloud_bank("Cloud_Large", 12.0, 6.0, 1.1, 9, 3),  "Background"),   # M3b banks
     ("Cloud_Medium",   lambda: cloud_bank("Cloud_Medium", 7.0, 4.0, 0.8, 6, 7),  "Background"),

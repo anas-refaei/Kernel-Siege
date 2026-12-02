@@ -223,6 +223,25 @@ def level1_v2(fog):
             c = b.convert("RGB"); label(c, title, (16, 12), 20); label(c, sub, (16, 40), 15, (150, 160, 175))
             save(c, out)
 
+def rings_m5b():
+    """M5b: dashed rings next to towers of the same colour (close camera) + a 2x zoom on the Boss/Guardian pair."""
+    import json
+    far, near, pj = (os.path.join(RAW, "l2b_rings_" + k) for k in ("far.png", "near.png", "") )
+    pj = os.path.join(RAW, "l2b_rings.json")
+    fogp = os.path.join(HERE, "..", "exports_map", "Background", "Fog_Vignette_Playback.png")
+    if not (os.path.exists(far) and os.path.exists(near) and os.path.exists(pj)):
+        return
+    g = stack(far, fogp, near)
+    pix = json.load(open(pj))
+    bx, by = pix["Enemy_Boss_7"]
+    x0 = int(min(max(bx - 300, 0), g.width - 600)); y0 = int(min(max(by - 150, 0), g.height - 380))
+    z = g.crop((x0, y0, x0 + 600, y0 + 380)).resize((1200, 760), Image.LANCZOS)
+    label(z, "2x zoom: Boss (E7 yellow, dashed round ring) beside the Guardian (gold, solid hex pad)", (14, 10), 18)
+    save(z, "_Rings_Dashed_Zoom.png")
+    label(g, "M5b dashed enemy rings at the closer camera - enemies next to towers of the same colour", (16, 12), 20)
+    label(g, "rings: thin, round, separate dashes (FX_EnemyRing 8 / _Tank 18 / _Boss 28 dashes)  -  pads: thick solid hexagons", (16, 40), 15, (150, 160, 175))
+    save(g, "_Rings_Dashed_Close.png")
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(RAW, "rocks_game.png")
@@ -282,6 +301,7 @@ def main():
             save(c, out)
     level1(fog)
     level1_v2(fog)
+    rings_m5b()
     tops = [os.path.join(RAW, "top_" + d[0] + ".png") for d in ROAD_DOC]
     if all(os.path.exists(t) for t in tops):
         cw, head, foot = 420, 70, 92
