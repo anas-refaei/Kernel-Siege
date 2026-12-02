@@ -242,6 +242,86 @@ def rings_m5b():
     label(g, "rings: thin, round, separate dashes (FX_EnemyRing 8 / _Tank 18 / _Boss 28 dashes)  -  pads: thick solid hexagons", (16, 40), 15, (150, 160, 175))
     save(g, "_Rings_Dashed_Close.png")
 
+def level2():
+    """M6 compositions from level_map_l2.py's raw renders and ArtSource/maps/level2_kernel_core.json."""
+    import json
+    jp = os.path.join(HERE, "..", "maps", "level2_kernel_core.json")
+    if not os.path.exists(jp):
+        return
+    L = json.load(open(jp, encoding="utf-8"))
+    fogp = os.path.join(HERE, "..", "exports_map", "Background", "Fog_Vignette_Playback.png")
+    sj = os.path.join(RAW, "l3_sizes.json")
+    S = json.load(open(sj)) if os.path.exists(sj) else None
+    views = {}
+    for name, out, title in (("l3_close", "_Level2_GameCamera_Close.png", "closer start camera"), ("l3_overview", "_Level2_Overview.png", "full-map overview (zoom-out limit)")):
+        far, near = os.path.join(RAW, name + "_far.png"), os.path.join(RAW, name + "_near.png")
+        if not (os.path.exists(far) and os.path.exists(near)):
+            continue
+        g = stack(far, fogp, near); views[name] = g.copy()
+        cam = L["camera"]["start" if name == "l3_close" else "overview"]
+        label(g, "Level 2 \"Kernel Core\" (24 x 16) - %s, 1920x1080, Playback focus" % title, (16, 12), 20)
+        sub = "ortho size %.2f" % cam["orthographic_size"]
+        if name == "l3_close" and S:
+            sub += "  -  %.0f%% of the island inside the focus  -  Scout %.0f-%.0f px, Swarm %.0f px on screen" % (
+                100 * cam["island_coverage_in_focus"], min(S["Enemy_Scout"]["close_on_screen_px"].values()),
+                max(S["Enemy_Scout"]["close_on_screen_px"].values()), max(S["Enemy_Swarm"]["close_on_screen_px"].values()))
+        else:
+            sub += "  -  gates A (left) and B (right) with their own roads to the core, sealed gate C (far edge) for Level 3, 8 platform spots"
+        label(g, sub, (16, 40), 15, (150, 160, 175))
+        save(g, out)
+    top = os.path.join(RAW, "l3_top.png")
+    if os.path.exists(top):
+        im = Image.new("RGBA", (2700, 1900), (12, 18, 34, 255)); im.alpha_composite(Image.open(top).convert("RGBA"))
+        img = im.convert("RGB"); d = ImageDraw.Draw(img)
+        P = lambda x, z: ((x + 2) * 100, (17 - z) * 100)
+        g = L["grid"]["island_rect"]
+        for k in range(L["grid"]["width"] + 1):
+            x = g["x_min"] + k; d.line([P(x, g["z_min"]), P(x, g["z_max"])], fill=(70, 90, 105), width=1)
+        for k in range(L["grid"]["height"] + 1):
+            z = g["z_min"] + k; d.line([P(g["x_min"], z), P(g["x_max"], z)], fill=(70, 90, 105), width=1)
+        for x in range(L["grid"]["width"]):
+            label(img, str(x), (P(x, 0)[0] - 6, P(0, -0.5)[1] + 8), 16, (150, 160, 175))
+        for z in range(L["grid"]["height"]):
+            label(img, str(z), (P(-0.5, z)[0] - 30, P(0, z)[1] - 9), 16, (150, 160, 175))
+        cols = {"A": (110, 230, 255), "B": (150, 255, 190)}
+        for p_ in L["paths"]:
+            for t in p_["waypoints"]:
+                cx, cy = P(t["x"], t["z"])
+                d.rectangle([cx - 19, cy - 11, cx + 19, cy + 11], fill=(10, 16, 28))
+                label(img, "%s%d" % (p_["id"], t["i"]), (cx - (12 if t["i"] < 10 else 17), cy - 10), 16, cols[p_["id"]])
+        for p_ in L["platforms"]:
+            cx, cy = P(p_["position"][0], p_["position"][2])
+            d.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=(255, 200, 90), outline=(20, 20, 20), width=2)
+            label(img, str(p_["spot"]), (cx - 6, cy - 12), 22, (20, 20, 30))
+            label(img, p_["rock"].replace("Platform_", ""), (cx - 26, cy + 24), 14, (255, 220, 150))
+        for gt in L["gates"]:
+            cx, cy = P(gt["position"][0], gt["position"][2])
+            col = (255, 90, 160) if gt["state"] == "open" else (150, 160, 175)
+            d.rectangle([cx - 52, cy - 14, cx + 52, cy + 14], fill=col)
+            label(img, ("GATE " + gt["id"]) if gt["state"] == "open" else "C sealed", (cx - 45, cy - 11), 18, (20, 20, 30))
+        cx, cy = P(L["core"]["position"][0], L["core"]["position"][2])
+        d.rectangle([cx - 36, cy - 14, cx + 36, cy + 14], fill=(90, 255, 170)); label(img, "CORE", (cx - 26, cy - 11), 18, (20, 20, 30))
+        label(img, "Level 2 \"Kernel Core\" from above - 24 x 16 grid with coordinates; path A (cyan) and path B (green) in order gate -> core, platform spots 1-8", (16, 10), 20)
+        label(img, "path A %d tiles, path B %d tiles; gate C sealed (opens in Level 3); towers on spots 1, 2, 4, 5, 6, 8, spots 3 and 7 empty" % (
+            L["paths"][0]["length"], L["paths"][1]["length"]), (16, 38), 16, (150, 160, 175))
+        save(img, "_Level2_TopDown.png")
+    oj = os.path.join(RAW, "l3_occlusion.json")
+    if "l3_overview" in views and os.path.exists(oj):
+        O = json.load(open(oj)); g = views["l3_overview"]; d = ImageDraw.Draw(g)
+        for t in O["preview"]["tiles"]:
+            for x, y, hid in t["samples"]:
+                d.ellipse([x - 1.3, y - 1.3, x + 1.3, y + 1.3], fill=(255, 60, 60) if hid else (60, 230, 110))
+        label(g, "Level 2 occlusion check (overview camera): green = road sample visible, red = hidden (both paths)", (16, 12), 18)
+        y = 40
+        for key in ("preview", "worst"):
+            r = O[key]; hidden = [t for t in r["tiles"] if t["hidden_pct"] > 0]
+            txt = "%s: %d of %d tiles fully visible" % (r["label"], len(r["tiles"]) - len(hidden), len(r["tiles"]))
+            if hidden:
+                txt += "; " + ", ".join("%s%d (%d,%d) %.1f%% by %s, lanes clear" % (t["path"], t["i"], t["x"], t["z"], t["hidden_pct"], "/".join(t["by"])) if not t["lane_hidden"] else
+                                        "%s%d %.1f%% by %s" % (t["path"], t["i"], t["hidden_pct"], "/".join(t["by"])) for t in hidden)
+            label(g, txt, (16, y), 15, (150, 160, 175)); y += 22
+        save(g, "_Level2_Occlusion.png")
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     p = os.path.join(RAW, "rocks_game.png")
@@ -302,6 +382,7 @@ def main():
     level1(fog)
     level1_v2(fog)
     rings_m5b()
+    level2()
     tops = [os.path.join(RAW, "top_" + d[0] + ".png") for d in ROAD_DOC]
     if all(os.path.exists(t) for t in tops):
         cw, head, foot = 420, 70, 92

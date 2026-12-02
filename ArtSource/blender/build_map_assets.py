@@ -89,6 +89,8 @@ def reset():
     mat("Pad_Plate",     (0.050, 0.060, 0.080), 0.60, 0.38)
     mat("Pad_Inset",     (0.032, 0.040, 0.056), 0.50, 0.45)
     mat("Glow_Pad",      (0.20, 0.21, 0.23), 0.0, 0.35, emit=(1.0, 1.0, 1.0), strength=0.18)  # empty pad: dim neutral
+    # M6: sealed gate lock glyph (cool dim white - not a tower or enemy colour)
+    mat("Glow_Sealed",   (0.35, 0.42, 0.46), 0.0, 0.35, emit=(0.70, 0.88, 0.95), strength=0.9)
     mat("Far_Body",      (0.008, 0.013, 0.024), 0.0, 0.95)
     mat("Far_Top",       (0.012, 0.020, 0.032), 0.0, 0.95)
     mat("Glow_FarLight", (0.00, 0.30, 0.40), 0.0, 0.3, emit=(0.00, 0.72, 0.95), strength=1.0)
@@ -539,6 +541,51 @@ def dashed_ring(name, mesh_name, outer, n, width=0.026, fill=0.55):
         arc_band(root, "EnemyRing", 0, 0, r - width / 2, r + width / 2, a0, a0 + step * fill, 0.004, 0.012, segs=3)
     return root
 
+# --------------------------------------------------------------------------- M6 Kernel Core structures
+def data_vault_core():
+    """Level 2 core: the v2 DataVault (built read-only by its own function) scaled x1.5, on a wide plinth with a
+    cyan seam, six data-crystal pylons and a floating beacon. Keeps every child name the game uses
+    (CoreCrystal, CoreRing, CrystalSlots/Crystal_01..20, CrystalCounterAnchor). Origin on the ground."""
+    root = ks.world_vault()
+    root.name = "DataVault_Core"
+    ks.JOIN_NAMES[root] = "DataVaultCore_Mesh"
+    ks.scale_group(root, 1.5)
+    P("cyl", root, "Hull_Dark", loc=(0, 0, 0.09), rot=(0, 0, R(22.5)), size=(3.6, 3.6, 0.18), segs=8, bevel=0.04, taper=(0.95, 0.95))
+    P("torus", root, "Glow_Cyan", loc=(0, 0, 0.185), R=1.62, r=0.022, segs=64, rseg=6)
+    for i, a, x, y in ring_of(6, 1.58, R(30)):
+        P("cyl", root, "Hull_Mid", loc=(x, y, 0.24), rot=(0, 0, a), size=(0.34, 0.34, 0.12), segs=6, bevel=0.01)
+        P("gem", root, "Crystal", loc=(x, y, 0.62), rot=(-math.sin(a) * R(10), math.cos(a) * R(10), a), size=(0.2, 0.2, 0.8), smooth=False, n=6)
+    P("torus", root, "Glow_Cyan", loc=(0, 0, 3.15), R=0.5, r=0.022, segs=48, rseg=6)
+    P("gem", root, "Crystal", loc=(0, 0, 3.5), size=(0.24, 0.24, 0.48), smooth=False, n=6)
+    for o in ks.descendants(root):
+        if o.name == "CrystalCounterAnchor":
+            o.location = (0, 0, 4.0)
+    return root
+
+def spawn_portal_sealed():
+    """The closed third gate (opens in Level 3): same frame and size as SpawnPortal (so the same placement
+    rule works), no portal field - a door of dark plates with bars and a dim lock glyph instead.
+    The door is the child 'SealDoor' (hide or slide it when the gate opens). SpawnPoint kept."""
+    root = E("SpawnPortal_Sealed", mesh_name="PortalSealed_Mesh")
+    for s_ in (-1, 1):                                   # pillars as SpawnPortal (path runs along X here)
+        P("box", root, "Hull_Dark", loc=(0, s_ * 1.2, 0.85), size=(0.45, 0.32, 1.7), taper=(0.6, 0.7), bevel=0.03)
+        P("cone", root, "Hull_Mid", loc=(0, s_ * 1.2, 1.85), size=(0.18, 0.18, 0.4), r2=0.0, segs=8, bevel=0)
+        P("box", root, "Hull_Mid", loc=(0, s_ * 1.2, 0.08), size=(0.6, 0.5, 0.16), bevel=0.03)
+    P("torus", root, "Hull_Mid", loc=(0, 0, 0.55), rot=(0, R(90), 0), R=1.08, r=0.08, segs=48, rseg=12)
+    for i, a, y, z in ring_of(8, 1.08, R(22.5)):
+        if z > -0.45:
+            P("box", root, "Trim", loc=(0, y, 0.55 + z), rot=(a, 0, 0), size=(0.22, 0.12, 0.12), bevel=0.02)
+    door = E("SealDoor", root, (0, 0, 0.55), mesh_name="SealDoor_Mesh")
+    P("cyl", door, "Hull_Dark", rot=(0, R(90), 0), size=(1.98, 1.98, 0.1), segs=48, bevel=0.01)
+    for z in (-0.42, 0.0, 0.42):
+        w = 2 * math.sqrt(max(0.0, 0.99 ** 2 - z * z)) * 0.92
+        P("box", door, "Hull_Mid", loc=(0, 0, z), size=(0.16, w, 0.1), bevel=0.01)
+    for sx in (-1, 1):                                   # lock glyph on both faces
+        P("torus", door, "Glow_Sealed", loc=(sx * 0.09, 0, 0), rot=(0, R(90), 0), R=0.2, r=0.028, segs=32, rseg=6)
+        P("box", door, "Glow_Sealed", loc=(sx * 0.09, 0, -0.27), size=(0.02, 0.06, 0.18), bevel=0)
+    E("SpawnPoint", root, (-0.4, 0, 0))
+    return root
+
 # --------------------------------------------------------------------------- M3 data sky
 CLOUD_MATS = ("Cloud_Body", "Cloud_Top", "Cloud_Rim")
 
@@ -706,6 +753,9 @@ MAP_ASSETS = [
     ("FX_EnemyRing",      lambda: dashed_ring("FX_EnemyRing", "EnemyRing_Mesh", 0.26, 8, width=0.026, fill=0.5), "FX"),
     ("FX_EnemyRing_Tank", lambda: dashed_ring("FX_EnemyRing_Tank", "EnemyRing_Tank_Mesh", 0.90, 18), "FX"),
     ("FX_EnemyRing_Boss", lambda: dashed_ring("FX_EnemyRing_Boss", "EnemyRing_Boss_Mesh", 1.50, 28), "FX"),
+    # M6
+    ("DataVault_Core",     data_vault_core,     "Structures"),
+    ("SpawnPortal_Sealed", spawn_portal_sealed, "Structures"),
     # M3
     ("Cloud_Large",    lambda: cloud_bank("Cloud_Large", 12.0, 6.0, 1.1, 9, 3),  "Background"),   # M3b banks
     ("Cloud_Medium",   lambda: cloud_bank("Cloud_Medium", 7.0, 4.0, 0.8, 6, 7),  "Background"),

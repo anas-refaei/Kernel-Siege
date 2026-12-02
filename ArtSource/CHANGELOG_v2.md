@@ -2,14 +2,14 @@
 
 ## MAP ART
 
-**Status: finished (tag `art-map-final`), extended by M5/M5b (tags `art-map-m5`, `art-map-m5b`).** Branch `map-art` (based on `art-final`, not pushed). Art only –
+**Status: finished (tag `art-map-final`), extended by M5/M5b/M6 (tags `art-map-m5`, `art-map-m5b`, `art-map-m6`).** Branch `map-art` (based on `art-final`, not pushed). Art only –
 nothing was copied into `Assets/`, no C# was changed, the original/v2 scripts and `exports_v2` were not modified.
 Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Background/`, the level data
 `ArtSource/maps/level1_power_on.json`, and preview images in `ArtSource/previews_map/`.
 
 **Versions and tags** (each step: one commit, a local lightweight tag, a snapshot folder `ArtSource/versions/<name>/`
 – git-ignored, re-create with `python versions_map.py save <name> --commit <tag>` – and a column in
-`versions/_ChooseSheet.png`, now 57 models × 20 versions)
+`versions/_ChooseSheet.png`; the M5b rings share the v2 ring rows, so old and new rings sit side by side)
 
 | Step | Version folder | Tag | Commit | Content |
 |---|---|---|---|---|
@@ -22,7 +22,8 @@ Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Bac
 | M4 | `map_m4_level1` | `art-map-m4` | `ad10a6b` | Level 1 "Power On": 16 × 10 island, 36-tile road, 7 platform spots, `maps/level1_power_on.json`, 4 renders + size report |
 | final | – | `art-map-final` | `c5a1fee` | this section: models + anchors, JSON format, checklist, C# work list |
 | M5 | `map_m5_platforms` | `art-map-m5` | `d941241` | wide platforms with a tintable `PadGlow` pad; Level 1 v2 (20 × 12, 46-tile road) with a closer pan camera + overview; `maps/level1_power_on_v2.json` |
-| M5b | `map_m5b_rings` | `art-map-m5b` | (tag) | dashed enemy rings (`FX/FX_EnemyRing`, `_Tank`, `_Boss`) so they never look like the tower pads |
+| M5b | `map_m5b_rings` | `art-map-m5b` | `6dc3791` | dashed enemy rings (`FX/FX_EnemyRing`, `_Tank`, `_Boss`) so they never look like the tower pads |
+| M6 | `map_m6_kernelcore` | `art-map-m6` | (tag) | Level 2 "Kernel Core": `DataVault_Core`, `SpawnPortal_Sealed`, 24 × 16 island, two gates/paths into the core, sealed gate C, 8 spots, `maps/level2_kernel_core.json` |
 
 **All map models** (FBX, 1 unit = 1 Unity unit, front = Unity +Z, node rotations 0, same export settings as v2)
 
@@ -32,6 +33,7 @@ Everything is a model in `ArtSource/exports_map/`, a texture in `exports_map/Bac
 | `Road/` | `PathTile_Straight`, `PathTile_Corner_L/R`, `PathTile_Merge_L/R` | tile centre, top at 0 (place at `TileY` 0.04); in/out sides below |
 | `Ground/` | `GroundTile_A/B/C` (2 × 2), `IslandEdge_Straight`, `IslandEdge_Straight_B`, `IslandEdge_Corner` | ground tile centre, top 0; edges: on the edge line / corner point at ground level |
 | `FX/` (M5b) | `FX_EnemyRing`, `FX_EnemyRing_Tank`, `FX_EnemyRing_Boss` – dashed replacements of the v2 rings (same names) | ground centre, flat |
+| `Structures/` (M6) | `DataVault_Core` (the v2 vault ×1.5 + plinth, 6 crystal pylons, beacon; 3.3 wide, 3.74 high), `SpawnPortal_Sealed` (SpawnPortal frame, closed door) | ground; core keeps `CoreCrystal`, `CoreRing`, `CrystalSlots/Crystal_01..20`, `CrystalCounterAnchor` (4.0); sealed gate has the child `SealDoor` and `SpawnPoint`, same size/rule as `SpawnPortal` |
 | `Background/` | `Cloud_Large/Medium/Small`, `FX_DataMote`, `FX_DataStreak`, `BG_FarIsland`, `BG_ServerSpire`; textures `Sky_DataNight.png`, `Sky_DataNight_Panorama.png`, `Fog_Vignette.png`, `Fog_Vignette_Playback.png` | clouds/mote: centre; streak: head (front = +Z); far island: top centre; spire: foot |
 
 Reused unchanged from `exports_v2/World/`: `SpawnPortal`, `DataVault`, `TowerSlot` (`BuildAnchor` +0.255), plus towers,
@@ -198,6 +200,7 @@ Materials: `KS_Rock_Slate/Slate2/Slate3/SlateTop/SlateDark`, `KS_Glow_Vein` (dim
 * Level 1: corners turn the right way with the `dir_in` rule; enemies (≈ 29–41 px) stay readable, with zoom.
 * Fog overlay sits under the island (not over it) and lines up with the Playback focus.
 * Imported map FBX get the usual `KernelSiegeModelPostprocessor` settings (bake axis conversion).
+* M6: two gates and the core read at the closer camera; the sealed gate C does not look like an open portal.
 * M5b: the dashed rings stay readable with bloom (dashes do not blur into a solid circle at 60 px).
 * M5: `PadGlow` is its own renderer and the tint reaches it (and not the rock); tinted pads stay below the
   road arrows in brightness with bloom.
@@ -255,6 +258,32 @@ the M4 level and its JSON are kept unchanged)
 * Swap: copy `exports_map/FX/FX_EnemyRing*.fbx` over `Assets/Art/Models/FX/` instead of the v2 ones (keep the
   `.meta`), no code change.
 
+**M6 – Level 2 "Kernel Core"** (`blender/level_map_l2.py`, data `ArtSource/maps/level2_kernel_core.json`)
+* Island **24 × 16** (x −0.5..23.5, z −0.5..15.5). **`DataVault_Core`** in the centre at (11.5, 7). Two open
+  gates on opposite edges, each with its own winding road (column shape, as Level 1) converging on the core:
+  **gate A** on the left edge (−0.15, 12) → **path A, 24 tiles** (down x = 2, along z = 2, up x = 7, along z = 7)
+  into the core from the left; **gate B** on the right edge (22.95, 2) → **path B, 23 tiles** (up x = 20,
+  along z = 12, down x = 15) into the core from the right. Both paths end 2.5 before the core centre.
+  **Gate C** (`SpawnPortal_Sealed`) stands closed on the far edge (11.5, 15) for Level 3 (no road yet).
+* Gate B is 1.95 (not 1.15) behind its first tile: the camera looks from +X/−Z, so a gate on the right edge
+  stands in front of its road; at 1.95 it hides nothing (ray-cast check). The JSON stores each gate position.
+* **8 platform spots** (M5 wide pads, ≥ 0.41 from any road): 1 Pillar near gate A, **2 Cluster** inside path A's
+  U-turn, 3 Pillar near gate B, **4 Cluster** inside path B's U-turn, **5, 6 Mesa** north of the core (NW/NE),
+  7, 8 Pillars south of the core (SW/SE). Preview: towers on 1, 2, 4, 5, 6, 8 (all 5 types), 3 and 7 empty;
+  4 enemies per path with dashed rings.
+* **Cameras** (Playback focus): closer start camera ortho **7.80** (65 % of the island in the focus; gate A is
+  reached by panning) – `_Level2_GameCamera_Close.png`; overview ortho **19.63** (zoom-out limit) –
+  `_Level2_Overview.png`. Sizes at 1920 × 1080: close **Scout ≈ 63–68 px, Swarm ≈ 48–49 px**; overview Scout
+  ≈ 25–27 px, Swarm ≈ 19 px. Tallest point 3.74 (the core); towers at most 2.59 (Cluster pad + Guardian).
+* **Occlusion** (`_Level2_Occlusion.png`, both paths): with the **tallest tower on all 8 platforms no road
+  tile is hidden at all** (the core and gate B included); with the preview towers one edge of A7 (2, 6) is
+  8 % under the spot-2 Finisher's gatling barrels pointing over the road (enemy lanes clear; turrets turn in
+  game). Top-down: `_Level2_TopDown.png` (grid, A0–A23 / B0–B22 in order, gates, core, spots).
+* JSON `"format": "kernel-siege-level/3"`: like v2, but `paths[]` (one waypoint list per gate, `ends_at: core`),
+  `gates[]` (`id`, `model`, `state` open/sealed, `path`, `position`, `yaw`, `distance_to_first_tile`; gate C:
+  `opens: Level 3`, `open_by`, `future_path`), `core` (model, position, height, rule, children), platforms with
+  `reach_tiles_within_3_5` per path.
+
 **Level JSON format** (`ArtSource/maps/level1_power_on.json`, `"format": "kernel-siege-level/1"`)
 
 | Key | Content |
@@ -305,7 +334,20 @@ the M4 level and its JSON are kept unchanged)
    the look-at so the Focus rectangle never shows more than ≈ 2 units beyond the island rectangle (project the
    island corners like `Frame()` and limit the offset per axis); smooth with the existing `Frame()` lerp. The
    background items are placed for the overview, so they cover every pan position.
-7. Still open from the v2 FINAL list below: enemy rings, per-tower projectiles, the Carousel / Round Robin
+7. **Multiple paths (M6):** read `paths[]`; each path has its own `points`/`dirs`, tiles and lanes;
+   `EnemyPosition(id, tile)` becomes `EnemyPosition(path, id, tile)`; all paths end at the core (`core.position`,
+   offset 2.5; the vault crystals/theft logic stays on the core).
+8. **Enemies assigned to a gate (M6):** each process/enemy gets a `gate` (e.g. round-robin, by type, or from
+   the level/wave data); it spawns at that gate's `SpawnPoint` and walks that gate's path. The schedulers are
+   unchanged – only where an enemy appears and walks.
+9. **Gates that open mid-level (M6):** a gate with `state: sealed` shows `SpawnPortal_Sealed`; on an event
+   (turn number or wave) hide `SealDoor` / swap in `SpawnPortal`, add its path, and start assigning enemies to it
+   (Level 3 adds path C from gate C).
+10. **Towers target by range (M6):** with several paths, a tower can no longer use one path-index window
+   (`CampaignSimulator` maps `SlotIndex` to a path centre). Give every tower a world-space range from its
+   platform; an enemy is in range when its world position (on any path) is within it. The JSON
+   `reach_tiles_within_3_5` per path is a hint for tuning the range, not the rule.
+11. Still open from the v2 FINAL list below: enemy rings, per-tower projectiles, the Carousel / Round Robin
    tower, `FX_Bomb`, the throw-arm swing.
 
 ---

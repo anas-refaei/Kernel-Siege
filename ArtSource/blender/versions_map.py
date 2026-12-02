@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 import versions_v2 as vv                     # read-only reuse
 
 MAP_SUBS = ["Rocks", "Road", "Ground", "Background", "FX", "Structures", "Levels"]
-ALL_SUBS = vv.SUBS + MAP_SUBS
+ALL_SUBS = vv.SUBS + [m for m in MAP_SUBS if m not in vv.SUBS]     # 'FX' exists in both (M5b rings)
 
 def save(name, commit=None):
     vv.save(name, commit, exports="ArtSource/exports_map", previews="ArtSource/previews_map")
