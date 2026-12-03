@@ -38,6 +38,8 @@ namespace KernelSiege
         public float introTitleFadeSeconds;
         public float introTitleHoldSeconds;
         public float[] deployCameraRotation;   // pitch, yaw, roll: 90 = straight down
+        public float playbackSecondsPerTurn;   // stage playback at 1x
+        public float playbackMinZoom;          // closest zoom of the angled game camera (1 = whole island)
     }
 
     [Serializable]

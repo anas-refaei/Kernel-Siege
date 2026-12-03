@@ -102,6 +102,8 @@
     "introTowerLightSeconds": 0.9,
     "introTitleFadeSeconds": 0.8,
     "introTitleHoldSeconds": 1.6,
-    "deployCameraRotation": [90, 0, 0]
+    "deployCameraRotation": [90, 0, 0],
+    "playbackSecondsPerTurn": 0.8,
+    "playbackMinZoom": 0.4
   }
 }

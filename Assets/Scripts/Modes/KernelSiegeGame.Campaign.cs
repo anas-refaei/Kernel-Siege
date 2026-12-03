@@ -6,10 +6,10 @@ namespace KernelSiege
 {
     // Mode 3 - Defense Campaign, Mission 1 "Power On".
     // Phase 2A: the map built from the level JSON. Phase 2B: intro, briefing and deployment.
-    // (Stage playback, analysis and results come in Phase 3.)
+    // Phase 3A: Stage 1 playback (angled camera, controls, simple HUD). Analysis, the one change, Stage 2 and results: 3B.
     public partial class KernelSiegeGame
     {
-        enum CampaignPhase { Intro, Briefing, Deploy, Launched }
+        enum CampaignPhase { Intro, Briefing, Deploy, Playing }
 
         CampaignMapView campaignMap;
         MissionDefinition campaignMission;
@@ -20,6 +20,9 @@ namespace KernelSiege
         readonly SortedDictionary<int, SchedulingAlgorithm> deployment = new SortedDictionary<int, SchedulingAlgorithm>();
         SchedulingAlgorithm deploySelected = SchedulingAlgorithm.FCFS;
         int deployHover;
+        CampaignPlayback playback;
+        StageResult stageResult;
+        bool panning;
 
         const float TopBar = 94, CardBar = 186;
 
@@ -53,6 +56,7 @@ namespace KernelSiege
 
         void CloseCampaign()
         {
+            if (playback != null) playback.Stop();
             if (campaignMap != null)
             {
                 campaignMap.SetCloudCover(1); campaignMap.ShowRange(0, Color.clear); campaignMap.SetHoverPad(0);
@@ -66,7 +70,13 @@ namespace KernelSiege
         Vector3 DeployRotation { get { var p = campaignMission.Presentation; return new Vector3(p.DeployPitch, p.DeployYaw, p.DeployRoll); } }
 
         // The island sits between the top bar and the tower cards in every phase, so the intro lands on the deployment view.
-        Rect CampaignFocus(float w, float h) { return Rect.MinMaxRect(0.02f, (CardBar + 8) / h, 0.98f, 1 - (TopBar + 16) / h); }
+        Rect CampaignFocus(float w, float h)
+        {
+            float bottom = campaignPhase == CampaignPhase.Playing ? (ControlBar + 8) / h : (CardBar + 8) / h;
+            return Rect.MinMaxRect(0.02f, bottom, 0.98f, 1 - (TopBar + 16) / h);
+        }
+
+        const float ControlBar = 84;
 
         // ------------------------------------------------------------------ per frame
         void CampaignKeys()
@@ -80,7 +90,39 @@ namespace KernelSiege
                 if (skip) EndIntro(); else UpdateIntro();
                 return;
             }
-            if (k != null && k.escapeKey.wasPressedThisFrame) LeaveCampaign();
+            if (k != null && k.escapeKey.wasPressedThisFrame) { LeaveCampaign(); return; }
+            if (campaignError == null && campaignPhase == CampaignPhase.Playing) PlaybackInput(k, mouse);
+        }
+
+        // Space = pause, Right arrow = step, 1/2/3 = 1x/2x/4x; mouse wheel = zoom, drag = pan.
+        void PlaybackInput(UnityEngine.InputSystem.Keyboard k, UnityEngine.InputSystem.Mouse mouse)
+        {
+            if (playback == null || playback.Stage == null) return;
+            if (k != null)
+            {
+                if (k.spaceKey.wasPressedThisFrame) playback.Paused = !playback.Paused;
+                if (k.rightArrowKey.wasPressedThisFrame) playback.Step();
+                if (k.digit1Key.wasPressedThisFrame) playback.Speed = 1;
+                if (k.digit2Key.wasPressedThisFrame) playback.Speed = 2;
+                if (k.digit3Key.wasPressedThisFrame) playback.Speed = 4;
+            }
+            if (mouse == null) return;
+            var pos = mouse.position.ReadValue();
+            float scale = Mathf.Max(0.3f, KsGui.Scale);
+            float fromTop = (Screen.height - pos.y) / scale;
+            bool overMap = fromTop > TopBar && fromTop < KsGui.H - ControlBar && !(playback.Finished && StagePanelRect().Contains(new Vector2(pos.x / scale, fromTop)));
+            float wheel = mouse.scroll.ReadValue().y;
+            if (overMap && Mathf.Abs(wheel) > 0.01f)
+                campaignMap.Zoom = Mathf.Clamp(campaignMap.Zoom * (wheel > 0 ? 0.88f : 1 / 0.88f), campaignMission.Presentation.MinZoom, 1);
+            if (mouse.leftButton.wasPressedThisFrame) panning = overMap;
+            if (!mouse.leftButton.isPressed) panning = false;
+            if (panning)
+            {
+                var d = mouse.delta.ReadValue();
+                float worldPerPixel = 2 * campaignMap.Camera.orthographicSize / Mathf.Max(1, Screen.height);
+                campaignMap.Pan -= d * worldPerPixel;
+                campaignMap.Snap = true;
+            }
         }
 
         // ------------------------------------------------------------------ intro
@@ -121,7 +163,7 @@ namespace KernelSiege
         void DrawCampaignMap()
         {
             float W = KsGui.W, H = KsGui.H;
-            if (campaignMap != null) campaignMap.Snap = campaignError == null && campaignPhase == CampaignPhase.Intro;
+            if (campaignMap != null && Event.current.type == EventType.Repaint) campaignMap.Snap = campaignError == null && (campaignPhase == CampaignPhase.Intro || panning);
             if (campaignError != null) { DrawCampaignTopBar("DEFENSE CAMPAIGN", "The mission could not be opened."); DrawCampaignError(); return; }
             switch (campaignPhase)
             {
@@ -130,14 +172,12 @@ namespace KernelSiege
                     DrawCampaignTopBar(MissionTitle(), "Briefing  ·  read the orders, then deploy your CPUs");
                     DrawBriefing(); break;
                 case CampaignPhase.Deploy:
-                case CampaignPhase.Launched:
                     DrawPadNumbers();
-                    DrawCampaignTopBar(MissionTitle(), campaignPhase == CampaignPhase.Deploy
-                        ? "Stage 1  ·  deploy up to " + campaignMission.TowerBudget + " towers on the platforms. Hover a platform to see its range."
-                        : "Stage 1  ·  towers deployed");
-                    if (campaignPhase == CampaignPhase.Deploy && KsGui.Button(new Rect(W - 330, 24, 140, 44), "Briefing", size: 18)) campaignPhase = CampaignPhase.Briefing;
+                    DrawCampaignTopBar(MissionTitle(), "Stage 1  ·  deploy up to " + campaignMission.TowerBudget + " towers on the platforms. Hover a platform to see its range.");
+                    if (KsGui.Button(new Rect(W - 330, 24, 140, 44), "Briefing", size: 18)) campaignPhase = CampaignPhase.Briefing;
                     DrawDeployment();
                     break;
+                case CampaignPhase.Playing: DrawStageHud(); break;
             }
         }
 
@@ -319,7 +359,6 @@ namespace KernelSiege
             }
             if (campaignNotice != null)
                 KsGui.Text(new Rect(0, H - CardBar - 40, W, 30), campaignNotice, 18, KsColors.Warn, true, TextAnchor.MiddleCenter);
-            if (campaignPhase == CampaignPhase.Launched) DrawLaunched();
         }
 
         void DrawTowerCard(MissionTowerType tt, Rect r, bool interactive)
@@ -398,19 +437,88 @@ namespace KernelSiege
         {
             try { MissionSimulator.ValidatePlacement(campaignMission, DeploymentList(), 0); }
             catch (ArgumentException e) { campaignNotice = e.Message; return; }
-            campaignPhase = CampaignPhase.Launched; campaignNotice = null;
+            campaignNotice = null;
             campaignMap.SetHoverPad(0); campaignMap.ShowRange(0, Color.clear);
+            stageResult = MissionSimulator.RunStage(campaignMission, 0, DeploymentList(), campaignMission.Crystals);
+            campaignPhase = CampaignPhase.Playing;
+            // the angled game camera (the level's own angle), whole island, then zoom/pan by the player
+            campaignMap.ViewRotation = null; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
+            if (playback == null) playback = campaignMap.gameObject.AddComponent<CampaignPlayback>();
+            playback.Speed = 1;
+            playback.Begin(campaignMap, campaignMission, stageResult, campaignMission.Crystals);
         }
 
-        void DrawLaunched()
+        void ReplayStage()
         {
-            float W = KsGui.W;
-            var r = new Rect(W / 2 - 330, TopBar + 24, 660, 150);
-            KsGui.Panel(r, KsColors.Good);
-            KsGui.Text(new Rect(r.x + 24, r.y + 16, r.width - 48, 32), "Deployment locked in", 24, KsColors.Good, true);
-            string list = string.Join(",  ", deployment.Select(kv => "platform " + kv.Key + ": " + campaignMission.TowerType(kv.Value).Name).ToArray());
-            KsGui.Text(new Rect(r.x + 24, r.y + 52, r.width - 48, 44), list + ".\nStage playback comes in Phase 3.", 16, KsColors.Text, false, TextAnchor.UpperLeft, true);
-            if (KsGui.Button(new Rect(r.xMax - 250, r.yMax - 52, 226, 40), "< Back to deployment", size: 16)) campaignPhase = CampaignPhase.Deploy;
+            foreach (var kv in deployment) campaignMap.SetTower(kv.Key, kv.Value);   // back to tier 1
+            playback.Begin(campaignMap, campaignMission, stageResult, campaignMission.Crystals);
+        }
+
+        void BackToDeployment()
+        {
+            playback.Stop();
+            foreach (var kv in deployment) campaignMap.SetTower(kv.Key, kv.Value);
+            campaignMap.SetCrystals(campaignMission.Crystals);
+            campaignMap.ViewRotation = DeployRotation; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
+            campaignPhase = CampaignPhase.Deploy;
+        }
+
+        // ------------------------------------------------------------------ stage playback HUD (3A: simple)
+        void DrawStageHud()
+        {
+            float W = KsGui.W, H = KsGui.H;
+            var p = playback;
+            int stageNo = stageResult.StageIndex + 1;
+            DrawCampaignTopBar("MISSION 1  ·  STAGE " + stageNo + "/" + campaignMission.Stages.Count, campaignMission.Stages[stageResult.StageIndex].Workload);
+            // turn, enemies left, crystals
+            float x = W - 860;
+            KsGui.Text(new Rect(x, 12, 150, 24), "TURN", 14, KsColors.Muted, true);
+            KsGui.Text(new Rect(x, 34, 150, 44), "t = " + p.TurnNumber, 30, KsColors.Text, true);
+            KsGui.Text(new Rect(x + 160, 12, 190, 24), "ENEMIES LEFT", 14, KsColors.Muted, true);
+            KsGui.Text(new Rect(x + 160, 34, 190, 44), p.EnemiesLeft + " / " + p.EnemiesTotal, 30, KsColors.Text, true);
+            KsGui.Text(new Rect(x + 360, 12, 300, 24), "CRYSTALS  " + p.CrystalsShown + " / " + campaignMission.Crystals, 14, p.CrystalsShown < campaignMission.Crystals ? KsColors.Warn : KsColors.Muted, true);
+            KsGui.Crystals(new Rect(x + 360, 44, 300, 20), p.CrystalsShown, campaignMission.Crystals, 18, 6);
+
+            // controls
+            var bar = new Rect(0, H - ControlBar, W, ControlBar);
+            KsGui.Fill(bar, KsColors.Panel); KsGui.Fill(new Rect(0, bar.y, W, 2), KsColors.Border);
+            float bx = W / 2 - 330, by = bar.y + 16;
+            if (KsGui.Button(new Rect(bx, by, 150, 50), p.Paused ? "Play" : "Pause", KsColors.Accent, p.Paused, !p.Finished, 20)) p.Paused = !p.Paused;
+            if (KsGui.Button(new Rect(bx + 160, by, 120, 50), "Step >", enabled: !p.Finished, size: 18)) p.Step();
+            float[] speeds = { 1, 2, 4 };
+            for (int i = 0; i < speeds.Length; i++)
+                if (KsGui.Button(new Rect(bx + 300 + i * 100, by, 90, 50), speeds[i] + "x", KsColors.Accent, Mathf.Approximately(p.Speed, speeds[i]), true, 20)) p.Speed = speeds[i];
+            KsGui.Text(new Rect(24, by, 420, 50), "Mouse wheel: zoom  ·  drag: pan\nSpace: pause  ·  Right arrow: step  ·  1 / 2 / 3: speed", 14, KsColors.Muted, false, TextAnchor.MiddleLeft, true);
+
+            if (p.Finished) DrawStageComplete();
+        }
+
+        Rect StagePanelRect() { return new Rect(KsGui.W / 2 - 360, KsGui.H / 2 - 190, 720, 360); }
+
+        void DrawStageComplete()
+        {
+            var r = StagePanelRect();
+            var s = stageResult;
+            int destroyed = s.Enemies.Count(e => e.Completed), missed = s.Enemies.Count(e => e.Missed);
+            KsGui.Panel(r, missed == 0 ? KsColors.Good : KsColors.Warn);
+            KsGui.Text(new Rect(r.x + 28, r.y + 20, r.width - 56, 40), s.StageName.ToUpperInvariant() + " COMPLETE", 30, missed == 0 ? KsColors.Good : KsColors.Warn, true);
+            string[] rows =
+            {
+                "Processes completed (destroyed)", destroyed + " / " + s.Enemies.Count,
+                "Missed deadlines (reached the Crystal Tower)", missed.ToString(),
+                "Crystals left", playback.CrystalsShown + " / " + campaignMission.Crystals,
+                "Turns played", s.Turns.Count.ToString(),
+            };
+            for (int i = 0; i < rows.Length; i += 2)
+            {
+                float y = r.y + 80 + i / 2 * 40;
+                KsGui.Fill(new Rect(r.x + 28, y, r.width - 56, 34), new Color(0.06f, 0.09f, 0.14f, 0.9f));
+                KsGui.Text(new Rect(r.x + 42, y, r.width - 220, 34), rows[i], 18, KsColors.Text, false, TextAnchor.MiddleLeft);
+                KsGui.Text(new Rect(r.xMax - 220, y, 178, 34), rows[i + 1], 20, i == 2 && missed > 0 ? KsColors.Warn : KsColors.Accent, true, TextAnchor.MiddleRight);
+            }
+            KsGui.Text(new Rect(r.x + 28, r.yMax - 110, r.width - 56, 26), "The analysis, the one change and Stage 2 come in Phase 3B.", 15, KsColors.Muted);
+            if (KsGui.Button(new Rect(r.x + 28, r.yMax - 70, 200, 48), "Watch again", size: 18)) ReplayStage();
+            if (KsGui.Button(new Rect(r.x + 240, r.yMax - 70, 230, 48), "< Back to deployment", size: 17)) BackToDeployment();
         }
 
         void DrawPadNumbers()

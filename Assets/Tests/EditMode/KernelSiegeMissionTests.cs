@@ -265,7 +265,7 @@ public static class KernelSiegeMissionTests
         Check(new HashSet<int>(m.Stages.SelectMany(s => s.Enemies).Select(e => e.Id)).Count == 40, "mission 1: 40 unique enemy ids");
         Check(m.Stages[0].AllowedTowers.SequenceEqual(new[] { F }) && m.Stages[1].AllowedTowers.SequenceEqual(new[] { F, S }), "mission 1: Stage 1 = Sentinel only, Stage 2 = Sentinel + Sniper");
         var look = m.Presentation;
-        Check(look != null && look.CloudsOpenSeconds == 3 && look.DeployPitch == 90 && look.TowerLightStart >= look.CloudsOpenSeconds && look.IntroEnd > look.TitleStart, "mission 1: intro timings and top-down deployment camera");
+        Check(look != null && look.CloudsOpenSeconds == 3 && look.DeployPitch == 90 && look.SecondsPerTurn == 0.8f && look.MinZoom == 0.4f && look.TowerLightStart >= look.CloudsOpenSeconds && look.IntroEnd > look.TitleStart, "mission 1: intro timings and top-down deployment camera");
         var badLook = Small(10, 10, new[] { Pad(1, 3) }, new[] { Type("Scout", 2, 2) }, new[] { E(1, "Scout", 0) });
         badLook.presentation = new MissionPresentationData { introCloudsOpenSeconds = 3, introCameraSeconds = 3, introStartZoom = 0.5f, introCloudCount = 20, deployCameraRotation = new float[] { 90, 0 } };
         var le = Catch(() => MissionValidator.Build(badLook));

@@ -19,11 +19,14 @@ namespace KernelSiege
         public Vector3? ViewRotation;
         public float Zoom = 1;
         public bool Snap;
+        public Vector2 Pan;                                  // camera offset along its right/up axes, clamped to the island
+        public Transform Root { get { return root; } }
+        public KernelSiegeArt Art { get { return art; } }
 
         sealed class Pad
         {
             public int Spot; public Transform Root; public Vector3 Anchor;
-            public Renderer[] Glow; public TowerView Tower; public SchedulingAlgorithm? Algorithm; public float Radius = 1;
+            public Renderer[] Glow; public TowerView Tower; public SchedulingAlgorithm? Algorithm; public float Radius = 1; public int Tier = 1;
         }
         sealed class Drifter { public Transform T; public float Speed; }
         sealed class CoverCloud { public Transform T; public Vector2 Start, Dir; public float Delay, Size, Depth; }
@@ -46,6 +49,7 @@ namespace KernelSiege
         Transform vaultCore, vaultRing, portalField;
         Vector3 drift = Vector3.right; float wrapMin, wrapMax;
         Bounds bounds; bool framed;
+        Vector3 vaultPos, gatePos;
         MaterialPropertyBlock block;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -154,6 +158,7 @@ namespace KernelSiege
             foreach (var d in level.decorations ?? new LevelPlaced[0]) Spawn(Model(d.model), d.Position, d.yaw, d.Scale, d.model);
 
             // gate and the Crystal Tower (the v1 DataVault, showing the mission's crystals)
+            vaultPos = level.vault.Position; gatePos = level.gate.Position;
             var gate = Spawn(art.SpawnPortal, level.gate.Position, level.gate.yaw, 1, "Gate");
             portalField = gate != null ? TowerView.Find(gate.transform, "PortalField") : null;
             var vault = Spawn(art.DataVault, level.vault.Position, level.vault.yaw, 1, "CrystalTower");
@@ -242,7 +247,7 @@ namespace KernelSiege
             Pad pad;
             if (!pads.TryGetValue(spot, out pad)) return;
             if (pad.Tower != null) Kill(pad.Tower.gameObject);
-            pad.Tower = null; pad.Algorithm = algorithm;
+            pad.Tower = null; pad.Algorithm = algorithm; pad.Tier = 1;
             TintPad(pad, algorithm.HasValue ? KsColors.Tower(algorithm.Value) : (Color?)null);
             if (!algorithm.HasValue) return;
             var go = Spawn(art.Tower(algorithm.Value), pad.Anchor, 0, 1, "Tower_" + spot + "_" + algorithm.Value);
@@ -252,6 +257,54 @@ namespace KernelSiege
             view.Bind(); view.SetPowered(false);
             pad.Tower = view;
         }
+
+        public TowerView TowerViewOn(int spot) { Pad p; return pads.TryGetValue(spot, out p) ? p.Tower : null; }
+
+        // Tier 1 or 2 model on the pad. Going up with animate = true keeps the aim and plays the promotion.
+        public void SetTowerTier(int spot, int tier, bool animate)
+        {
+            Pad pad;
+            if (!pads.TryGetValue(spot, out pad) || pad.Tower == null || !pad.Algorithm.HasValue) return;
+            tier = Mathf.Clamp(tier, 1, TowerPromotion.MaxTier);
+            if (tier == pad.Tier) return;
+            var old = pad.Tower;
+            var go = Spawn(art.Tower(pad.Algorithm.Value, tier), old.transform.position, old.transform.eulerAngles.y, 1, old.name);
+            if (go == null) return;
+            go.transform.rotation = old.transform.rotation;
+            TowerView next; if (!go.TryGetComponent(out next)) next = go.AddComponent<TowerView>();
+            next.Bind(); next.CopyPoseFrom(old);
+            bool up = tier > pad.Tier;
+            pad.Tier = tier; pad.Tower = next;
+            old.gameObject.SetActive(false); Kill(old.gameObject);
+            if (up && animate) next.PlayPromotion();
+        }
+
+        // Road position at a (fractional) tile index; tiles past the end lead into the Crystal Tower.
+        public Vector3 RoadPoint(float tile)
+        {
+            if (road.Count == 0) return Vector3.zero;
+            int last = road.Count - 1;
+            if (tile <= 0) return road[0] + Vector3.up * roadTop[0];
+            if (tile >= last)
+            {
+                var end = road[last] + Vector3.up * roadTop[last];
+                var into = vaultPos + Vector3.up * roadTop[last];
+                return Vector3.Lerp(end, into, Mathf.Clamp01(tile - last) * 0.7f);
+            }
+            int i = Mathf.FloorToInt(tile); float f = tile - i;
+            return Vector3.Lerp(road[i] + Vector3.up * roadTop[i], road[i + 1] + Vector3.up * roadTop[i + 1], f);
+        }
+
+        // Direction of travel at a tile.
+        public Vector3 RoadDirection(float tile)
+        {
+            if (road.Count < 2) return Vector3.forward;
+            int i = Mathf.Clamp(Mathf.FloorToInt(tile), 0, road.Count - 2);
+            var d = tile >= road.Count - 1 ? vaultPos - road[road.Count - 1] : road[i + 1] - road[i];
+            return Flat(d);
+        }
+
+        public Vector3 GatePosition { get { return gatePos; } }
 
         public void ClearTowers() { foreach (var spot in new List<int>(pads.Keys)) SetTower(spot, null); }
 
@@ -435,6 +488,9 @@ namespace KernelSiege
             float size = Mathf.Max((maxY - minY) / (2 * Focus.height), (maxX - minX) / (2 * Focus.width * aspect)) * 1.04f * Mathf.Max(0.1f, Zoom);
             float ox = (Focus.center.x - 0.5f) * 2 * size * aspect, oy = (Focus.center.y - 0.5f) * 2 * size;
             Vector3 center = right * ((minX + maxX) / 2 - ox) + up * ((minY + maxY) / 2 - oy) + fwd * Vector3.Dot(bounds.center, fwd);
+            float hx = (maxX - minX) / 2, hy = (maxY - minY) / 2, freedom = Mathf.Clamp01(1 - Zoom);
+            Pan = new Vector2(Mathf.Clamp(Pan.x, -hx * freedom, hx * freedom), Mathf.Clamp(Pan.y, -hy * freedom, hy * freedom));
+            center += right * Pan.x + up * Pan.y;
             Vector3 position = center - fwd * 80;
             float k = instant ? 1 : 1 - Mathf.Exp(-6 * Time.deltaTime);
             Camera.orthographicSize = Mathf.Lerp(Camera.orthographicSize, size, k);

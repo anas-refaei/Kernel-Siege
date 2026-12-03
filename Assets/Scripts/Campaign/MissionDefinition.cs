@@ -66,6 +66,7 @@ namespace KernelSiege
         public float CloudsOpenSeconds, CameraSeconds, StartZoom, StartYaw, TowerLightSeconds, TitleFadeSeconds, TitleHoldSeconds;
         public int CloudCount;
         public float DeployPitch, DeployYaw, DeployRoll;
+        public float SecondsPerTurn, MinZoom;
         public float TowerLightStart { get { return Math.Max(CloudsOpenSeconds, CameraSeconds); } }
         public float TitleStart { get { return TowerLightStart + TowerLightSeconds; } }
         public float IntroEnd { get { return TitleStart + TitleFadeSeconds + TitleHoldSeconds; } }
@@ -265,11 +266,14 @@ namespace KernelSiege
                 range("introTowerLightSeconds", pr.introTowerLightSeconds, 0, 10);
                 range("introTitleFadeSeconds", pr.introTitleFadeSeconds, 0, 10);
                 range("introTitleHoldSeconds", pr.introTitleHoldSeconds, 0, 20);
+                range("playbackSecondsPerTurn", pr.playbackSecondsPerTurn, 0.1f, 5);
+                range("playbackMinZoom", pr.playbackMinZoom, 0.2f, 1);
                 if (pr.deployCameraRotation == null || pr.deployCameraRotation.Length != 3) errors.Add("presentation.deployCameraRotation must be [pitch, yaw, roll]");
                 else range("deployCameraRotation pitch", pr.deployCameraRotation[0], 20, 90);
                 look = new MissionPresentation
                 {
                     CloudsOpenSeconds = pr.introCloudsOpenSeconds, CameraSeconds = pr.introCameraSeconds, StartZoom = pr.introStartZoom, StartYaw = pr.introStartYaw,
+                    SecondsPerTurn = pr.playbackSecondsPerTurn, MinZoom = pr.playbackMinZoom,
                     CloudCount = pr.introCloudCount, TowerLightSeconds = pr.introTowerLightSeconds, TitleFadeSeconds = pr.introTitleFadeSeconds, TitleHoldSeconds = pr.introTitleHoldSeconds,
                     DeployPitch = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[0] : 0,
                     DeployYaw = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[1] : 0,
