@@ -8,6 +8,9 @@
         public const int MaximumTasks = 15;
         public const int MaximumBurst = 30;
         public const int MaximumPriority = 3;
+        // Tower promotion (visual only): after this many completed (destroyed) processes a tower is
+        // shown as its tier-2 model. Never read by a scheduler or simulator; stats stay identical.
+        public const int UpgradeThreshold = 10;
         // One turn = one CPU time unit. All simulation times are integers.
         // Higher numeric priority wins; ties: arrival then enemy ID.
     }

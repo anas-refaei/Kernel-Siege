@@ -31,3 +31,7 @@ MonoBehaviour:
   Crystal: {fileID: 919132149155446097, guid: 5ee599d806f5b9c428d0c2d35b9633de, type: 3}
   Bolt: {fileID: 919132149155446097, guid: d16bf6f09a535ea4487b29c41ba31bc9, type: 3}
   RangeRing: {fileID: 919132149155446097, guid: 00f33039dd61ff24f890dfe53df8c133, type: 3}
+  SentinelT2: {fileID: 919132149155446097, guid: 5bbdf4d169f1dcc478d7fdec6563d10e, type: 3}
+  SniperT2: {fileID: 919132149155446097, guid: 9bbf0770fb64d0546bbacafbb47c4ce3, type: 3}
+  FinisherT2: {fileID: 919132149155446097, guid: 0adc4170a2802b54ab1579df9a846420, type: 3}
+  GuardianT2: {fileID: 919132149155446097, guid: a5220c411380bba4eace282f0b357069, type: 3}

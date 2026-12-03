@@ -10,6 +10,8 @@ namespace KernelSiege
         public GameObject Scout, Swarm, Carrier, Tank, Boss;
         public GameObject DataVault, SpawnPortal, TowerSlot, PathTile, GroundTile, Rocks, Pylon;
         public GameObject Crystal, Bolt, RangeRing;
+        // Tier 2 (promoted) towers: Assets/Art/Models/Tiers/Towers/Tower_<Name>_T2.fbx. Tier 1 = the fields above.
+        public GameObject SentinelT2, SniperT2, FinisherT2, GuardianT2;
 
         public const string ResourceName = "KernelSiegeArt";
 
@@ -22,6 +24,24 @@ namespace KernelSiege
                 case SchedulingAlgorithm.SRTF: return Finisher;
                 default: return Guardian;
             }
+        }
+
+        // The model for a tower tier; falls back to tier 1 when a tier model is missing.
+        public GameObject Tower(SchedulingAlgorithm algorithm, int tier)
+        {
+            if (tier >= 2)
+            {
+                GameObject t2;
+                switch (algorithm)
+                {
+                    case SchedulingAlgorithm.FCFS: t2 = SentinelT2; break;
+                    case SchedulingAlgorithm.SJF: t2 = SniperT2; break;
+                    case SchedulingAlgorithm.SRTF: t2 = FinisherT2; break;
+                    default: t2 = GuardianT2; break;
+                }
+                if (t2 != null) return t2;
+            }
+            return Tower(algorithm);
         }
 
         public GameObject Enemy(EnemyPreset type)
@@ -56,6 +76,8 @@ namespace KernelSiege
             art.DataVault = m("World/DataVault"); art.SpawnPortal = m("World/SpawnPortal"); art.TowerSlot = m("World/TowerSlot");
             art.PathTile = m("World/PathTile"); art.GroundTile = m("World/GroundTile"); art.Rocks = m("World/Deco_Rocks"); art.Pylon = m("World/Deco_Pylon");
             art.Crystal = m("Items/Crystal"); art.Bolt = m("FX/FX_Bolt"); art.RangeRing = m("FX/FX_RangeRing");
+            art.SentinelT2 = m("Tiers/Towers/Tower_Sentinel_T2"); art.SniperT2 = m("Tiers/Towers/Tower_Sniper_T2");
+            art.FinisherT2 = m("Tiers/Towers/Tower_Finisher_T2"); art.GuardianT2 = m("Tiers/Towers/Tower_Guardian_T2");
             return art;
         }
 #endif

@@ -25,6 +25,16 @@ namespace KernelSiege
         Bounds bounds; Material[] boltMaterials; bool framed;
         readonly List<Material> owned = new List<Material>();
 
+        // tower promotion (visual only, see TowerPromotion)
+        SchedulingAlgorithm? towerAlgorithm; int towerTier = 1;
+        GameObject burst; Light burstLight; float burstT = -1, burstSize = 1; Color burstColor;
+        readonly List<Material> burstMaterials = new List<Material>();
+        public const float BurstSeconds = 0.8f;
+        public int TowerTier { get { return towerTier; } }
+        public SchedulingAlgorithm? TowerAlgorithm { get { return towerAlgorithm; } }
+        public float PromotedAt { get; private set; } = -99;
+        public Vector3 TowerLabelPosition { get { return (tower != null ? tower.transform.position : towerPos) + Vector3.up * 2.15f; } }
+
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
@@ -78,6 +88,7 @@ namespace KernelSiege
             if (root != null) Destroy(root.gameObject);
             root = new GameObject("Board").transform; root.SetParent(transform, false);
             enemies.Clear(); pendingKill.Clear(); vaultCrystals.Clear(); tower = null;
+            EndBurst();
             PathLength = Mathf.Clamp(pathLength, 2, 60);
             LayoutPath(PathLength);
 
@@ -133,7 +144,7 @@ namespace KernelSiege
         public void SetTower(SchedulingAlgorithm? algorithm)
         {
             if (tower != null) Destroy(tower.gameObject);
-            tower = null;
+            tower = null; towerAlgorithm = algorithm; towerTier = 1; PromotedAt = -99; EndBurst();
             if (!algorithm.HasValue || root == null) return;
             var at = slotAnchor != null ? slotAnchor.position : towerPos + Vector3.up * 0.26f;
             var go = Spawn(art.Tower(algorithm.Value), at, Quaternion.LookRotation(points[PathLength / 2] - towerPos), "Tower_" + algorithm.Value);
@@ -142,6 +153,86 @@ namespace KernelSiege
             tower.Bind();
             tower.SetPowered(false);
             TintBolts(KsColors.Tower(algorithm.Value));
+        }
+
+        // Shows the tower as tier 1 or 2. A promotion (tier going up, animate = true) keeps the turret's aim
+        // and position and plays the flash, ring burst, scale pop and core light; stepping back swaps silently.
+        public void SetTowerTier(int tier, bool animate)
+        {
+            tier = Mathf.Clamp(tier, 1, TowerPromotion.MaxTier);
+            if (tower == null || !towerAlgorithm.HasValue || tier == towerTier) return;
+            var old = tower;
+            var go = Spawn(art.Tower(towerAlgorithm.Value, tier), old.transform.position, old.transform.rotation, old.name);
+            if (go == null) return;
+            bool up = tier > towerTier;
+            towerTier = tier;
+            TowerView next; if (!go.TryGetComponent(out next)) next = go.AddComponent<TowerView>();
+            next.Bind();
+            next.CopyPoseFrom(old);
+            old.gameObject.SetActive(false); Destroy(old.gameObject);
+            tower = next;
+            if (up && animate)
+            {
+                next.PlayPromotion();
+                RingBurst(KsColors.Tower(towerAlgorithm.Value));
+                PromotedAt = Time.time;
+            }
+            else { EndBurst(); PromotedAt = -99; }
+        }
+
+        // A ring of light in the tower's colour that expands from its pad, with a short point-light flash.
+        void RingBurst(Color c)
+        {
+            EndBurst();
+            if (art.RangeRing == null || root == null) return;
+            var at = (slotAnchor != null ? slotAnchor.position : towerPos + Vector3.up * 0.26f) + Vector3.up * 0.03f;
+            burst = Spawn(art.RangeRing, at, Quaternion.identity, "PromotionBurst");
+            if (burst == null) return;
+            float size = 0;
+            foreach (var r in burst.GetComponentsInChildren<Renderer>())
+            {
+                size = Mathf.Max(size, r.bounds.size.x);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                foreach (var m in r.materials)
+                {
+                    burstMaterials.Add(m);
+                    // URP Lit -> transparent, so the ring can fade out
+                    m.SetFloat("_Surface", 1); m.SetOverrideTag("RenderType", "Transparent");
+                    m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                    m.SetInt("_ZWrite", 0); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.EnableKeyword("_EMISSION");
+                    m.renderQueue = (int)RenderQueue.Transparent;
+                }
+            }
+            burstSize = size > 0.01f ? size : 1;
+            var flash = new GameObject("PromotionFlash");
+            flash.transform.SetParent(root, false);
+            flash.transform.position = at + Vector3.up * 1.0f;
+            burstLight = flash.AddComponent<Light>();
+            burstLight.type = LightType.Point; burstLight.color = c; burstLight.range = 5f; burstLight.intensity = 0;
+            burstColor = c; burstT = 0;
+            AnimateBurst();
+        }
+
+        void AnimateBurst()
+        {
+            float k = burstT / BurstSeconds;
+            if (k >= 1 || burst == null) { EndBurst(); return; }
+            float diameter = Mathf.Lerp(0.6f, 3.4f, 1 - (1 - k) * (1 - k));        // fast out, slowing down
+            burst.transform.localScale = new Vector3(diameter / burstSize, 1, diameter / burstSize);
+            float fade = (1 - k) * (1 - k);
+            var baseColor = new Color(burstColor.r, burstColor.g, burstColor.b, fade);
+            foreach (var m in burstMaterials) { m.SetColor(BaseColor, baseColor); m.SetColor(EmissionColor, burstColor * 6f * fade); }
+            if (burstLight != null) burstLight.intensity = 12f * Mathf.Clamp01(burstT / 0.05f) * Mathf.Clamp01(1 - burstT / 0.45f);
+        }
+
+        void EndBurst()
+        {
+            burstT = -1;
+            foreach (var m in burstMaterials) if (m != null) Destroy(m);
+            burstMaterials.Clear();
+            if (burst != null) Destroy(burst);
+            if (burstLight != null) Destroy(burstLight.gameObject);
+            burst = null; burstLight = null;
         }
 
         void LayoutPath(int length)
@@ -315,6 +406,7 @@ namespace KernelSiege
             }
             if (vaultCore != null) vaultCore.localRotation = Quaternion.Euler(0, Time.time * 40, 0);
             if (vaultRing != null) vaultRing.localRotation = Quaternion.Euler(0, -Time.time * 25, 0);
+            if (burstT >= 0) { burstT += Time.deltaTime; AnimateBurst(); }
             if (portalField != null) portalField.localScale = Vector3.one * (1 + Mathf.Sin(Time.time * 2.4f) * 0.03f);
         }
 
@@ -349,6 +441,6 @@ namespace KernelSiege
             return p.z > 0;
         }
 
-        void OnDestroy() { foreach (var m in owned) if (m != null) Destroy(m); }
+        void OnDestroy() { foreach (var m in owned) if (m != null) Destroy(m); EndBurst(); }
     }
 }

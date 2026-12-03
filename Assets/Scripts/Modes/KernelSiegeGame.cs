@@ -36,6 +36,10 @@ namespace KernelSiege
         bool snapping;
         float speed = 2f, attractRestart;
         string toast; Color toastColor; float toastUntil;
+        // tower promotion (visual only): completed processes per frame of the replay on the board
+        const int BoardTowerId = 1;                 // the single-tower replays use tower id 1
+        const float PromotionLabelSeconds = 1.5f;
+        SimulationReplay countedReplay; int[] completedTimeline = new int[0];
         readonly List<Camera> disabledCameras = new List<Camera>();
         readonly List<Light> disabledLights = new List<Light>();
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -141,6 +145,7 @@ namespace KernelSiege
         void OnFrame(TurnSnapshot f)
         {
             previousFrame = frame; frame = f;
+            board.SetTowerTier(TowerPromotion.Tier(CompletedNow()), !snapping && f != null);   // before Show: the new model fires
             board.Show(f, snapping);
             if (snapping || f == null || view != View.Playback || run == null) return;
             DetectEvents(f, previousFrame);
@@ -175,6 +180,29 @@ namespace KernelSiege
 
         void Toast(string text, Color color) { toast = text; toastColor = color; toastUntil = Time.time + Mathf.Max(1.4f, player.SecondsPerTurn * 1.6f); }
 
+        // Processes the board's tower has completed up to the current frame (0 before the first frame).
+        int CompletedNow()
+        {
+            if (player.Replay == null || player.FrameIndex < 0) return 0;
+            if (!ReferenceEquals(countedReplay, player.Replay))
+            { countedReplay = player.Replay; completedTimeline = TowerPromotion.CompletedTimeline(player.Replay, BoardTowerId); }
+            int i = player.FrameIndex;
+            return i < completedTimeline.Length ? completedTimeline[i] : 0;
+        }
+
+        // One frame back: replays silently up to the previous frame (the tower drops back to tier 1
+        // when that frame is before the promotion).
+        void StepBack()
+        {
+            if (player.Replay == null || player.FrameIndex < 0) return;
+            int target = player.FrameIndex - 1;
+            snapping = true;
+            player.Reset();
+            while (player.FrameIndex < target) player.Step();
+            snapping = false;
+            toast = null;
+        }
+
         void Restart() { snapping = true; player.Reset(); snapping = false; frame = previousFrame = null; player.Play(); }
 
         void SkipToEnd()
@@ -192,6 +220,7 @@ namespace KernelSiege
             if (k == null) return;
             if (k.spaceKey.wasPressedThisFrame) { if (player.State == PlaybackState.Playing) player.Pause(); else player.Play(); }
             if (k.rightArrowKey.wasPressedThisFrame) { player.Pause(); player.Step(); }
+            if (k.leftArrowKey.wasPressedThisFrame) StepBack();
         }
 
         // ------------------------------------------------------------------ OnGUI
@@ -273,6 +302,7 @@ namespace KernelSiege
             if (run == null) return;
             float W = KsGui.W, H = KsGui.H;
             DrawEnemyTags();
+            DrawPromotionLabel();
 
             // top bar
             KsGui.Fill(new Rect(0, 0, W, 92), KsColors.Panel);
@@ -298,12 +328,13 @@ namespace KernelSiege
             if (KsGui.Button(new Rect(bx, by, 120, 44), "Restart", size: 18)) Restart();
             bool playing = player.State == PlaybackState.Playing;
             if (KsGui.Button(new Rect(bx + 132, by, 130, 44), playing ? "Pause" : "Play", KsColors.Good, selected: playing, size: 18)) { if (playing) player.Pause(); else player.Play(); }
-            if (KsGui.Button(new Rect(bx + 274, by, 110, 44), "Step", size: 18)) { player.Pause(); player.Step(); }
-            if (KsGui.Button(new Rect(bx + 396, by, 150, 44), "Skip to end", size: 18)) SkipToEnd();
-            KsGui.Text(new Rect(bx + 572, by - 2, 220, 22), "Speed  " + speed.ToString("0.0", Inv) + " turns/s", 16, KsColors.Muted);
-            float s = GUI.HorizontalSlider(new Rect(bx + 572, by + 24, 220, 20), speed, 0.5f, 8f);
+            if (KsGui.Button(new Rect(bx + 274, by, 100, 44), "< Back", size: 18)) { player.Pause(); StepBack(); }
+            if (KsGui.Button(new Rect(bx + 386, by, 100, 44), "Step >", size: 18)) { player.Pause(); player.Step(); }
+            if (KsGui.Button(new Rect(bx + 498, by, 150, 44), "Skip to end", size: 18)) SkipToEnd();
+            KsGui.Text(new Rect(bx + 672, by - 2, 220, 22), "Speed  " + speed.ToString("0.0", Inv) + " turns/s", 16, KsColors.Muted);
+            float s = GUI.HorizontalSlider(new Rect(bx + 672, by + 24, 220, 20), speed, 0.5f, 8f);
             if (Math.Abs(s - speed) > 0.001f) { speed = Mathf.Round(s * 2) / 2; player.SetSpeed(speed); }
-            KsGui.Text(new Rect(bx + 810, by + 10, 330, 30), "Space = play / pause   ·   Right arrow = step", 15, KsColors.Muted);
+            KsGui.Text(new Rect(bx + 910, by + 10, 360, 30), "Space = play / pause   ·   Left / Right arrow = step", 15, KsColors.Muted);
 
             float right = bottom.xMax - 18;
             if (run.Lab)
@@ -344,6 +375,28 @@ namespace KernelSiege
             }
         }
 
+        // "PROMOTED: <Tower> Mk II" above the tower for 1.5 s after a promotion (rises and fades).
+        void DrawPromotionLabel()
+        {
+            float age = Time.time - board.PromotedAt;
+            if (age < 0 || age > PromotionLabelSeconds || !board.TowerAlgorithm.HasValue) return;
+            Vector2 sp;
+            if (!board.ScreenPoint(board.TowerLabelPosition, out sp)) return;
+            var p = KsGui.FromScreen(sp);
+            var alg = board.TowerAlgorithm.Value;
+            var color = KsColors.Tower(alg);
+            string text = "PROMOTED: " + TowerInfo.Name(alg) + " Mk II";
+            float rise = Mathf.SmoothStep(0, 1, age / PromotionLabelSeconds) * 36;
+            float alpha = Mathf.Clamp01(age / 0.15f) * Mathf.Clamp01((PromotionLabelSeconds - age) / 0.4f);
+            var size = KsGui.Style(24, color, true).CalcSize(new GUIContent(text));
+            var r = new Rect(p.x - size.x / 2 - 18, p.y - 48 - rise, size.x + 36, 42);
+            var old = GUI.color;
+            GUI.color = new Color(1, 1, 1, alpha);
+            KsGui.Fill(r, new Color(0.02f, 0.03f, 0.05f, 0.9f)); KsGui.Outline(r, color, 2);
+            KsGui.Text(r, text, 24, color, true, TextAnchor.MiddleCenter);
+            GUI.color = old;
+        }
+
         void DrawQueuePanel(Rect r)
         {
             KsGui.Panel(r, KsColors.Tower(run.Algorithm));
@@ -352,7 +405,12 @@ namespace KernelSiege
             y += 26;
             float th = KsGui.TextHeight(TowerInfo.Rule(run.Algorithm), w, 15);
             KsGui.Text(new Rect(x, y, w, th), TowerInfo.Rule(run.Algorithm), 15, KsColors.Muted, false, TextAnchor.UpperLeft, true);
-            y += th + 14;
+            y += th + 6;
+            int completed = CompletedNow();
+            string promo = board.TowerTier >= 2 ? "MK II  ·  " + completed + " processes completed"
+                : "Completed " + completed + " / " + GameRules.UpgradeThreshold + "  ·  promotion to Mk II";
+            KsGui.Text(new Rect(x, y, w, 20), promo, 15, board.TowerTier >= 2 ? KsColors.Tower(run.Algorithm) : KsColors.Muted, board.TowerTier >= 2);
+            y += 28;
 
             var jobs = run.Wave.ToDictionary(p => p.Id);
             int t = frame == null ? 0 : frame.Turn;

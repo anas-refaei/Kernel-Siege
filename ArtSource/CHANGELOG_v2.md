@@ -60,6 +60,25 @@ row share one camera centre so ground line and height compare).
 `blender -b --factory-startup --python tiers.py -- --anchors` (name/position report, `<temp>/ks_tiers_raw/anchors.json`),
 `… -- --cells` (renders to `<temp>/ks_tiers_raw/`), then `python tiers.py` (writes `_Tiers.png`).
 
+### Implemented: tower promotion T1 → T2 (second commit on `Hashad`)
+* `GameRules.UpgradeThreshold = 10`. `Simulation/TowerPromotion.cs` (pure, read-only on replays): `CompletedTimeline(replay,
+  towerId)` counts per frame the processes the tower destroyed – each process once, the first frame it is `Destroyed`,
+  credited to the tower that fired the kill shot; `Escaped` never counts. `Tier(n)` = 2 from 10 on. A process that
+  reached the vault and is destroyed there later still counts (it completed; single-tower modes have no `Escaped`).
+* `KernelSiegeArt`: `SentinelT2 … GuardianT2` + `Tower(algorithm, tier)` (falls back to tier 1); `KernelSiegeArt.asset`
+  rebuilt. `KernelSiegeGame.OnFrame` derives the tier from the frame index and calls
+  `KernelSiegeBoard.SetTowerTier(tier, animate)` before `Show`: the new model takes the old position, root rotation,
+  `TurretPivot` rotation and power state (`TowerView.CopyPoseFrom`). Going back (Restart, new **< Back** button /
+  Left arrow, which replays silently to the previous frame) swaps back to tier 1 with no animation.
+* Animation (only when the tier goes up during normal playback): glow flash ×4 → ×1 in 0.35 s, scale pop
+  1 → 0.8 → 1.18 → 1 in 0.6 s, `<Tower>_Core` dark → ×5 → ×1 over 1.3 s (`TowerView`), a `FX_RangeRing` copy in the
+  tower colour expanding 0.6 → 3.4 from the pad and fading (0.8 s) with a point-light flash, and the label
+  **"PROMOTED: <Tower> Mk II"** rising and fading above the tower for 1.5 s. The queue panel shows
+  "Completed n / 10".
+* Not wired: KernelSiegeApp.cs / KernelSiegeWorld.cs (untouched), Carousel and tier 3, enemy tiers.
+* Lab scenario **"Tower promotion (12 enemies)"**; self tests for counting, threshold, stepping back, campaign
+  replays and unchanged metrics.
+
 ### C# plan for upgrade tiers (not implemented)
 
 **Rule: upgrades are VISUAL ONLY.** Damage stays exactly 1 per turn, every tower keeps identical stats, and no

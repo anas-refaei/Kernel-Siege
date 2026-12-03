@@ -103,6 +103,68 @@ public static class KernelSiegeSelfTests
         var gap=SingleTowerReplay.Build(new[]{new ProcessData(1,1000000,1,0)},SchedulerFactory.Create(SchedulingAlgorithm.FCFS).Run(new[]{new ProcessData(1,1000000,1,0)}),12,GameMode.CustomWaveLab);
         Check(gap.Turns.Count==3,"replay idle gap stays compact");
         Check(EnemyCatalog.Classify(new ProcessData(1,0,2,0))==EnemyPreset.Scout&&EnemyCatalog.Classify(new ProcessData(1,0,15,3))==EnemyPreset.Boss&&EnemyCatalog.TurnsToVault(new ProcessData(1,0,1,0),7)==4,"enemy catalog");
-        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials and vault rule.";
+        TowerPromotionTests();
+        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule and tower promotion.";
+    }
+
+    // Tower promotion is visual only: completed (destroyed) processes per tower are counted from the replay,
+    // escaped ones never count, and the tier is 2 from the frame of the UpgradeThreshold-th completion on.
+    static void TowerPromotionTests()
+    {
+        Check(GameRules.UpgradeThreshold==10,"promotion threshold is 10");
+        Check(TowerPromotion.Tier(0)==1&&TowerPromotion.Tier(9)==1&&TowerPromotion.Tier(10)==2&&TowerPromotion.Tier(25)==2,"promotion tier rule 9 -> 1, 10 -> 2");
+        Check(TowerPromotion.CompletedTimeline(null,1).Length==0&&TowerPromotion.CompletedAt(new SimulationReplay(),1,5)==0,"promotion empty replay");
+
+        // Hand-made replay: credit goes to the tower that fired the kill shot; an escaped enemy never counts.
+        var R=EnemyStatus.Ready;var D=EnemyStatus.Destroyed;var X=EnemyStatus.Escaped;
+        var hand=new SimulationReplay();
+        hand.Turns.Add(PromotionFrame(0,new[]{R,R,R,R},1,2,2,3));        // T1 -> E2, T2 -> E3
+        hand.Turns.Add(PromotionFrame(1,new[]{D,D,R,R},1,1,2,2));        // T1 kills E1, T2 kills E2 (hit by T1 before)
+        hand.Turns.Add(PromotionFrame(2,new[]{D,D,X,D},1,4));            // E3 escapes (last hit by T2), T1 kills E4
+        hand.Turns.Add(PromotionFrame(3,new[]{D,D,X,D}));                // nothing new: no double counting
+        Check(TowerPromotion.CompletedTimeline(hand,1).SequenceEqual(new[]{0,1,2,2}),"promotion count tower 1 per frame");
+        Check(TowerPromotion.CompletedTimeline(hand,2).SequenceEqual(new[]{0,1,1,1}),"promotion count tower 2 (kill shot wins, escaped not counted)");
+        Check(TowerPromotion.CompletedAt(hand,1,-1)==0&&TowerPromotion.CompletedAt(hand,1,99)==2,"promotion count clamps frame index");
+
+        // 12 one-HP tasks at t=0 under FCFS: one completion per turn, promoted exactly at the 10th (frame 9).
+        var twelve=Enumerable.Range(1,12).Select(i=>new ProcessData(i,0,1,0)).ToArray();
+        var fcfs=SingleTowerReplay.Build(twelve,SchedulerFactory.Create(SchedulingAlgorithm.FCFS).Run(twelve),12,GameMode.CustomWaveLab);
+        var line=TowerPromotion.CompletedTimeline(fcfs,1);
+        for(int t=0;t<12;t++)Check(line[t]==t+1,"promotion one completion per turn t"+t);
+        Check(TowerPromotion.PromotionFrame(fcfs,1)==9,"promotion at the 10th completion");
+        Check(TowerPromotion.Tier(line[8])==1&&TowerPromotion.Tier(line[9])==2,"stepping back before the 10th kill shows tier 1");
+        Check(TowerPromotion.CompletedTimeline(fcfs,2).All(c=>c==0),"promotion: other tower ids get nothing");
+
+        // Mixed wave (the Lab "Tower promotion" scenario) under every algorithm: visual only, results unchanged.
+        var mixed=new[]{new ProcessData(1,0,2,0),new ProcessData(2,0,1,0),new ProcessData(3,1,3,1),new ProcessData(4,1,1,0),new ProcessData(5,2,2,0),new ProcessData(6,3,1,2),
+            new ProcessData(7,4,2,0),new ProcessData(8,5,1,0),new ProcessData(9,6,3,1),new ProcessData(10,7,1,0),new ProcessData(11,8,2,3),new ProcessData(12,9,1,0)};
+        foreach(SchedulingAlgorithm algorithm in Enum.GetValues(typeof(SchedulingAlgorithm)))
+        {
+            var before=SchedulerFactory.Create(algorithm).Run(mixed);
+            var replay=SingleTowerReplay.Build(mixed,before,12,GameMode.CustomWaveLab);
+            string frames=string.Join(";",replay.Turns.Select(f=>f.Turn+":"+string.Join(",",f.Enemies.Select(e=>e.ProcessId+"/"+e.RemainingHP+"/"+e.Status).ToArray())).ToArray());
+            var counts=TowerPromotion.CompletedTimeline(replay,1);
+            int at=TowerPromotion.PromotionFrame(replay,1);
+            Check(counts.Last()==12,algorithm+" promotion counts all 12 completions");
+            Check(at>0&&counts[at]==10&&counts[at-1]==9,algorithm+" promotion frame = 10th completion");
+            Check(replay.Turns[at].Enemies.Count(e=>e.Status==EnemyStatus.Destroyed&&e.CompletionTime<=replay.Turns[at].Turn+1)==10,algorithm+" promotion frame matches the replay's destroyed count");
+            for(int i=1;i<counts.Length;i++)Check(counts[i]-counts[i-1]<=1,algorithm+" at most one completion per turn (1 damage per turn)");
+            var after=SchedulerFactory.Create(algorithm).Run(mixed);
+            Check(Math.Abs(before.AverageWaitingTime-after.AverageWaitingTime)<1e-9&&Math.Abs(before.AverageTurnaroundTime-after.AverageTurnaroundTime)<1e-9&&Math.Abs(before.AverageResponseTime-after.AverageResponseTime)<1e-9,algorithm+" metrics unchanged by promotion");
+            Check(string.Join(";",replay.Turns.Select(f=>f.Turn+":"+string.Join(",",f.Enemies.Select(e=>e.ProcessId+"/"+e.RemainingHP+"/"+e.Status).ToArray())).ToArray())==frames,algorithm+" promotion does not change the replay");
+        }
+
+        // Campaign replay with two towers: per-tower counts add up to the destroyed enemies; escaped ones never count.
+        var camp=new CampaignSimulator().Run(WavePresets.Create(0),new[]{new TowerRuntimeState{TowerId=1,Algorithm=SchedulingAlgorithm.FCFS,SlotIndex=0},new TowerRuntimeState{TowerId=2,Algorithm=SchedulingAlgorithm.SJF,SlotIndex=3}},12,0);
+        int destroyed=camp.Turns.Last().Enemies.Count(e=>e.Status==EnemyStatus.Destroyed);
+        Check(TowerPromotion.CompletedTimeline(camp,1).Last()+TowerPromotion.CompletedTimeline(camp,2).Last()==destroyed,"campaign promotion counts = destroyed (escaped excluded)");
+    }
+
+    static TurnSnapshot PromotionFrame(int turn,EnemyStatus[] status,params int[] shots)
+    {
+        var f=new TurnSnapshot{Turn=turn};
+        for(int i=0;i<status.Length;i++)f.Enemies.Add(new EnemyRuntimeState{ProcessId=i+1,Status=status[i]});
+        for(int i=0;i+1<shots.Length;i+=2)f.Actions.Add(new TowerAction{TowerId=shots[i],TargetProcessId=shots[i+1]});
+        return f;
     }
 }

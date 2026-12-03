@@ -27,7 +27,7 @@ namespace KernelSiege
         static readonly string[] ScenarioNames =
         {
             "Simultaneous arrivals", "Staggered arrivals", "SRTF preemption (worked example)", "Idle CPU (gap between arrivals)",
-            "Ties (equal burst and priority)", "Convoy effect", "Single task"
+            "Ties (equal burst and priority)", "Convoy effect", "Single task", "Tower promotion (12 enemies)"
         };
 
         static ProcessData[] Scenario(int i)
@@ -40,6 +40,13 @@ namespace KernelSiege
                 case 3: return WavePresets.Create(5);
                 case 4: return new[] { new ProcessData(1, 0, 3, 2), new ProcessData(2, 0, 3, 2), new ProcessData(3, 0, 3, 2) };
                 case 5: return WavePresets.Create(1);
+                case 7:   // 12 short tasks: the tower completes its 10th process mid-wave and is promoted to Mk II
+                    return new[]
+                    {
+                        new ProcessData(1, 0, 2, 0), new ProcessData(2, 0, 1, 0), new ProcessData(3, 1, 3, 1), new ProcessData(4, 1, 1, 0),
+                        new ProcessData(5, 2, 2, 0), new ProcessData(6, 3, 1, 2), new ProcessData(7, 4, 2, 0), new ProcessData(8, 5, 1, 0),
+                        new ProcessData(9, 6, 3, 1), new ProcessData(10, 7, 1, 0), new ProcessData(11, 8, 2, 3), new ProcessData(12, 9, 1, 0)
+                    };
                 default: return new[] { new ProcessData(1, 0, 5, 2) };
             }
         }
