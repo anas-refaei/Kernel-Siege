@@ -13,6 +13,19 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
 3. Deployment: click a platform to place or remove a Sentinel (budget 4), with the range tiles shown on hover. Sniper is locked ("Unlocks after Stage 1").
 4. **Start Stage 1** shows a "Deployment locked in" placeholder. Phase 3 starts here.
 
+### Decisions that override the original spec (agreed with the user)
+- Enemy HP/crystals: Scout 2/0, Swarm 1/0, Carrier 4/3, Tank 8/1, Boss 14/3. Speeds: 2/2/1/1/1 tiles per turn.
+- **In range** = the enemy stands on a range tile OR passed over one during its last move (so fast enemies can't skip a range).
+- Range tiles: the nearest 4 road tiles plus ties, at most 5 (pad 5 = 18, 19, 20, 41).
+- Locks: valid locks are handled first and keep their target. Then free towers pick, in pad order.
+- After the one change, the tower keeps the pad's completed count.
+- **Stage 1 is Sentinel (FCFS) only.** Sniper is shown locked ("Unlocks after Stage 1") and unlocks between stages for the ONE change. This is set in the mission JSON per stage (`allowedTowers`).
+- Missed deadlines (enemies that reach the Crystal Tower) never count as completed. In Trials and the Lab, vault-reaching enemies still count as completed, as before.
+- **3-star numbers (35 four-pad placements, Stage 1 all Sentinel):** 2/35 reach 3 stars with no switch, and 20/35 with the best single switch. Before the stage lock: all-Sentinel 2/35, all-Sniper 27/35, best mix 28/35. That is why the lock was added.
+- **Analysis and results:** "Missed" is the main score. Add a **fair-comparison line**: avg WT/TAT/RT over only the enemies destroyed in BOTH runs. Its one-line note: averages cover only destroyed enemies, so runs that destroy different sets aren't comparable. Example: all-SJF WT 10.95 vs one-switch 9.26 makes SJF look like it is "losing".
+- **Gantt:** the palette repeats with 40 enemies, so every block shows the enemy id.
+- Phase 3 is split: **3A** = Stage 1 playback, the angled camera, playback controls, a simple HUD and a "Stage 1 complete" panel. **3B** = analysis, the one change, Stage 2 and results with "What if?".
+
 ### Files
 **Simulation (pure C#, deterministic, no UnityEngine except the loader):**
 - `Assets/Scripts/Campaign/MissionData.cs`: JSON DTOs.
