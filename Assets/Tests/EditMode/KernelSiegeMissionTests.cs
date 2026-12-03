@@ -33,6 +33,7 @@ public static class KernelSiegeMissionTests
         RealMissionInvariants(real);
         CompletedCountsCarryAcrossStages(real);
         Stage2ConvoyLesson(real);
+        StageTowerRules(real);
 #if UNITY_5_3_OR_NEWER
         LevelMatchesMission(real);
 #endif
@@ -50,7 +51,7 @@ public static class KernelSiegeMissionTests
             enemyTypes = types,
             stars = new[] { new MissionStarData { maxStolen = 1, stars = 3 }, new MissionStarData { maxStolen = 4, stars = 2 }, new MissionStarData { maxStolen = Math.Min(9, crystals - 1), stars = 1 } },
             pads = pads,
-            stages = stages.Select((e, i) => new MissionStageData { name = "Stage " + (i + 1), enemies = e }).ToArray()
+            stages = stages.Select((e, i) => new MissionStageData { name = "Stage " + (i + 1), allowedTowers = new[] { "FCFS", "SJF" }, enemies = e }).ToArray()
         };
     }
     static MissionPadData Pad(int n, params int[] tiles) { return new MissionPadData { pad = n, rangeTiles = tiles }; }
@@ -219,6 +220,7 @@ public static class KernelSiegeMissionTests
         var bad = Small(10, 10, new[] { Pad(1, 3, 47) }, new[] { Type("Scout", 2, 2), Type("Tank", 40, 1) },
             new[] { E(1, "Scout", 0), E(1, "Scout", 2), E(2, "Tnak", 1), E(3, "Scout", -1) });
         bad.towerTypes[1].algorithm = "LIFO";
+        bad.stages[0].allowedTowers = new[] { "FCFS" };   // SJF is no longer a tower type here
         bad.stars[1].stars = 5;
         var e = Catch(() => MissionValidator.Build(bad, "bad.json"));
         Check(e != null, "validator rejects a broken file");
@@ -261,6 +263,14 @@ public static class KernelSiegeMissionTests
         Check(s2.First().Type == EnemyPreset.Tank && s2.First().Spawn == 0, "mission 1: a Tank arrives first in stage 2");
         Check(m.Stages[1].Hint.Contains("heavy processes incoming"), "mission 1: stage 2 hint");
         Check(new HashSet<int>(m.Stages.SelectMany(s => s.Enemies).Select(e => e.Id)).Count == 40, "mission 1: 40 unique enemy ids");
+        Check(m.Stages[0].AllowedTowers.SequenceEqual(new[] { F }) && m.Stages[1].AllowedTowers.SequenceEqual(new[] { F, S }), "mission 1: Stage 1 = Sentinel only, Stage 2 = Sentinel + Sniper");
+        var look = m.Presentation;
+        Check(look != null && look.CloudsOpenSeconds == 3 && look.DeployPitch == 90 && look.TowerLightStart >= look.CloudsOpenSeconds && look.IntroEnd > look.TitleStart, "mission 1: intro timings and top-down deployment camera");
+        var badLook = Small(10, 10, new[] { Pad(1, 3) }, new[] { Type("Scout", 2, 2) }, new[] { E(1, "Scout", 0) });
+        badLook.presentation = new MissionPresentationData { introCloudsOpenSeconds = 3, introCameraSeconds = 3, introStartZoom = 0.5f, introCloudCount = 20, deployCameraRotation = new float[] { 90, 0 } };
+        var le = Catch(() => MissionValidator.Build(badLook));
+        Check(le != null && le.Message.Contains("presentation.introStartZoom must be 1 to 10") && le.Message.Contains("deployCameraRotation must be [pitch, yaw, roll]"), "validator: presentation block is checked");
+        Check(m.UnlockStage(F) == 0 && m.UnlockStage(S) == 1 && m.UnlockStage(SchedulingAlgorithm.SRTF) == -1, "mission 1: Sniper unlocks for Stage 2");
     }
 
     // One enemy per tower per turn, one tower per enemy per turn, exact damage, deterministic, records complete.
@@ -274,7 +284,8 @@ public static class KernelSiegeMissionTests
                 string label = string.Join(",", place.Select(p => p.Pad + p.Algorithm.ToString()).ToArray());
                 for (int stage = 0; stage < 2; stage++)
                 {
-                    var r = MissionSimulator.RunStage(m, stage, place, 10);
+                    var sim = place.Any(p => !m.Allows(p.Algorithm, stage)) ? AllTowersOpen(m) : m;   // engine checks also cover Sniper on the Stage 1 workload
+                    var r = MissionSimulator.RunStage(sim, stage, place, 10);
                     var damage = new Dictionary<int, int>();
                     foreach (var turn in r.Turns)
                     {
@@ -295,10 +306,23 @@ public static class KernelSiegeMissionTests
                     }
                     Check(r.Towers.Sum(t => t.Completed) == r.CompletedCount, "invariant " + label + ": completions per tower = destroyed (missed excluded)");
                     Check(r.Towers.All(t => t.BusyTurns + t.IdleTurns == r.TotalTurns), "invariant: busy + idle = stage turns");
-                    var again = MissionSimulator.RunStage(m, stage, place, 10);
+                    var again = MissionSimulator.RunStage(sim, stage, place, 10);
                     Check(Fingerprint(again) == Fingerprint(r), "invariant " + label + ": deterministic");
                 }
             }
+    }
+
+    // Test-only copy of a mission where every tower type is allowed in every stage.
+    static MissionDefinition AllTowersOpen(MissionDefinition m)
+    {
+        var all = m.TowerTypes.Select(t => t.Algorithm).ToList().AsReadOnly();
+        return new MissionDefinition
+        {
+            Id = m.Id, Name = m.Name, Campaign = m.Campaign, Level = m.Level, Goal = m.Goal, RoadLength = m.RoadLength, Crystals = m.Crystals,
+            CrystalsPerMiss = m.CrystalsPerMiss, TowerBudget = m.TowerBudget, PromotionThreshold = m.PromotionThreshold,
+            TowerTypes = m.TowerTypes, EnemyTypes = m.EnemyTypes, Stars = m.Stars, Pads = m.Pads, Presentation = m.Presentation,
+            Stages = m.Stages.Select(s => new MissionStage { Index = s.Index, Name = s.Name, Workload = s.Workload, Hint = s.Hint, AllowedTowers = all, Enemies = s.Enemies }).ToList().AsReadOnly()
+        };
     }
 
     static string Fingerprint(StageResult r)
@@ -358,8 +382,52 @@ public static class KernelSiegeMissionTests
         Check(total == 35 && worse == 0 && better >= 30, "convoy: all-SJF better in " + better + "/35 placements, worse in " + worse);
     }
 
+    // ------------------------------------------------------------------ 10. towers allowed per stage
+    static void StageTowerRules(MissionDefinition m)
+    {
+        // Stage 1: Sentinel only; the Sniper unlocks for the one change before Stage 2.
+        Reject(() => MissionSimulator.ValidatePlacement(m, Place(2, F, 3, S)), "stage 1: Sniper is locked", "unlocks after Stage 1");
+        Reject(() => MissionSimulator.RunStage(m, 0, Place(2, S), 10), "stage 1 run: Sniper is locked", "locked in Stage 1");
+        Reject(() => MissionSimulator.RunMission(m, Place(2, S, 3, S, 4, S, 5, S)), "mission: all-Sniper start is not allowed", "unlocks after Stage 1");
+        Check(MissionSimulator.ValidatePlacement(m, Place(2, S, 3, F), 1).Count == 2, "stage 2: Sniper allowed");
+        var four = Place(2, F, 3, F, 4, F, 5, F);
+        Reject(() => MissionSimulator.ApplyChange(m, four, 2, S, 0), "change into stage 1: Sniper still locked", "Stage 0 does not exist");
+
+        // Validator: allowedTowers present, known, in towerTypes, no duplicates, never shrinks; every tower type used somewhere.
+        var bad = Small(10, 10, new[] { Pad(1, 3) }, new[] { Type("Scout", 2, 2) }, new[] { E(1, "Scout", 0) }, new[] { E(2, "Scout", 0) }, new[] { E(3, "Scout", 0) });
+        bad.stages[0].allowedTowers = new[] { "SJF", "SJF", "LIFO", "SRTF" };
+        bad.stages[1].allowedTowers = new[] { "FCFS" };
+        bad.stages[2].allowedTowers = null;
+        var e = Catch(() => MissionValidator.Build(bad, "stages.json"));
+        string[] mentions = { "stage 1: allowedTowers lists SJF twice", "unknown algorithm \"LIFO\"", "SRTF, which is not in towerTypes", "stage 2: allowedTowers must keep SJF", "stage 3: allowedTowers is missing" };
+        Check(e != null, "validator rejects bad allowedTowers");
+        foreach (var t in mentions) Check(e.Message.Contains(t), "validator message mentions '" + t + "': " + e.Message);
+        var never = Small(10, 10, new[] { Pad(1, 3) }, new[] { Type("Scout", 2, 2) }, new[] { E(1, "Scout", 0) });
+        never.stages[0].allowedTowers = new[] { "FCFS" };
+        Check(Catch(() => MissionValidator.Build(never)).Message.Contains("Sniper (SJF) is not allowed in any stage"), "validator: a tower type no stage allows");
+
+        // The design goal: with Stage 1 on Sentinels only, the one switch is what earns 3 stars.
+        int none3 = 0, best3 = 0, total = 0, worse = 0;
+        foreach (var pads in Combinations(m.Pads.Select(p => p.Number).ToArray(), m.TowerBudget))
+        {
+            var allF = pads.Select(p => new TowerPlacement(p, F)).ToList();
+            int none = MissionSimulator.RunMission(m, allF).Stars, best = none;
+            foreach (int p in pads) best = Math.Max(best, MissionSimulator.RunMission(m, allF, new TowerPlacement(p, S)).Stars);
+            total++; if (none == 3) none3++; if (best == 3) best3++; if (best < none) worse++;
+        }
+        Check(total == 35 && none3 == 2 && best3 == 20 && worse == 0, "stage rule: 3 stars with no switch " + none3 + "/35, with the best single switch " + best3 + "/35 (expected 2 and 20)");
+    }
+
+    static IEnumerable<int[]> Combinations(int[] items, int k)
+    {
+        if (k == 0) { yield return new int[0]; yield break; }
+        for (int i = 0; i <= items.Length - k; i++)
+            foreach (var rest in Combinations(items.Skip(i + 1).ToArray(), k - 1))
+                yield return new[] { items[i] }.Concat(rest).ToArray();
+    }
+
 #if UNITY_5_3_OR_NEWER
-    // ------------------------------------------------------------------ 10. level map file (Phase 2A)
+    // ------------------------------------------------------------------ 11. level map file (Phase 2A)
     // The level JSON and the mission agree, the stored range tiles follow the agreed rule
     // (nearest 4 road tiles + ties, at most 5), and every model the map needs is in the art library.
     static void LevelMatchesMission(MissionDefinition m)

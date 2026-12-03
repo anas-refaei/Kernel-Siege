@@ -18,10 +18,14 @@ namespace KernelSiege
         public IReadOnlyList<MissionStarBand> Stars;                    // ascending MaxStolen
         public IReadOnlyList<MissionPad> Pads;                          // ascending pad number = tower order
         public IReadOnlyList<MissionStage> Stages;
+        public MissionPresentation Presentation;                        // null = the file has no presentation block
 
         public MissionPad Pad(int number) { return Pads.FirstOrDefault(p => p.Number == number); }
         public MissionTowerType TowerType(SchedulingAlgorithm a) { return TowerTypes.FirstOrDefault(t => t.Algorithm == a); }
         public bool Allows(SchedulingAlgorithm a) { return TowerType(a) != null; }
+        public bool Allows(SchedulingAlgorithm a, int stageIndex) { return stageIndex >= 0 && stageIndex < Stages.Count && Stages[stageIndex].Allows(a); }
+        // First stage (0-based) where this tower type may be used; -1 = never.
+        public int UnlockStage(SchedulingAlgorithm a) { for (int i = 0; i < Stages.Count; i++) if (Stages[i].Allows(a)) return i; return -1; }
 
         // Stars for crystals stolen over the whole mission; 0 = defeat (all crystals stolen).
         public int StarsFor(int stolen)
@@ -57,11 +61,23 @@ namespace KernelSiege
         public bool Covers(int tile) { foreach (int t in RangeTiles) if (t == tile) return true; return false; }
     }
 
+    public sealed class MissionPresentation
+    {
+        public float CloudsOpenSeconds, CameraSeconds, StartZoom, StartYaw, TowerLightSeconds, TitleFadeSeconds, TitleHoldSeconds;
+        public int CloudCount;
+        public float DeployPitch, DeployYaw, DeployRoll;
+        public float TowerLightStart { get { return Math.Max(CloudsOpenSeconds, CameraSeconds); } }
+        public float TitleStart { get { return TowerLightStart + TowerLightSeconds; } }
+        public float IntroEnd { get { return TitleStart + TitleFadeSeconds + TitleHoldSeconds; } }
+    }
+
     public sealed class MissionStage
     {
         public int Index;                       // 0-based
         public string Name, Workload, Hint;
+        public IReadOnlyList<SchedulingAlgorithm> AllowedTowers;   // tower types usable in this stage, towerTypes order
         public IReadOnlyList<MissionEnemy> Enemies;   // ascending id
+        public bool Allows(SchedulingAlgorithm a) { return AllowedTowers.Contains(a); }
 
         // Count per type, in EnemyPreset order (for the briefing).
         public IEnumerable<KeyValuePair<EnemyPreset, int>> CountByType()
@@ -185,12 +201,31 @@ namespace KernelSiege
             // stages
             var stages = new List<MissionStage>();
             var ids = new HashSet<int>();
+            List<SchedulingAlgorithm> previousAllowed = null;
             if (f.stages == null || f.stages.Length == 0) errors.Add("stages: at least one stage is needed");
             else
                 for (int s = 0; s < f.stages.Length; s++)
                 {
                     var st = f.stages[s]; string sname = "stage " + (s + 1);
                     if (st == null) { errors.Add(sname + " is empty"); continue; }
+                    var allowed = new List<SchedulingAlgorithm>();
+                    if (st.allowedTowers == null || st.allowedTowers.Length == 0) errors.Add(sname + ": allowedTowers is missing (list the algorithms that may be used, e.g. [\"FCFS\"])");
+                    else
+                    {
+                        foreach (var name in st.allowedTowers)
+                        {
+                            SchedulingAlgorithm a;
+                            if (!TryEnum(name, out a)) { errors.Add(sname + ": allowedTowers has unknown algorithm \"" + name + "\""); continue; }
+                            if (!towers.Any(t => t.Algorithm == a)) { errors.Add(sname + ": allowedTowers has " + a + ", which is not in towerTypes"); continue; }
+                            if (allowed.Contains(a)) { errors.Add(sname + ": allowedTowers lists " + a + " twice"); continue; }
+                            allowed.Add(a);
+                        }
+                        if (previousAllowed != null)
+                            foreach (var a in previousAllowed)
+                                if (!allowed.Contains(a)) errors.Add(sname + ": allowedTowers must keep " + a + " (allowed in stage " + s + "; towers already placed stay)");
+                        allowed.Sort((x, y) => towers.FindIndex(t => t.Algorithm == x).CompareTo(towers.FindIndex(t => t.Algorithm == y)));
+                        previousAllowed = allowed;
+                    }
                     if (st.enemies == null || st.enemies.Length == 0) { errors.Add(sname + ": no enemies"); continue; }
                     if (st.enemies.Length > MaxEnemiesPerStage) errors.Add(sname + ": at most " + MaxEnemiesPerStage + " enemies (found " + st.enemies.Length + ")");
                     var list = new List<MissionEnemy>();
@@ -209,8 +244,38 @@ namespace KernelSiege
                         list.Add(new MissionEnemy { Id = e.id, Type = p, Spawn = e.spawn, HP = et.HP, Crystals = et.Crystals, Speed = et.Speed });
                     }
                     list.Sort((a, b) => a.Id.CompareTo(b.Id));
-                    stages.Add(new MissionStage { Index = s, Name = string.IsNullOrWhiteSpace(st.name) ? "Stage " + (s + 1) : st.name, Workload = st.workload ?? "", Hint = st.hint ?? "", Enemies = list.AsReadOnly() });
+                    stages.Add(new MissionStage { Index = s, Name = string.IsNullOrWhiteSpace(st.name) ? "Stage " + (s + 1) : st.name, Workload = st.workload ?? "", Hint = st.hint ?? "", AllowedTowers = allowed.AsReadOnly(), Enemies = list.AsReadOnly() });
                 }
+            if (stages.Count > 0)
+                foreach (var t in towers)
+                    if (!stages.Any(st => st.Allows(t.Algorithm))) errors.Add("towerTypes: " + t.Name + " (" + t.Algorithm + ") is not allowed in any stage");
+
+            MissionPresentation look = null;
+            // (JsonUtility fills a missing block with zeros: treat an all-empty block as absent)
+            bool hasLook = f.presentation != null && !(f.presentation.introCloudCount == 0 && (f.presentation.deployCameraRotation == null || f.presentation.deployCameraRotation.Length == 0));
+            if (hasLook)
+            {
+                var pr = f.presentation;
+                Action<string, float, float, float> range = (name, v, lo, hi) => { if (!(v >= lo && v <= hi)) errors.Add("presentation." + name + " must be " + lo + " to " + hi + " (found " + v + ")"); };
+                range("introCloudsOpenSeconds", pr.introCloudsOpenSeconds, 0.2f, 20);
+                range("introCameraSeconds", pr.introCameraSeconds, 0.2f, 20);
+                range("introStartZoom", pr.introStartZoom, 1, 10);
+                range("introStartYaw", pr.introStartYaw, -180, 180);
+                range("introCloudCount", pr.introCloudCount, 4, 64);
+                range("introTowerLightSeconds", pr.introTowerLightSeconds, 0, 10);
+                range("introTitleFadeSeconds", pr.introTitleFadeSeconds, 0, 10);
+                range("introTitleHoldSeconds", pr.introTitleHoldSeconds, 0, 20);
+                if (pr.deployCameraRotation == null || pr.deployCameraRotation.Length != 3) errors.Add("presentation.deployCameraRotation must be [pitch, yaw, roll]");
+                else range("deployCameraRotation pitch", pr.deployCameraRotation[0], 20, 90);
+                look = new MissionPresentation
+                {
+                    CloudsOpenSeconds = pr.introCloudsOpenSeconds, CameraSeconds = pr.introCameraSeconds, StartZoom = pr.introStartZoom, StartYaw = pr.introStartYaw,
+                    CloudCount = pr.introCloudCount, TowerLightSeconds = pr.introTowerLightSeconds, TitleFadeSeconds = pr.introTitleFadeSeconds, TitleHoldSeconds = pr.introTitleHoldSeconds,
+                    DeployPitch = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[0] : 0,
+                    DeployYaw = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[1] : 0,
+                    DeployRoll = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[2] : 0
+                };
+            }
 
             if (errors.Count > 0) throw new MissionDataException(source, errors);
             return new MissionDefinition
@@ -219,7 +284,7 @@ namespace KernelSiege
                 RoadLength = f.roadLength, Crystals = f.crystals, CrystalsPerMiss = f.crystalsPerMiss,
                 TowerBudget = f.towerBudget, PromotionThreshold = f.promotionThreshold,
                 TowerTypes = towers.AsReadOnly(), EnemyTypes = types, Stars = stars.AsReadOnly(),
-                Pads = pads.AsReadOnly(), Stages = stages.AsReadOnly()
+                Pads = pads.AsReadOnly(), Stages = stages.AsReadOnly(), Presentation = look
             };
         }
 

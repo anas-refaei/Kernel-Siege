@@ -20,7 +20,8 @@ namespace KernelSiege
     public static class MissionSimulator
     {
         // ------------------------------------------------------------------ placement rules
-        public static List<TowerPlacement> ValidatePlacement(MissionDefinition m, IEnumerable<TowerPlacement> placements)
+        // stageIndex: the stage these towers will play (each stage lists the tower types it allows).
+        public static List<TowerPlacement> ValidatePlacement(MissionDefinition m, IEnumerable<TowerPlacement> placements, int stageIndex = 0)
         {
             if (m == null) throw new ArgumentNullException("m");
             if (placements == null) throw new ArgumentException("No tower placement given.");
@@ -31,6 +32,7 @@ namespace KernelSiege
                 if (m.Pad(p.Pad) == null) throw new ArgumentException("Pad " + p.Pad + " does not exist in mission " + m.Id + ".");
                 if (list.Any(x => x.Pad == p.Pad)) throw new ArgumentException("Pad " + p.Pad + " has two towers.");
                 if (!m.Allows(p.Algorithm)) throw new ArgumentException("Tower type " + p.Algorithm + " is not available in this mission.");
+                CheckUnlocked(m, p.Algorithm, stageIndex);
                 list.Add(new TowerPlacement(p.Pad, p.Algorithm));
             }
             if (list.Count < 1) throw new ArgumentException("Place at least one tower.");
@@ -39,11 +41,21 @@ namespace KernelSiege
             return list;
         }
 
-        // Between stages: the same pads, and at most ONE tower changes its algorithm.
-        public static void ValidateChange(MissionDefinition m, IEnumerable<TowerPlacement> before, IEnumerable<TowerPlacement> after)
+        static void CheckUnlocked(MissionDefinition m, SchedulingAlgorithm a, int stageIndex)
         {
-            var a = ValidatePlacement(m, before);
-            var b = ValidatePlacement(m, after);
+            if (stageIndex < 0 || stageIndex >= m.Stages.Count) throw new ArgumentException("Stage " + (stageIndex + 1) + " does not exist.");
+            if (m.Allows(a, stageIndex)) return;
+            int unlock = m.UnlockStage(a);
+            string name = m.TowerType(a).Name + " (" + a + ")";
+            throw new ArgumentException(unlock > stageIndex ? name + " is locked in " + m.Stages[stageIndex].Name + ": it unlocks after Stage " + unlock + "."
+                                                            : name + " cannot be used in " + m.Stages[stageIndex].Name + ".");
+        }
+
+        // Between stages (before stage stageIndex): the same pads, and at most ONE tower changes its algorithm.
+        public static void ValidateChange(MissionDefinition m, IEnumerable<TowerPlacement> before, IEnumerable<TowerPlacement> after, int stageIndex = 1)
+        {
+            var a = ValidatePlacement(m, before, stageIndex - 1);
+            var b = ValidatePlacement(m, after, stageIndex);
             if (a.Count != b.Count || a.Where((p, i) => p.Pad != b[i].Pad).Any())
                 throw new ArgumentException("Between stages the towers stay on their pads: only one tower's algorithm may change.");
             int changed = a.Where((p, i) => p.Algorithm != b[i].Algorithm).Count();
@@ -51,13 +63,14 @@ namespace KernelSiege
         }
 
         // The one allowed change: pad 0 = keep all towers as they are.
-        public static List<TowerPlacement> ApplyChange(MissionDefinition m, IEnumerable<TowerPlacement> before, int pad, SchedulingAlgorithm algorithm)
+        public static List<TowerPlacement> ApplyChange(MissionDefinition m, IEnumerable<TowerPlacement> before, int pad, SchedulingAlgorithm algorithm, int stageIndex = 1)
         {
-            var list = ValidatePlacement(m, before);
+            var list = ValidatePlacement(m, before, stageIndex - 1);
             if (pad == 0) return list;
             var t = list.Find(x => x.Pad == pad);
             if (t == null) throw new ArgumentException("There is no tower on pad " + pad + " to change.");
             if (!m.Allows(algorithm)) throw new ArgumentException("Tower type " + algorithm + " is not available in this mission.");
+            CheckUnlocked(m, algorithm, stageIndex);
             t.Algorithm = algorithm;
             return list;
         }
@@ -75,8 +88,8 @@ namespace KernelSiege
                 if (s > 0)
                 {
                     var change = changes != null && s - 1 < changes.Length ? changes[s - 1] : null;
-                    var next = change == null ? ValidatePlacement(m, placements) : ApplyChange(m, placements, change.Pad, change.Algorithm);
-                    ValidateChange(m, placements, next);
+                    var next = change == null ? ValidatePlacement(m, placements, s) : ApplyChange(m, placements, change.Pad, change.Algorithm, s);
+                    ValidateChange(m, placements, next, s);
                     placements = next;
                 }
                 var stage = RunStage(m, s, placements, crystals, completed);
@@ -115,7 +128,7 @@ namespace KernelSiege
             if (stageIndex < 0 || stageIndex >= m.Stages.Count) throw new ArgumentException("Stage " + (stageIndex + 1) + " does not exist.");
             if (crystalsAtStart < 1 || crystalsAtStart > m.Crystals) throw new ArgumentException("Crystals at the start of a stage must be 1 to " + m.Crystals + ".");
             var stage = m.Stages[stageIndex];
-            var towers = ValidatePlacement(m, placements);
+            var towers = ValidatePlacement(m, placements, stageIndex);
 
             var result = new StageResult { StageIndex = stageIndex, StageName = stage.Name, CrystalsAtStart = crystalsAtStart };
             foreach (var p in towers) result.Placements.Add(new TowerPlacement(p.Pad, p.Algorithm));

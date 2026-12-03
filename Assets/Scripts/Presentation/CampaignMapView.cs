@@ -15,13 +15,18 @@ namespace KernelSiege
         public LevelFile Level { get; private set; }
         public MissionDefinition Mission { get; private set; }
         public IReadOnlyList<string> Missing { get { return missing; } }   // model names not found in the art library
+        // Camera: null = the level's own angle. Zoom > 1 shows more around the island. Snap = no smoothing.
+        public Vector3? ViewRotation;
+        public float Zoom = 1;
+        public bool Snap;
 
         sealed class Pad
         {
             public int Spot; public Transform Root; public Vector3 Anchor;
-            public Renderer[] Glow; public TowerView Tower; public SchedulingAlgorithm? Algorithm;
+            public Renderer[] Glow; public TowerView Tower; public SchedulingAlgorithm? Algorithm; public float Radius = 1;
         }
         sealed class Drifter { public Transform T; public float Speed; }
+        sealed class CoverCloud { public Transform T; public Vector2 Start, Dir; public float Delay, Size, Depth; }
 
         KernelSiegeArt art;
         Camera background;
@@ -32,6 +37,12 @@ namespace KernelSiege
         readonly List<Transform> vaultCrystals = new List<Transform>();
         readonly List<Drifter> drifters = new List<Drifter>();
         readonly List<string> missing = new List<string>();
+        readonly List<float> roadTop = new List<float>();
+        readonly List<CoverCloud> cover = new List<CoverCloud>();
+        readonly List<Transform> rangeMarkers = new List<Transform>();
+        Material markerMaterial;
+        float coverOpen = 1;
+        int hoverPad;
         Transform vaultCore, vaultRing, portalField;
         Vector3 drift = Vector3.right; float wrapMin, wrapMax;
         Bounds bounds; bool framed;
@@ -80,11 +91,19 @@ namespace KernelSiege
         // A quad in front of the background camera that always fills the screen.
         Transform ScreenQuad(string name, float distance, out Material material, Texture2D texture, bool transparent)
         {
+            var t = MakeQuad(name, out material, texture, transparent);
+            t.gameObject.layer = BackgroundLayer;
+            t.SetParent(background.transform, false);
+            t.localPosition = new Vector3(0, 0, distance);
+            t.gameObject.SetActive(texture != null);
+            return t;
+        }
+
+        static Transform MakeQuad(string name, out Material material, Texture2D texture, bool transparent)
+        {
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Kill(q.GetComponent<Collider>());
-            q.name = name; q.layer = BackgroundLayer;
-            q.transform.SetParent(background.transform, false);
-            q.transform.localPosition = new Vector3(0, 0, distance);
+            q.name = name;
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             material = new Material(shader != null ? shader : Shader.Find("Unlit/Texture"));
             material.SetTexture(BaseMap, texture); material.mainTexture = texture;
@@ -98,7 +117,6 @@ namespace KernelSiege
             }
             var r = q.GetComponent<Renderer>();
             r.sharedMaterial = material; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
-            q.SetActive(texture != null);
             return q.transform;
         }
 
@@ -117,7 +135,8 @@ namespace KernelSiege
             Level = level; Mission = mission;
             if (root != null) Kill(root.gameObject);
             root = new GameObject("CampaignMap").transform; root.SetParent(transform, false);
-            pads.Clear(); road.Clear(); vaultCrystals.Clear(); drifters.Clear(); missing.Clear();
+            pads.Clear(); road.Clear(); roadTop.Clear(); vaultCrystals.Clear(); drifters.Clear(); missing.Clear(); rangeMarkers.Clear();
+            ClearCloudCover(); hoverPad = 0;
             vaultCore = vaultRing = portalField = null;
 
             float tileY = level.road.tile_y > 0 ? level.road.tile_y : KernelSiegeBoard.TileY;
@@ -125,7 +144,10 @@ namespace KernelSiege
             {
                 var p = new Vector3(w.x, 0, w.z);
                 road.Add(p);
-                Spawn(Model(w.piece), p + Vector3.up * tileY, w.yaw, 1, "Road_" + w.i);
+                var piece = Spawn(Model(w.piece), p + Vector3.up * tileY, w.yaw, 1, "Road_" + w.i);
+                float top = tileY + 0.1f;
+                if (piece != null) foreach (var rend in piece.GetComponentsInChildren<Renderer>()) top = Mathf.Max(top, rend.bounds.max.y);
+                roadTop.Add(top);
             }
             foreach (var g in level.ground ?? new LevelPlaced[0]) Spawn(Model(g.model), g.Position, g.yaw, g.Scale, g.model);
             foreach (var e in level.island_edges ?? new LevelPlaced[0]) Spawn(Model(e.model), e.Position, e.yaw, e.Scale, e.model);
@@ -155,6 +177,7 @@ namespace KernelSiege
                     if (anchor != null) pad.Anchor = anchor.position;
                     var glow = TowerView.Find(go.transform, "PadGlow");
                     pad.Glow = glow != null ? glow.GetComponentsInChildren<Renderer>() : new Renderer[0];
+                    foreach (var g in pad.Glow) pad.Radius = Mathf.Max(pad.Radius, Mathf.Max(g.bounds.extents.x, g.bounds.extents.z));
                 }
                 else pad.Glow = new Renderer[0];
                 pads[p.spot] = pad;
@@ -264,6 +287,107 @@ namespace KernelSiege
             for (int i = 0; i < vaultCrystals.Count; i++) vaultCrystals[i].gameObject.SetActive(i < remaining);
         }
 
+        // Intro: the Crystal Tower lights up (0 = dark, 1 = all the mission's crystals and the core on).
+        public void SetTowerLight(float t)
+        {
+            int n = Mission != null ? Mission.Crystals : vaultCrystals.Count;
+            SetCrystals(Mathf.CeilToInt(Mathf.Clamp01(t) * n));
+            if (vaultCore != null) vaultCore.gameObject.SetActive(t > 0);
+            if (vaultRing != null) vaultRing.gameObject.SetActive(t >= 1);
+        }
+
+        public float PadRadius(int spot) { Pad p; return pads.TryGetValue(spot, out p) ? p.Radius : 1; }
+
+        // Hovered empty pad glows in the accent colour (0 = none). Pads with towers keep their tower colour.
+        public void SetHoverPad(int spot)
+        {
+            if (spot == hoverPad) return;
+            Pad p;
+            if (pads.TryGetValue(hoverPad, out p)) TintPad(p, p.Algorithm.HasValue ? KsColors.Tower(p.Algorithm.Value) : (Color?)null);
+            hoverPad = spot;
+            if (pads.TryGetValue(spot, out p) && !p.Algorithm.HasValue) TintPad(p, KsColors.Accent * 0.7f);
+        }
+
+        // Highlights the pad's range tiles on the road (spot 0 = none).
+        public void ShowRange(int spot, Color color)
+        {
+            var mp = spot > 0 && Mission != null ? Mission.Pad(spot) : null;
+            int n = mp != null ? mp.RangeTiles.Count : 0;
+            if (n > 0 && markerMaterial == null)
+            {
+                Transform unused;
+                unused = MakeQuad("RangeMarkerTemplate", out markerMaterial, null, true);
+                Kill(unused.gameObject);
+            }
+            while (rangeMarkers.Count < n)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Kill(q.GetComponent<Collider>());
+                q.name = "RangeMarker"; q.transform.SetParent(root, false);
+                var r = q.GetComponent<Renderer>(); r.sharedMaterial = markerMaterial; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+                rangeMarkers.Add(q.transform);
+            }
+            if (markerMaterial != null) markerMaterial.SetColor(BaseColor, new Color(color.r, color.g, color.b, 0.55f));
+            for (int i = 0; i < rangeMarkers.Count; i++)
+            {
+                bool on = i < n && mp.RangeTiles[i] < road.Count;
+                rangeMarkers[i].gameObject.SetActive(on);
+                if (!on) continue;
+                int t = mp.RangeTiles[i];
+                rangeMarkers[i].SetPositionAndRotation(road[t] + Vector3.up * (roadTop[t] + 0.03f), Quaternion.Euler(90, 0, 0));
+                rangeMarkers[i].localScale = Vector3.one * 0.9f;
+            }
+        }
+
+        // ------------------------------------------------------------------ intro cloud cover
+        // Clouds in front of the camera that part from the centre outward (progress 0 = closed, 1 = gone).
+        public void BuildCloudCover(int count)
+        {
+            ClearCloudCover();
+            string[] models = { "Cloud_Large", "Cloud_Medium", "Cloud_Large", "Cloud_Small" };
+            float maxR = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var prefab = Model(models[i % models.Length]);
+                if (prefab == null) continue;
+                var go = Instantiate(prefab);
+                go.name = "IntroCloud_" + i;
+                float foot = 0.01f;
+                foreach (var rend in go.GetComponentsInChildren<Renderer>())
+                {
+                    foot = Mathf.Max(foot, Mathf.Max(rend.bounds.size.x, rend.bounds.size.z));
+                    rend.shadowCastingMode = ShadowCastingMode.Off; rend.receiveShadows = false;
+                }
+                go.transform.SetParent(Camera.transform, false);
+                go.transform.localRotation = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, (i * 137.5f) % 360, 0);
+                // sunflower spiral over the screen, in half-screen units
+                float r = 1.3f * Mathf.Sqrt((i + 0.5f) / count), a = i * 2.39996f;
+                var start = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+                maxR = Mathf.Max(maxR, r);
+                cover.Add(new CoverCloud { T = go.transform, Start = start, Dir = start.sqrMagnitude > 0.0001f ? start.normalized : Vector2.right, Delay = r, Size = (1.15f + 0.25f * ((i * 7) % 5) / 4f) / foot, Depth = 10 + i * 0.4f });
+            }
+            foreach (var c in cover) c.Delay = maxR > 0 ? 0.5f * c.Delay / maxR : 0;
+            coverOpen = 0;
+        }
+
+        public void SetCloudCover(float progress) { coverOpen = Mathf.Clamp01(progress); if (coverOpen >= 1) ClearCloudCover(); }
+
+        void ClearCloudCover() { foreach (var c in cover) if (c.T != null) Kill(c.T.gameObject); cover.Clear(); coverOpen = 1; }
+
+        void PlaceCloudCover()
+        {
+            float halfH = Camera.orthographicSize, halfW = halfH * Mathf.Max(0.1f, Camera.aspect);
+            foreach (var c in cover)
+            {
+                if (c.T == null) continue;
+                float t = Mathf.Clamp01((coverOpen - c.Delay) / Mathf.Max(0.01f, 1 - c.Delay));
+                t = t * t * (3 - 2 * t);
+                var p = c.Start + c.Dir * 2.6f * t;
+                c.T.localPosition = new Vector3(p.x * halfW, p.y * halfH, c.Depth);
+                c.T.localScale = Vector3.one * c.Size * halfH;
+            }
+        }
+
         // ------------------------------------------------------------------ per frame
         void Update()
         {
@@ -284,18 +408,19 @@ namespace KernelSiege
         void LateUpdate()
         {
             if (root == null || Camera == null || !Camera.enabled) return;
-            Frame(!framed); framed = true;
+            Frame(!framed || Snap); framed = true;
             background.transform.SetPositionAndRotation(Camera.transform.position, Camera.transform.rotation);
             background.orthographicSize = Camera.orthographicSize;
             float h = Camera.orthographicSize * 2, w = h * Mathf.Max(0.1f, Camera.aspect);
             if (sky != null) sky.localScale = new Vector3(w * 1.02f, h * 1.02f, 1);
             if (fog != null) fog.localScale = new Vector3(w * 1.02f, h * 1.02f, 1);
+            if (cover.Count > 0) PlaceCloudCover();
         }
 
         // Fits the island (x/z rectangle, y -1 .. tallest tower) into the Focus region at the level's camera angle.
         void Frame(bool instant)
         {
-            var rotation = Level != null && Level.camera != null && Level.camera.rotation != null && Level.camera.rotation.Length == 3
+            var rotation = ViewRotation.HasValue ? Quaternion.Euler(ViewRotation.Value) : Level != null && Level.camera != null && Level.camera.rotation != null && Level.camera.rotation.Length == 3
                 ? Quaternion.Euler(Level.camera.rotation[0], Level.camera.rotation[1], Level.camera.rotation[2]) : Quaternion.Euler(48, -32, 0);
             Camera.transform.rotation = rotation;
             Vector3 right = rotation * Vector3.right, up = rotation * Vector3.up, fwd = rotation * Vector3.forward;
@@ -307,7 +432,7 @@ namespace KernelSiege
                 minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
             }
             float aspect = Mathf.Max(0.1f, Camera.aspect);
-            float size = Mathf.Max((maxY - minY) / (2 * Focus.height), (maxX - minX) / (2 * Focus.width * aspect)) * 1.04f;
+            float size = Mathf.Max((maxY - minY) / (2 * Focus.height), (maxX - minX) / (2 * Focus.width * aspect)) * 1.04f * Mathf.Max(0.1f, Zoom);
             float ox = (Focus.center.x - 0.5f) * 2 * size * aspect, oy = (Focus.center.y - 0.5f) * 2 * size;
             Vector3 center = right * ((minX + maxX) / 2 - ox) + up * ((minY + maxY) / 2 - oy) + fwd * Vector3.Dot(bounds.center, fwd);
             Vector3 position = center - fwd * 80;
@@ -330,7 +455,7 @@ namespace KernelSiege
 
         void OnDestroy()
         {
-            Kill(skyMaterial); Kill(fogMaterial);
+            Kill(skyMaterial); Kill(fogMaterial); Kill(markerMaterial);
         }
     }
 }

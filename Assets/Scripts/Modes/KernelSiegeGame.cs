@@ -119,7 +119,7 @@ namespace KernelSiege
                 case View.Menu: board.Focus = Rect.MinMaxRect(760 / w, 0.06f, 0.99f, 0.94f); break;
                 case View.TrialSetup: board.Focus = Rect.MinMaxRect(700 / w, 400 / h, 0.985f, 1 - 40 / h); break;
                 case View.Playback: board.Focus = Rect.MinMaxRect(450 / w, 310 / h, 0.99f, 1 - 108 / h); break;
-                case View.CampaignMap: if (campaignMap != null) campaignMap.Focus = Rect.MinMaxRect(0.02f, 0.02f, 0.98f, 1 - 110 / h); break;
+                case View.CampaignMap: if (campaignMap != null) campaignMap.Focus = CampaignFocus(w, h); break;
                 default: board.Focus = new Rect(0.05f, 0.05f, 0.9f, 0.9f); break;
             }
         }

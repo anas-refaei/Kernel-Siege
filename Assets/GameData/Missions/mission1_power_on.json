@@ -40,6 +40,7 @@
       "name": "Stage 1",
       "workload": "Calm mixed workload",
       "hint": "",
+      "allowedTowers": ["FCFS"],
       "enemies": [
         {"id": 1, "type": "Scout", "spawn": 0},
         {"id": 2, "type": "Swarm", "spawn": 3},
@@ -67,6 +68,7 @@
       "name": "Stage 2",
       "workload": "Convoy: a Tank leads, a pack of Scouts and Swarm units catches up behind it",
       "hint": "Stage 2: heavy processes incoming",
+      "allowedTowers": ["FCFS", "SJF"],
       "enemies": [
         {"id": 21, "type": "Tank", "spawn": 0},
         {"id": 22, "type": "Scout", "spawn": 5},
@@ -90,5 +92,16 @@
         {"id": 40, "type": "Boss", "spawn": 18}
       ]
     }
-  ]
+  ],
+  "presentation": {
+    "introCloudsOpenSeconds": 3.0,
+    "introCameraSeconds": 3.2,
+    "introStartZoom": 3.0,
+    "introStartYaw": 35,
+    "introCloudCount": 20,
+    "introTowerLightSeconds": 0.9,
+    "introTitleFadeSeconds": 0.8,
+    "introTitleHoldSeconds": 1.6,
+    "deployCameraRotation": [90, 0, 0]
+  }
 }

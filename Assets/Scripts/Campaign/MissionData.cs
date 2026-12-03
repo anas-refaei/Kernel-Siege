@@ -22,6 +22,22 @@ namespace KernelSiege
         public MissionStarData[] stars;
         public MissionPadData[] pads;
         public MissionStageData[] stages;
+        public MissionPresentationData presentation;   // intro and deployment camera (display only)
+    }
+
+    // How the mission is shown (not used by the simulation). Seconds, zoom factors and camera angles in degrees.
+    [Serializable]
+    public class MissionPresentationData
+    {
+        public float introCloudsOpenSeconds;   // clouds part from the centre outward
+        public float introCameraSeconds;       // camera descends to the deployment view
+        public float introStartZoom;           // view size at the start of the intro, times the deployment view
+        public float introStartYaw;            // extra camera turn at the start of the intro
+        public int introCloudCount;
+        public float introTowerLightSeconds;   // the Crystal Tower lights up (after the camera lands)
+        public float introTitleFadeSeconds;
+        public float introTitleHoldSeconds;
+        public float[] deployCameraRotation;   // pitch, yaw, roll: 90 = straight down
     }
 
     [Serializable]
@@ -61,6 +77,7 @@ namespace KernelSiege
         public string name;
         public string workload;
         public string hint;
+        public string[] allowedTowers;   // algorithms that may be deployed (stage 1) or switched to (later stages); never shrinks
         public MissionEnemyData[] enemies;
     }
 
