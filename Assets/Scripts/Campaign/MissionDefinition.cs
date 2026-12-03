@@ -87,7 +87,7 @@ namespace KernelSiege
     {
         public IReadOnlyList<string> Problems { get; private set; }
         public MissionDataException(string source, List<string> problems)
-            : base("Mission data '" + source + "' is invalid:\n- " + string.Join("\n- ", problems.ToArray()))
+            : base("Data file '" + source + "' is invalid:\n- " + string.Join("\n- ", problems.ToArray()))
         { Problems = problems.AsReadOnly(); }
     }
 

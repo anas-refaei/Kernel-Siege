@@ -141,6 +141,13 @@ namespace KernelSiege
             framed = false;
         }
 
+        // Hides the board and its camera (the Defense Campaign map has its own cameras).
+        public void SetVisible(bool on)
+        {
+            if (root != null) root.gameObject.SetActive(on);
+            if (Camera != null) Camera.enabled = on;
+        }
+
         public void SetTower(SchedulingAlgorithm? algorithm)
         {
             if (tower != null) Destroy(tower.gameObject);

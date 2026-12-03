@@ -35,3 +35,29 @@ MonoBehaviour:
   SniperT2: {fileID: 919132149155446097, guid: 9bbf0770fb64d0546bbacafbb47c4ce3, type: 3}
   FinisherT2: {fileID: 919132149155446097, guid: 0adc4170a2802b54ab1579df9a846420, type: 3}
   GuardianT2: {fileID: 919132149155446097, guid: a5220c411380bba4eace282f0b357069, type: 3}
+  MapModels:
+  - {fileID: 919132149155446097, guid: ca54d8514c2e5f5449bbf880b0110491, type: 3}
+  - {fileID: 919132149155446097, guid: e4f50a4a43724a64a818d9d219edf88f, type: 3}
+  - {fileID: 919132149155446097, guid: 4e510f804e00c5048a035b1bd30c9b60, type: 3}
+  - {fileID: 919132149155446097, guid: 9e452e8f652363742801754046ab5147, type: 3}
+  - {fileID: 919132149155446097, guid: 98e244b9bd6ed5040b0879a5e0313a03, type: 3}
+  - {fileID: 919132149155446097, guid: f45a904b3b408a94ba102d6546aa54b4, type: 3}
+  - {fileID: 919132149155446097, guid: fbb0c7f1ec74e3643a656dcd3dcba974, type: 3}
+  - {fileID: 919132149155446097, guid: f95650d56c4b8eb49ad1bac0ab55155d, type: 3}
+  - {fileID: 919132149155446097, guid: 46a464b3ace9d8246801749ce8ab6294, type: 3}
+  - {fileID: 919132149155446097, guid: 670245763cac8a143bd09dc7863e3350, type: 3}
+  - {fileID: 919132149155446097, guid: 0e4b5dd058a48a34e819f64728ebc8a9, type: 3}
+  - {fileID: 919132149155446097, guid: 7a07d4f1b557af446a3e3924d1acbd06, type: 3}
+  - {fileID: 919132149155446097, guid: ead11f46fdddd5f47ad3b29ddeb8d7d3, type: 3}
+  - {fileID: 919132149155446097, guid: fb02a671285b8f844af0662b2eca7495, type: 3}
+  - {fileID: 919132149155446097, guid: 9201404690509e545ab4b9f7a2242843, type: 3}
+  - {fileID: 919132149155446097, guid: 873b4c4c1c3bef24f87e7269de663e81, type: 3}
+  - {fileID: 919132149155446097, guid: 55621b13ea6916641891e2cc4f9ce3db, type: 3}
+  - {fileID: 919132149155446097, guid: c785870ca693a8e4a98950e4309eb6ae, type: 3}
+  - {fileID: 919132149155446097, guid: ef52b9e0a8667cc43b1ad72cba525ea9, type: 3}
+  - {fileID: 919132149155446097, guid: cc3735e1b3b62f14e8a8bf7b564a4e47, type: 3}
+  - {fileID: 919132149155446097, guid: 92c9f594a0850684ab6a4f2a3d982d9f, type: 3}
+  SkyTexture: {fileID: 2800000, guid: 6ec7e25acfbd28a49ab91fc391fa3363, type: 3}
+  FogTexture: {fileID: 2800000, guid: 74e3f953641788c4aaed67cec1ded53b, type: 3}
+  Mission1: {fileID: 4900000, guid: 8eb891a5fa0cabd4cb8c5fa1c3540f69, type: 3}
+  Level1: {fileID: 4900000, guid: 5b5d3a2021194234c8bf57b548033b78, type: 3}

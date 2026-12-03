@@ -33,6 +33,9 @@ public static class KernelSiegeMissionTests
         RealMissionInvariants(real);
         CompletedCountsCarryAcrossStages(real);
         Stage2ConvoyLesson(real);
+#if UNITY_5_3_OR_NEWER
+        LevelMatchesMission(real);
+#endif
         return assertions;
     }
 
@@ -354,4 +357,33 @@ public static class KernelSiegeMissionTests
         }
         Check(total == 35 && worse == 0 && better >= 30, "convoy: all-SJF better in " + better + "/35 placements, worse in " + worse);
     }
+
+#if UNITY_5_3_OR_NEWER
+    // ------------------------------------------------------------------ 10. level map file (Phase 2A)
+    // The level JSON and the mission agree, the stored range tiles follow the agreed rule
+    // (nearest 4 road tiles + ties, at most 5), and every model the map needs is in the art library.
+    static void LevelMatchesMission(MissionDefinition m)
+    {
+        var level = LevelLoader.FromAssetsFile(LevelLoader.Level1Path);
+        LevelLoader.CheckAgainst(level, m);
+        Check(level.road.length == 46 && level.platforms.Length == 7 && level.level.id == "level1_power_on", "level: 46 road tiles, 7 platforms");
+        foreach (var p in level.platforms)
+        {
+            var ranked = level.road.waypoints.Select(w => new { w.i, d = Math.Round(Math.Sqrt((w.x - p.position[0]) * (w.x - p.position[0]) + (w.z - p.position[2]) * (w.z - p.position[2])), 6) })
+                .OrderBy(x => x.d).ThenBy(x => x.i).ToList();
+            var picked = ranked.Take(4).ToList();
+            var ties = ranked.Skip(4).Where(x => x.d == picked[3].d).ToList();
+            if (picked.Count + ties.Count <= 5) picked.AddRange(ties);
+            Check(picked.Select(x => x.i).OrderBy(i => i).SequenceEqual(m.Pad(p.spot).RangeTiles), "level: pad " + p.spot + " range tiles follow the nearest-tiles rule");
+        }
+        var art = KernelSiegeArt.Load();
+        var names = level.road.waypoints.Select(w => w.piece).Concat(level.platforms.Select(p => p.rock))
+            .Concat(level.ground.Select(g => g.model)).Concat(level.island_edges.Select(g => g.model))
+            .Concat(level.decorations.Select(g => g.model)).Concat(level.background.items.Select(g => g.model)).Distinct().ToList();
+        foreach (var n in names) Check(art.MapModel(n) != null, "level: model " + n + " is in the art library");
+        Check(art.SkyTexture != null && art.FogTexture != null && art.Mission1 != null && art.Level1 != null && art.DataVault != null && art.SpawnPortal != null, "level: sky, fog, data files, vault and gate in the art library");
+        Check(MissionLoader.FromJson(art.Mission1.text).Id == m.Id && LevelLoader.FromJson(art.Level1.text).road.length == 46, "level: the art library's data files load");
+        Check(Catch(() => LevelLoader.FromJson("{\"format\":\"kernel-siege-level/2\"}", "x.json")).Message.Contains("road.waypoints"), "level: missing road is reported");
+    }
+#endif
 }

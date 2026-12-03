@@ -11,7 +11,7 @@ namespace KernelSiege
     // All scheduling numbers come from the pure C# engine; this class only presents them. No audio.
     public partial class KernelSiegeGame : MonoBehaviour
     {
-        enum View { Menu, TrialSelect, TrialSetup, Playback, TrialResult, LabEditor, LabResults }
+        enum View { Menu, TrialSelect, TrialSetup, Playback, TrialResult, LabEditor, LabResults, CampaignMap }
 
         // A schedule that is being shown on the 3D board.
         sealed class PlaybackRun
@@ -85,6 +85,7 @@ namespace KernelSiege
                 case View.Playback: return run == null || run.Result == null;
                 case View.TrialResult: return run == null || run.Attempt == null;
                 case View.LabResults: return labWave == null || labResults.Count < 4;
+                case View.CampaignMap: return campaignMap == null;
                 default: return false;
             }
         }
@@ -98,7 +99,7 @@ namespace KernelSiege
 
         void Update()
         {
-            if (StateLost()) { ResetAttract(); view = View.Menu; }
+            if (StateLost()) { CloseCampaign(); ResetAttract(); view = View.Menu; }
             // keep the animated attract board looping behind the menu, trial list and lab screens
             if (run == null && attract != null && player.Replay == attract.Replay && player.State == PlaybackState.Finished)
             {
@@ -106,6 +107,7 @@ namespace KernelSiege
                 else if (Time.time > attractRestart) { attractRestart = 0; player.Reset(); player.Play(); }
             }
             if (view == View.Playback) PlaybackKeys();
+            if (view == View.CampaignMap) CampaignKeys();
             SetFocus();
         }
 
@@ -117,6 +119,7 @@ namespace KernelSiege
                 case View.Menu: board.Focus = Rect.MinMaxRect(760 / w, 0.06f, 0.99f, 0.94f); break;
                 case View.TrialSetup: board.Focus = Rect.MinMaxRect(700 / w, 400 / h, 0.985f, 1 - 40 / h); break;
                 case View.Playback: board.Focus = Rect.MinMaxRect(450 / w, 310 / h, 0.99f, 1 - 108 / h); break;
+                case View.CampaignMap: if (campaignMap != null) campaignMap.Focus = Rect.MinMaxRect(0.02f, 0.02f, 0.98f, 1 - 110 / h); break;
                 default: board.Focus = new Rect(0.05f, 0.05f, 0.9f, 0.9f); break;
             }
         }
@@ -244,6 +247,7 @@ namespace KernelSiege
                 case View.TrialResult: DrawTrialResult(); break;
                 case View.LabEditor: DrawLabEditor(); break;
                 case View.LabResults: DrawLabResults(); break;
+                case View.CampaignMap: DrawCampaignMap(); break;
             }
         }
 
@@ -277,7 +281,8 @@ namespace KernelSiege
             if (ModeCard(new Rect(x, y, w, 170), "2", "CUSTOM WAVE LAB", "Enter your own task set. It runs under FCFS, SJF, SRTF and Priority with Gantt charts, CT / TAT / WT / RT and a full comparison.", true))
                 OpenLabEditor();
             y += 190;
-            ModeCard(new Rect(x, y, w, 120), "3", "DEFENSE CAMPAIGN", "Multi-tower strategy - coming in the next phase.", false);
+            if (ModeCard(new Rect(x, y, w, 150), "3", "DEFENSE CAMPAIGN", "Mission 1: Power On  -  up to four CPUs (towers) defend the Crystal Tower against two waves of processes.", true))
+                OpenCampaign();
 
             KsGui.Text(new Rect(x, KsGui.H - 120, w, 60),
                 "1 turn = 1 CPU time unit  ·  1 shot = 1 HP  ·  HP = burst time\nCrystals carried = priority (0-3, higher number = more urgent)", 17, KsColors.Muted, false, TextAnchor.UpperLeft, true);

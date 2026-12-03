@@ -12,6 +12,11 @@ namespace KernelSiege
         public GameObject Crystal, Bolt, RangeRing;
         // Tier 2 (promoted) towers: Assets/Art/Models/Tiers/Towers/Tower_<Name>_T2.fbx. Tier 1 = the fields above.
         public GameObject SentinelT2, SniperT2, FinisherT2, GuardianT2;
+        // Defense Campaign map: every model in Assets/Art/Models/Map/** (found by file name), the data-sky textures
+        // and the campaign data files (so builds can read them without the Assets folder).
+        public GameObject[] MapModels = new GameObject[0];
+        public Texture2D SkyTexture, FogTexture;
+        public TextAsset Mission1, Level1;
 
         public const string ResourceName = "KernelSiegeArt";
 
@@ -56,11 +61,20 @@ namespace KernelSiege
             }
         }
 
+        // A map model by file name (e.g. "PathTile_Corner_L"), or null.
+        public GameObject MapModel(string name)
+        {
+            if (MapModels == null || string.IsNullOrEmpty(name)) return null;
+            foreach (var m in MapModels) if (m != null && m.name == name) return m;
+            return null;
+        }
+
         public static KernelSiegeArt Load()
         {
             var art = Resources.Load<KernelSiegeArt>(ResourceName);
 #if UNITY_EDITOR
-            if (art == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
+            // missing or older than the campaign fields: fill a fresh copy from the Assets folder
+            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
 #endif
             return art;
         }
@@ -78,6 +92,18 @@ namespace KernelSiege
             art.Crystal = m("Items/Crystal"); art.Bolt = m("FX/FX_Bolt"); art.RangeRing = m("FX/FX_RangeRing");
             art.SentinelT2 = m("Tiers/Towers/Tower_Sentinel_T2"); art.SniperT2 = m("Tiers/Towers/Tower_Sniper_T2");
             art.FinisherT2 = m("Tiers/Towers/Tower_Finisher_T2"); art.GuardianT2 = m("Tiers/Towers/Tower_Guardian_T2");
+            var map = new System.Collections.Generic.List<GameObject>();
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Model", new[] { "Assets/Art/Models/Map" }))
+            {
+                var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (go != null) map.Add(go);
+            }
+            map.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            art.MapModels = map.ToArray();
+            art.SkyTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Map/Sky_DataNight.png");
+            art.FogTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Map/Fog_Vignette_Playback.png");
+            art.Mission1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/mission1_power_on.json");
+            art.Level1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Levels/level1_power_on_v2.json");
             return art;
         }
 #endif
