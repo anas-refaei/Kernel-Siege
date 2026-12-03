@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+namespace KernelSiege
+{
+    // A checked, read-only mission. Built only by MissionValidator.Build, so every number in it is valid.
+    // Pure C#: no UnityEngine (the JSON parsing lives in MissionLoader).
+    public sealed class MissionDefinition
+    {
+        public string Id, Name, Campaign, Level, Goal;
+        public int RoadLength;
+        public int Crystals;
+        public int CrystalsPerMiss;
+        public int TowerBudget;
+        public int PromotionThreshold;
+        public IReadOnlyList<MissionTowerType> TowerTypes;              // allowed tower types, file order
+        public IReadOnlyDictionary<EnemyPreset, MissionEnemyType> EnemyTypes;
+        public IReadOnlyList<MissionStarBand> Stars;                    // ascending MaxStolen
+        public IReadOnlyList<MissionPad> Pads;                          // ascending pad number = tower order
+        public IReadOnlyList<MissionStage> Stages;
+
+        public MissionPad Pad(int number) { return Pads.FirstOrDefault(p => p.Number == number); }
+        public MissionTowerType TowerType(SchedulingAlgorithm a) { return TowerTypes.FirstOrDefault(t => t.Algorithm == a); }
+        public bool Allows(SchedulingAlgorithm a) { return TowerType(a) != null; }
+
+        // Stars for crystals stolen over the whole mission; 0 = defeat (all crystals stolen).
+        public int StarsFor(int stolen)
+        {
+            if (stolen >= Crystals) return 0;
+            foreach (var band in Stars) if (stolen <= band.MaxStolen) return band.Stars;
+            return 0;
+        }
+    }
+
+    public sealed class MissionTowerType
+    {
+        public string Name;
+        public SchedulingAlgorithm Algorithm;
+        public string Line;
+    }
+
+    public sealed class MissionEnemyType
+    {
+        public EnemyPreset Type;
+        public int HP, Crystals, Speed;
+    }
+
+    public sealed class MissionStarBand
+    {
+        public int MaxStolen, Stars;
+    }
+
+    public sealed class MissionPad
+    {
+        public int Number;
+        public IReadOnlyList<int> RangeTiles;   // sorted
+        public bool Covers(int tile) { foreach (int t in RangeTiles) if (t == tile) return true; return false; }
+    }
+
+    public sealed class MissionStage
+    {
+        public int Index;                       // 0-based
+        public string Name, Workload, Hint;
+        public IReadOnlyList<MissionEnemy> Enemies;   // ascending id
+
+        // Count per type, in EnemyPreset order (for the briefing).
+        public IEnumerable<KeyValuePair<EnemyPreset, int>> CountByType()
+        {
+            foreach (EnemyPreset t in Enum.GetValues(typeof(EnemyPreset)))
+            {
+                int n = Enemies.Count(e => e.Type == t);
+                if (n > 0) yield return new KeyValuePair<EnemyPreset, int>(t, n);
+            }
+        }
+    }
+
+    public sealed class MissionEnemy
+    {
+        public int Id, Spawn, HP, Crystals, Speed;
+        public EnemyPreset Type;
+        // The process seen by the schedulers' Compare: arrival = spawn turn, burst = HP, priority = crystals.
+        public ProcessData Process { get { return new ProcessData(Id, Spawn, HP, Crystals); } }
+    }
+
+    // Thrown for a mission file that cannot be used. Message lists every problem found, one per line.
+    public sealed class MissionDataException : ArgumentException
+    {
+        public IReadOnlyList<string> Problems { get; private set; }
+        public MissionDataException(string source, List<string> problems)
+            : base("Mission data '" + source + "' is invalid:\n- " + string.Join("\n- ", problems.ToArray()))
+        { Problems = problems.AsReadOnly(); }
+    }
+
+    public static class MissionValidator
+    {
+        public const string Format = "kernel-siege-mission/1";
+        public const int MaxEnemiesPerStage = 99;
+        public const int MaxSpawnTurn = 10000;
+
+        public static MissionDefinition Build(MissionFile f, string source = "mission")
+        {
+            var errors = new List<string>();
+            if (f == null) { errors.Add("the file is empty or is not JSON"); throw new MissionDataException(source, errors); }
+            if (f.format != Format) errors.Add("format must be \"" + Format + "\" (found \"" + f.format + "\")");
+            if (string.IsNullOrWhiteSpace(f.id)) errors.Add("id is missing");
+            if (string.IsNullOrWhiteSpace(f.name)) errors.Add("name is missing");
+            if (f.roadLength < 2 || f.roadLength > 500) errors.Add("roadLength must be 2 to 500 (found " + f.roadLength + ")");
+            if (f.crystals < 1 || f.crystals > 99) errors.Add("crystals must be 1 to 99 (found " + f.crystals + ")");
+            if (f.crystalsPerMiss < 1 || f.crystalsPerMiss > Math.Max(1, f.crystals)) errors.Add("crystalsPerMiss must be 1 to crystals (found " + f.crystalsPerMiss + ")");
+            if (f.promotionThreshold < 1) errors.Add("promotionThreshold must be 1 or more (found " + f.promotionThreshold + ")");
+
+            // tower types
+            var towers = new List<MissionTowerType>();
+            if (f.towerTypes == null || f.towerTypes.Length == 0) errors.Add("towerTypes: at least one tower type is needed");
+            else
+                for (int i = 0; i < f.towerTypes.Length; i++)
+                {
+                    var t = f.towerTypes[i]; string at = "towerTypes[" + i + "]";
+                    if (t == null) { errors.Add(at + " is empty"); continue; }
+                    SchedulingAlgorithm a;
+                    if (!TryEnum(t.algorithm, out a)) { errors.Add(at + " (" + t.name + "): unknown algorithm \"" + t.algorithm + "\" (use FCFS, SJF, SRTF or Priority)"); continue; }
+                    if (string.IsNullOrWhiteSpace(t.name)) errors.Add(at + ": name is missing");
+                    if (towers.Any(x => x.Algorithm == a)) { errors.Add(at + ": algorithm " + a + " is listed twice"); continue; }
+                    towers.Add(new MissionTowerType { Name = t.name, Algorithm = a, Line = t.line ?? "" });
+                }
+
+            // enemy types
+            var types = new Dictionary<EnemyPreset, MissionEnemyType>();
+            if (f.enemyTypes == null || f.enemyTypes.Length == 0) errors.Add("enemyTypes: the enemy type table is missing");
+            else
+                for (int i = 0; i < f.enemyTypes.Length; i++)
+                {
+                    var t = f.enemyTypes[i]; string at = "enemyTypes[" + i + "]";
+                    if (t == null) { errors.Add(at + " is empty"); continue; }
+                    EnemyPreset p;
+                    if (!TryEnum(t.type, out p)) { errors.Add(at + ": unknown type \"" + t.type + "\" (use Scout, Swarm, Carrier, Tank or Boss)"); continue; }
+                    if (types.ContainsKey(p)) { errors.Add(at + ": type " + p + " is listed twice"); continue; }
+                    bool ok = true;
+                    if (t.hp < 1 || t.hp > GameRules.MaximumBurst) { errors.Add(at + " (" + p + "): hp must be 1 to " + GameRules.MaximumBurst + " (found " + t.hp + ")"); ok = false; }
+                    if (t.crystals < 0 || t.crystals > GameRules.MaximumPriority) { errors.Add(at + " (" + p + "): crystals must be 0 to " + GameRules.MaximumPriority + " (found " + t.crystals + ")"); ok = false; }
+                    if (t.speed < 1 || t.speed > 5) { errors.Add(at + " (" + p + "): speed must be 1 to 5 tiles per turn (found " + t.speed + ")"); ok = false; }
+                    if (ok) types[p] = new MissionEnemyType { Type = p, HP = t.hp, Crystals = t.crystals, Speed = t.speed };
+                }
+
+            // stars
+            var stars = new List<MissionStarBand>();
+            if (f.stars == null || f.stars.Length == 0) errors.Add("stars: the star table is missing");
+            else
+            {
+                int last = -1, lastStars = int.MaxValue;
+                for (int i = 0; i < f.stars.Length; i++)
+                {
+                    var s = f.stars[i]; string at = "stars[" + i + "]";
+                    if (s == null) { errors.Add(at + " is empty"); continue; }
+                    if (s.maxStolen <= last) errors.Add(at + ": maxStolen must grow from row to row (" + s.maxStolen + " after " + last + ")");
+                    if (s.maxStolen >= f.crystals) errors.Add(at + ": maxStolen " + s.maxStolen + " must be below crystals (" + f.crystals + " stolen = defeat)");
+                    if (s.stars < 1 || s.stars >= lastStars) errors.Add(at + ": stars must be 1 or more and fall from row to row");
+                    last = s.maxStolen; lastStars = s.stars;
+                    stars.Add(new MissionStarBand { MaxStolen = s.maxStolen, Stars = s.stars });
+                }
+                if (f.stars.Length > 0 && f.stars[0] != null && f.stars[0].maxStolen < 0) errors.Add("stars[0]: maxStolen must be 0 or more");
+            }
+
+            // pads
+            var pads = new List<MissionPad>();
+            if (f.pads == null || f.pads.Length == 0) errors.Add("pads: no pads defined");
+            else
+                for (int i = 0; i < f.pads.Length; i++)
+                {
+                    var p = f.pads[i]; string at = "pads[" + i + "]";
+                    if (p == null) { errors.Add(at + " is empty"); continue; }
+                    at = "pad " + p.pad;
+                    if (p.pad < 1) { errors.Add("pads[" + i + "]: pad number must be 1 or more (found " + p.pad + ")"); continue; }
+                    if (pads.Any(x => x.Number == p.pad)) { errors.Add(at + " is listed twice"); continue; }
+                    if (p.rangeTiles == null || p.rangeTiles.Length == 0) { errors.Add(at + ": rangeTiles is empty"); continue; }
+                    bool ok = true;
+                    foreach (int tile in p.rangeTiles)
+                        if (tile < 0 || tile >= f.roadLength) { errors.Add(at + ": range tile " + tile + " is off the road (0-" + (f.roadLength - 1) + ")"); ok = false; }
+                    if (p.rangeTiles.Distinct().Count() != p.rangeTiles.Length) { errors.Add(at + ": a range tile is listed twice"); ok = false; }
+                    if (ok) pads.Add(new MissionPad { Number = p.pad, RangeTiles = p.rangeTiles.OrderBy(x => x).ToList().AsReadOnly() });
+                }
+            pads.Sort((a, b) => a.Number.CompareTo(b.Number));
+            if (f.towerBudget < 1 || (pads.Count > 0 && f.towerBudget > pads.Count)) errors.Add("towerBudget must be 1 to the number of pads (" + pads.Count + "), found " + f.towerBudget);
+
+            // stages
+            var stages = new List<MissionStage>();
+            var ids = new HashSet<int>();
+            if (f.stages == null || f.stages.Length == 0) errors.Add("stages: at least one stage is needed");
+            else
+                for (int s = 0; s < f.stages.Length; s++)
+                {
+                    var st = f.stages[s]; string sname = "stage " + (s + 1);
+                    if (st == null) { errors.Add(sname + " is empty"); continue; }
+                    if (st.enemies == null || st.enemies.Length == 0) { errors.Add(sname + ": no enemies"); continue; }
+                    if (st.enemies.Length > MaxEnemiesPerStage) errors.Add(sname + ": at most " + MaxEnemiesPerStage + " enemies (found " + st.enemies.Length + ")");
+                    var list = new List<MissionEnemy>();
+                    for (int i = 0; i < st.enemies.Length; i++)
+                    {
+                        var e = st.enemies[i];
+                        if (e == null) { errors.Add(sname + ", enemy row " + (i + 1) + " is empty"); continue; }
+                        string at = sname + ", enemy " + e.id;
+                        if (e.id < 1) { errors.Add(sname + ", enemy row " + (i + 1) + ": id must be 1 or more (found " + e.id + ")"); continue; }
+                        if (!ids.Add(e.id)) { errors.Add(at + ": id is used twice in the mission"); continue; }
+                        EnemyPreset p;
+                        if (!TryEnum(e.type, out p)) { errors.Add(at + ": unknown type \"" + e.type + "\""); continue; }
+                        MissionEnemyType et;
+                        if (!types.TryGetValue(p, out et)) { errors.Add(at + ": type " + p + " is not in enemyTypes"); continue; }
+                        if (e.spawn < 0 || e.spawn > MaxSpawnTurn) { errors.Add(at + ": spawn turn must be 0 to " + MaxSpawnTurn + " (found " + e.spawn + ")"); continue; }
+                        list.Add(new MissionEnemy { Id = e.id, Type = p, Spawn = e.spawn, HP = et.HP, Crystals = et.Crystals, Speed = et.Speed });
+                    }
+                    list.Sort((a, b) => a.Id.CompareTo(b.Id));
+                    stages.Add(new MissionStage { Index = s, Name = string.IsNullOrWhiteSpace(st.name) ? "Stage " + (s + 1) : st.name, Workload = st.workload ?? "", Hint = st.hint ?? "", Enemies = list.AsReadOnly() });
+                }
+
+            if (errors.Count > 0) throw new MissionDataException(source, errors);
+            return new MissionDefinition
+            {
+                Id = f.id, Name = f.name, Campaign = f.campaign ?? "", Level = f.level ?? "", Goal = f.goal ?? "",
+                RoadLength = f.roadLength, Crystals = f.crystals, CrystalsPerMiss = f.crystalsPerMiss,
+                TowerBudget = f.towerBudget, PromotionThreshold = f.promotionThreshold,
+                TowerTypes = towers.AsReadOnly(), EnemyTypes = types, Stars = stars.AsReadOnly(),
+                Pads = pads.AsReadOnly(), Stages = stages.AsReadOnly()
+            };
+        }
+
+        static bool TryEnum<T>(string text, out T value) where T : struct
+        {
+            value = default(T);
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            foreach (T v in Enum.GetValues(typeof(T)))
+                if (string.Equals(v.ToString(), text.Trim(), StringComparison.OrdinalIgnoreCase)) { value = v; return true; }
+            return false;
+        }
+    }
+}

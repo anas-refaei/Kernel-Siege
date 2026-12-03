@@ -104,7 +104,8 @@ public static class KernelSiegeSelfTests
         Check(gap.Turns.Count==3,"replay idle gap stays compact");
         Check(EnemyCatalog.Classify(new ProcessData(1,0,2,0))==EnemyPreset.Scout&&EnemyCatalog.Classify(new ProcessData(1,0,15,3))==EnemyPreset.Boss&&EnemyCatalog.TurnsToVault(new ProcessData(1,0,1,0),7)==4,"enemy catalog");
         TowerPromotionTests();
-        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule and tower promotion.";
+        assertions+=KernelSiegeMissionTests.Run(MissionLoader.FromAssetsFile(MissionLoader.Mission1Path));
+        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion and Mission 1 (data, simulation, convoy lesson).";
     }
 
     // Tower promotion is visual only: completed (destroyed) processes per tower are counted from the replay,
