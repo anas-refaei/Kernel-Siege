@@ -1,5 +1,114 @@
 # Kernel Siege – Art v2 changelog
 
+## UPGRADE TIERS
+
+**Status: models added, C# not written (plan below).** Branch `Hashad` (not pushed, nothing merged, `master`
+untouched). The original models in `Assets/Art/Models/<Towers|Enemies>/` are **tier 1 and were not modified**
+(byte-identical to `versions/v1_original`, same `.meta`/GUIDs). The new tiers are **new files** in
+`Assets/Art/Models/Tiers/`, byte-identical copies of the saved versions (each checked against the LFS object of
+its tag: `art-step2`, `art-step4`, `art-step9`). No image was put into `Assets/`.
+
+**Tier files** (Unity names the imported root after the file, e.g. `Tower_Sentinel_T2`; the FBX root node
+inside keeps the old name – no code may rely on the root's name)
+
+| Model | T1 (first) | T2 | T3 |
+|---|---|---|---|
+| `Tower_Sentinel`, `_Sniper`, `_Finisher`, `_Guardian` | `Towers/Tower_<Name>` (original v1) | `Tiers/Towers/Tower_<Name>_T2` (`step2_cores`; first chosen `step1b_bold`, switched so T2 has a core) | `Tiers/Towers/Tower_<Name>_T3` (`step4_projectiles`) |
+| `Tower_Carousel` | `Tiers/Towers/Tower_Carousel_T1` (`step9_carousel`) | `Tiers/Towers/Tower_Carousel_T2` (`step4_projectiles` = step 9b bombardier) | – |
+| `Enemy_Swarm`, `_Scout`, `_Carrier`, `_Tank`, `_Boss` | `Enemies/Enemy_<Name>` (original v1) | `Tiers/Enemies/Enemy_<Name>_T2` (`step4_projectiles`) | – |
+
+**Import settings:** `KernelSiegeModelPostprocessor` matches every path that starts with `Assets/Art/Models/`, so
+`Tiers/` gets the same first-import settings as the originals (bake axis conversion, file scale 1, imported
+normals, no cameras/lights/blend shapes/animation, materials via material description). **No change was
+needed** to the postprocessor.
+Checked after a Unity batch-mode import (6000.6.11f1): all 15 new `.fbx.meta` files are **identical to the
+originals' `.meta` except the GUID** (towers vs the same tower, Carousel vs `Tower_Sentinel`, enemies vs the same
+enemy); logic self tests in the same run: `PASS: 411 assertions …`.
+
+**Anchor check** (`blender/tiers.py -- --anchors`; Unity positions, parent in brackets). Every name the C# reads
+today exists in every tier: `TurretPivot`, `MuzzlePoint`, `Gyro`, `BarrelSpin` (Finisher), `VisualRoot`,
+`HealthBarAnchor`, `LabelAnchor`, `Crystals`, Tank `TurretPivot`/`MuzzlePoint`, Carousel `ThrowArm`,
+`Pip_1..5`, `Carousel_Core`. Parents are the same in every tier. **Names that do NOT exist in every tier** (the
+saved versions were built before these existed, and tier 1 must not be changed):
+
+| Name | Missing in | Present in | Consequence for code |
+|---|---|---|---|
+| `Sentinel_Core`, `Sniper_Core`, `Finisher_Core`, `Guardian_Core` | T1 (v1) | T2, T3 | a promotion T1 → T2 or T2 → T3 always finds a core to light up. In T2 (`step2_cores`) the cores' pivots are at their parent's origin (own-centre pivots came in step 9): drive their emission, do not scale them in place |
+| `Crystals/Crystal_1..N`, `Crystals/CrystalHalo` (Carrier, Tank, Boss) | enemy T1 (v1: one crystal mesh) | enemy T2 | showing the whole `Crystals` group (today's code) works on both; "exactly `priority` crystals" works only on T2 |
+
+Positions move between tiers (all are read by position at run time, as today):
+
+| Model | `TurretPivot` y T1 / T2 / T3 | `MuzzlePoint` (x, y, z) T1 → T3 | Height T1 / T2 / T3 |
+|---|---|---|---|
+| Sentinel | 0.80 / 0.80 / 0.80 | (0, 0.99, 1.07) → (0, 1.035, 1.232) | 1.245 / 1.713 / 1.713 |
+| Sniper | **1.20 / 1.42 / 1.42** | (0, 1.32, 1.38) → (0, 1.541, 1.705) | 1.555 / 1.739 / 1.739 |
+| Finisher | 0.78 (all); `Gyro` 0.56 / 0.60 / 0.60; `BarrelSpin` z 0.38 → 0.462 | (0, 0.98, 1.04) → (0, 1.0, 1.342) | 1.220 / 1.418 / 1.418 |
+| Guardian | 0.76 (all) | (0, 1.0, 0.9) → (0, 1.024, 1.023) | 1.500 / 1.805 / 1.805 |
+| Carousel | 0.795 (both) | T1 (−0.143, 1.554, −0.132) left hand → T2 (0.24, 1.505, −0.08) right hand | 1.702 / 1.719 |
+| Enemies | `VisualRoot` y Swarm 0.30→0.32, Scout 0.32→0.34, others same; `HealthBarAnchor` up 0.04–0.13 in T2 | Tank muzzle z 0.55 → 0.70 | – |
+
+* Tallest tier tower on today's slot (+0.255): **Guardian T2/T3 2.06**, Sniper T2/T3 1.99 – the Guardian crown
+  is 0.06 above the 2.0 that `KernelSiegeBoard.Build` frames (`tower + (0.8, 2, 0.8)`); see plan item 7.
+* Carousel T1 throws with the robot's other hand than T2 (step 9 → 9b); `ThrowArm`/`MuzzlePoint` are found by
+  name, so a swing works on both.
+
+**Preview:** `ArtSource/previews_map/_Tiers.png` – one row per model, T1 → T2 → T3, each cell at the game camera
+(`compare_map.py` camera with the M2 axis fix, Trial 1 zoom, 100 % in-game size, never scaled; all tiers of a
+row share one camera centre so ground line and height compare).
+
+**Tool:** `blender/tiers.py` (read-only on every FBX; the tier table `ROWS` lives here)
+`blender -b --factory-startup --python tiers.py -- --anchors` (name/position report, `<temp>/ks_tiers_raw/anchors.json`),
+`… -- --cells` (renders to `<temp>/ks_tiers_raw/`), then `python tiers.py` (writes `_Tiers.png`).
+
+### C# plan for upgrade tiers (not implemented)
+
+**Rule: upgrades are VISUAL ONLY.** Damage stays exactly 1 per turn, every tower keeps identical stats, and no
+scheduler, `GameRules`, `SimulationModels`, `CampaignSimulator`, `ReplayFactory` or `SingleTowerReplay` reads a
+tier. The tier is derived **from** the replay frame and only chooses a model, so WT/TAT/RT, throughput and every
+Gantt chart stay the same with or without tiers.
+
+1. **Art library** (`KernelSiegeArt.cs`): keep the existing fields as tier 1 (same GUIDs). Add
+   `SentinelT2, SentinelT3, SniperT2, …, GuardianT3`, `CarouselT1, CarouselT2` (Carousel waits for Round Robin,
+   FINAL item 3) and `SwarmT2 … BossT2`, with their paths in `EditorFill` (`Tiers/Towers/Tower_Sentinel_T2`, …).
+   Add `Tower(SchedulingAlgorithm a, int tier)` and `Enemy(EnemyPreset type, int tier)`: return the highest
+   existing tier ≤ `tier`, falling back to tier 1 if a field is empty (so a missing model never breaks a run).
+   Re-run **Kernel Siege → Rebuild Art Library** after adding the fields.
+2. **Tier rules** – a new pure static class, e.g. `Presentation/UpgradeTiers.cs` (no UnityEngine use):
+   * `TowerTier(int completed)` = `completed >= 10 ? 3 : completed >= 5 ? 2 : 1` (thresholds as consts
+     `TowerT2At = 5`, `TowerT3At = 10`). Carousel: `Min(…, 2)`.
+   * `Completed(TurnSnapshot frame, int towerId)` = processes this tower finished up to this frame: an enemy
+     with `Status == Destroyed` whose last hit came from `towerId` (single-tower board: every destroyed enemy).
+     Escaped processes do not count (they have no completion time). Because it is computed from the frame, not
+     accumulated, seeking backwards in the replay lowers the tier again.
+   * `EnemyTier(int levelOrWave)`: Trials – `trial.Number` 1–2 → T1, 3–4 → T2; Defense Campaign – wave index
+     (0-based) 0–1 → T1, ≥ 2 → T2; Wave Lab – T1 (or a toggle). One table so it is easy to retune.
+3. **Tower swap** (`KernelSiegeBoard`): remember `towerAlgorithm`, `towerTier`. In `Show(frame, snap)` compute
+   `TowerTier(Completed(frame, …))`; if it differs from `towerTier`, call `SwapTower(newTier, animate: !snap &&
+   newTier > towerTier)`: spawn `art.Tower(alg, tier)` at the same anchor and rotation, copy the old
+   `TurretPivot.rotation` to the new one (no snap in aim), copy the powered state, `Bind()`, re-apply
+   `TintBolts`, destroy the old one. `SetTower` resets the tier to 1. `TowerView` already null-checks
+   `Gyro`/`BarrelSpin`; `MuzzlePosition` is read per shot, so projectiles start at the new muzzle.
+4. **Upgrade animation** (new `TowerUpgradeFx` on the new tower, ≈ 0.6 s, skipped when `snap`):
+   * **Scale pop**: root scale 0.85 → 1.2 → 1.0 (ease-out-back), so the new silhouette visibly "grows in".
+   * **Flash**: `TowerView` gets a `float boost = 1` multiplier on its `Glow` emission (`glowColor[i] * power *
+     boost`); the fx sets `boost` to 4 and lets it fall to 1 over 0.4 s – this keeps today's idle dimming.
+   * **Core lights up**: find `<Tower>_Core` (`TowerView.Find(tower, "Sentinel_Core")`, …; Carousel
+     `Carousel_Core`) and drive its own material emission 0 → ×3 → ×1 over 0.6 s. Every tier ≥ 2 has a core.
+   * Optional: one expanding `FX_RangeRing` at the base (scale 0.5 → 2, fade out), a short sound.
+5. **Enemy tiers**: `KernelSiegeBoard.Build(…, int enemyTier = 1)` spawns `art.Enemy(type, enemyTier)`;
+   `KernelSiegeGame.Trials.cs:82` passes `UpgradeTiers.EnemyTier(trial.Number)`, the campaign its wave index,
+   the attract/lab views 1. `EnemyView.Bind` works unchanged on both tiers (it finds `VisualRoot`,
+   `HealthBarAnchor`, `LabelAnchor`, `Crystals` in both). Enemy tier is fixed for a run (no mid-run swap).
+6. **Self-tests** (`KernelSiegeSelfTests`, pure, no Unity objects): `TowerTier` 0/4 → 1, 5/9 → 2, 10/15 → 3;
+   `Completed` on a hand-made frame (destroyed vs escaped vs alive); and an invariance check: the same wave
+   through every scheduler gives the same metrics as before (the tier code takes no part in the simulation).
+7. **Framing**: the tallest tier tower on the slot is 2.06 (Guardian T2/T3, as v2); the `+2` tower bounds in
+   `KernelSiegeBoard.Build` miss it by 0.06 – optionally raise them to `+2.1`. The MAP ART worst case (Cluster
+   pad + Guardian 2.59) is unchanged.
+8. **Unity check after wiring**: swap at turn of the 5th / 10th completion, no pop when scrubbing, turret keeps
+   its aim across the swap, Finisher gyro/gatling keep spinning on T2/T3, bolts start at the new muzzle,
+   T3 cores light, health bars sit above the taller T2 enemies.
+
 ## MAP ART
 
 **Status: finished (tag `art-map-final`), extended by M5/M5b/M6 (tags `art-map-m5`, `art-map-m5b`, `art-map-m6`).** Branch `map-art` (based on `art-final`, not pushed). Art only –
