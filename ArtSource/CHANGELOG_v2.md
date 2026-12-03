@@ -1,5 +1,118 @@
 # Kernel Siege – Art v2 changelog
 
+## MISSION 1 - HANDOFF
+
+**Status:** Phases 0, 1, 2A and 2B done on branch `Hashad`. Not pushed, not merged, `master` untouched.
+Commits: `b216284` (Phase 1: data, simulation, tests), `fe2e204` (2A: map + menu entry), `07a4e09` (2B: stage tower lock,
+intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-executeMethod KernelSiegeTestMenu.Run`, Unity closed).
+`KernelSiegeApp.cs`, `KernelSiegeWorld.cs`, `SchedulerEngine` and the four algorithms are untouched; Trials and the Lab are unchanged.
+
+**What works in Unity:** Play → main menu card **3 DEFENSE CAMPAIGN** →
+1. The intro: clouds part, the camera descends to the top-down view, the Crystal Tower lights up and the title fades in. Any key or click skips it.
+2. The briefing: Stage 1 enemy counts, 10 crystals, star rules and tower availability.
+3. Deployment: click a platform to place or remove a Sentinel (budget 4), with the range tiles shown on hover. Sniper is locked ("Unlocks after Stage 1").
+4. **Start Stage 1** shows a "Deployment locked in" placeholder. Phase 3 starts here.
+
+### Files
+**Simulation (pure C#, deterministic, no UnityEngine except the loader):**
+- `Assets/Scripts/Campaign/MissionData.cs`: JSON DTOs.
+- `MissionDefinition.cs`: the checked mission and `MissionValidator`.
+- `MissionLoader.cs`: loads the mission file.
+- `MissionRecords.cs`: per-turn records and the metrics.
+- `MissionSimulator.cs`, with these entry points:
+  - `ValidatePlacement(m, placements, stageIndex)`
+  - `ValidateChange(m, before, after, stageIndex)`
+  - `ApplyChange(m, before, pad, alg, stageIndex)` (pad 0 = keep all)
+  - `RunStage(m, stageIndex, placements, crystalsAtStart, completedBefore)`
+  - `RunMission(m, firstStage, params TowerPlacement[] changes)`
+  - `InRange(...)`
+
+**Level:**
+- `Assets/Scripts/Campaign/LevelLayout.cs` reads the level map file (format `kernel-siege-level/2`) and checks it against the mission.
+- `Assets/GameData/Levels/level1_power_on_v2.json` is a copy of the Blender export.
+
+**Presentation:**
+- `Assets/Scripts/Presentation/CampaignMapView.cs` builds the map and handles:
+  - cameras: a background base camera on layer 30 plus the map overlay camera, both with post-processing **off**
+  - `ViewRotation`/`Zoom`/`Snap`, the cloud cover, the range markers, pad hover and `SetTowerLight`
+  - towers: `SetTower(pad, alg?)`
+- `Assets/Scripts/Modes/KernelSiegeGame.Campaign.cs` holds the screens: intro, briefing, deployment and the Phase 3 placeholder `DrawLaunched`.
+- `KernelSiegeGame.cs` only adds `View.CampaignMap` hooks. `KernelSiegeBoard.SetVisible` was added.
+- Art: map models and textures are in `Assets/Art/Models/Map/` and `Assets/Art/Textures/Map/`. They are referenced through `KernelSiegeArt` (MapModels, SkyTexture, FogTexture, Mission1, Level1). After adding art, run **Kernel Siege > Rebuild Art Library** (`KernelSiegeArtLibraryBuilder.Rebuild`).
+
+**Tests:** `Assets/Tests/EditMode/KernelSiegeMissionTests.cs`, called from `KernelSiegeSelfTests`.
+
+**Tools:** `ArtSource/maps/pad_ranges.py` computes the pad range tiles (`--write` updates the mission file).
+
+### Data format: `Assets/GameData/Missions/mission1_power_on.json` (format `kernel-siege-mission/1`)
+- **Header:**
+  - `crystals` 10, `crystalsPerMiss` 1, `towerBudget` 4, `promotionThreshold` 10, `roadLength` 46
+  - `towerTypes`: name, algorithm and a one-line explanation (Sentinel = FCFS, Sniper = SJF)
+  - `enemyTypes`: hp/crystals/speed are Scout 2/0/2, Swarm 1/0/2, Carrier 4/3/1, Tank 8/1/1, Boss 14/3/1
+- **`stars`:** each row is `maxStolen` → stars: 1 → 3, 4 → 2, 9 → 1. 10 stolen = defeat.
+- **`pads`:** pad number plus `rangeTiles`. The rule: the nearest 4 road tiles plus ties, at most 5.
+- **`stages`:** name, workload, hint, `allowedTowers`, and `enemies` (id, type, spawn turn).
+  - Stage 1 allows `["FCFS"]`; Stage 2 allows `["FCFS","SJF"]`.
+  - `allowedTowers` must be known, in `towerTypes`, without duplicates, and must never shrink from one stage to the next.
+- **`presentation`:** intro timings, cloud count and `deployCameraRotation` [90,0,0].
+
+**Rules (approved):**
+- Turn order: spawn → valid locks keep their target → free towers pick in pad order (`SchedulerEngine.Compare`) → 1 damage each (CT = t+1) → move.
+- Non-preemptive locks.
+- In range = standing on a range tile OR having passed over one during the last move.
+- Reaching tile ≥ roadLength = Missed: steals crystals and does not count as completed. Defeat stops the run.
+- Between stages: same pads, at most ONE tower changes algorithm, and the tower keeps the pad's completed count.
+- Process states: NotArrived/New/Ready/Running/Terminated/Missed.
+
+### Test list (mission part)
+- The hand-checked scenario.
+- Non-preemptive and reserved locks.
+- Fast enemies cannot skip a range (swept rule).
+- Stars and defeat.
+- Placement and one-change rules.
+- Validator messages, including `allowedTowers` and `presentation`.
+- Real mission data: stats, ranges, stage contents, the stage tower lock, intro settings.
+- Invariants over many placements: one target per tower per turn, exact damage, deterministic, complete records.
+- Completed counts carry across stages.
+- Stage 2 convoy lesson at pads 2,3,4,5: all-FCFS 3 missed, best one switch (pad 2 → SJF) 1, all-SJF 0. All-SJF is better in ≥30/35 placements and never worse.
+- **Stage lock lesson:** over the 35 placements, 3 stars with no switch 2/35 and with the best single switch 20/35.
+- The level matches the mission, and all map art is present.
+
+### Open questions
+- Phase 3 playback speed (turns per second) and whether there is a fast-forward. Both belong in `presentation`.
+- Should the one change be allowed to *keep* SJF → FCFS (it is allowed by the rules today), or only FCFS → SJF?
+- When the Boss reaches the tower: same 1-crystal steal (current rule), or a bigger visual only?
+- Tower promotion (`promotionThreshold` 10) is counted per pad but not shown on the map yet.
+
+### Phase 3 still to do (stage playback, analysis, one change, Stage 2, results)
+1. **Playback.** On **Start Stage 1**, call `MissionSimulator.RunStage(m, 0, placements, crystals)` and play its `Turns` back in 3D. The 3D only replays the records and never decides anything.
+   - Use the v1 enemy models along `road` tiles (tile = `EnemyTurn.Tile`, interpolated from `FromTile`). HP comes from the records.
+   - Towers turn to and fire at `TowerTurn.Target`.
+   - On a Missed event, a crystal is taken (`SetCrystals`).
+   - Pause, speed and skip controls.
+2. **Stage 1 analysis:**
+   - Per-tower metrics: busy, idle, utilization, completed, average/maximum queue, switches, left-range releases.
+   - Per-enemy WT/TAT/RT.
+   - Show **"Missed" as the main score**.
+3. **The one change.** Sniper unlocks (Stage 2 `allowedTowers`).
+   - The player may switch exactly ONE tower to SJF, or keep all. Validate with `ApplyChange(..., stageIndex: 1)`.
+   - Show the Stage 2 hint "heavy processes incoming".
+4. **Stage 2.** Run it with the crystals left and the carried completed counts (`RunMission` does both; or `RunStage` with `completedBefore`), then play it back.
+5. **Results:**
+   - Stars from `MissionResult.Stars`, crystals stolen, per-stage metrics.
+   - **"What if?"**: rerun the mission with every other single switch (or none) and list missed/stars for each. It is deterministic, so the results are exact.
+   - **Fair comparison line:** averages only cover destroyed enemies, so runs that destroy different sets are not comparable (e.g. all-SJF WT 10.95 > one-switch 9.26 looks like SJF "losing"). Show avg WT/TAT/RT over **only the enemies destroyed in BOTH runs**, with a one-line note explaining why.
+
+### Phase 4 still to do (HUD)
+- **Top bar:** mission, stage, turn, crystals, speed controls.
+- **Enemy bar:** upcoming/active processes with type, HP, burst.
+- **Tower cards:** algorithm, current target, completed, utilization, promotion progress.
+- **Ready queue per tower**, with process states (NotArrived/New/Ready/Running/Terminated/Missed).
+- **Live Gantt:** one row per tower. The palette repeats with 40 enemies, so **always show the enemy id on each block**.
+- **Hover info** on enemies, towers and platforms.
+- **Toast hints**, e.g. the Stage 2 "heavy processes incoming".
+
+
 ## UPGRADE TIERS
 
 **Status: models added, C# not written (plan below).** Branch `Hashad` (not pushed, nothing merged, `master`
