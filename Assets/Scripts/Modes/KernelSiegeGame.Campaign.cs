@@ -21,6 +21,8 @@ namespace KernelSiege
         SchedulingAlgorithm deploySelected = SchedulingAlgorithm.FCFS;
         int deployHover;
         CampaignPlayback playback;
+        CampaignAnimation campaignAnimation;   // tuning of the Full animations (GameData/Animation)
+        bool animationFull;                    // Full or Simple playback look (default from the data file)
         StageResult stageResult;
         bool panning;
 
@@ -35,6 +37,8 @@ namespace KernelSiege
                 campaignMission = art.Mission1 != null ? MissionLoader.FromJson(art.Mission1.text, "mission1_power_on.json") : MissionLoader.FromAssetsFile(MissionLoader.Mission1Path);
                 campaignLevel = art.Level1 != null ? LevelLoader.FromJson(art.Level1.text, "level1_power_on_v2.json") : LevelLoader.FromAssetsFile(LevelLoader.Level1Path);
                 LevelLoader.CheckAgainst(campaignLevel, campaignMission);
+                campaignAnimation = art.CampaignAnimationJson != null ? CampaignAnimation.FromJson(art.CampaignAnimationJson.text) : CampaignAnimation.FromAssetsFile();
+                animationFull = campaignAnimation.FullByDefault;
                 if (campaignMission.Presentation == null)
                     throw new MissionDataException("mission1_power_on.json", new List<string> { "presentation: the intro and deployment camera block is missing" });
             }
@@ -105,6 +109,7 @@ namespace KernelSiege
                 if (k.digit1Key.wasPressedThisFrame) playback.Speed = 1;
                 if (k.digit2Key.wasPressedThisFrame) playback.Speed = 2;
                 if (k.digit3Key.wasPressedThisFrame) playback.Speed = 4;
+                if (k.aKey.wasPressedThisFrame) { animationFull = !animationFull; playback.SetFull(animationFull); }
             }
             if (mouse == null) return;
             var pos = mouse.position.ReadValue();
@@ -449,13 +454,13 @@ namespace KernelSiege
             campaignMap.ViewRotation = null; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
             if (playback == null) playback = campaignMap.gameObject.AddComponent<CampaignPlayback>();
             playback.Speed = 1;
-            playback.Begin(campaignMap, campaignMission, stageResult, campaignMission.Crystals);
+            playback.Begin(campaignMap, campaignMission, stageResult, campaignMission.Crystals, campaignAnimation, animationFull);
         }
 
         void ReplayStage()
         {
             foreach (var p in stageResult.Placements) campaignMap.SetTower(p.Pad, p.Algorithm);   // tiers are set again from the records
-            playback.Begin(campaignMap, campaignMission, stageResult, stageResult.CrystalsAtStart);
+            playback.Begin(campaignMap, campaignMission, stageResult, stageResult.CrystalsAtStart, campaignAnimation, animationFull);
         }
 
         void BackToDeployment()
@@ -492,7 +497,17 @@ namespace KernelSiege
             float[] speeds = { 1, 2, 4 };
             for (int i = 0; i < speeds.Length; i++)
                 if (KsGui.Button(new Rect(bx + 300 + i * 100, by, 90, 50), speeds[i] + "x", KsColors.Accent, Mathf.Approximately(p.Speed, speeds[i]), true, 20)) p.Speed = speeds[i];
-            KsGui.Text(new Rect(24, by, 420, 50), "Mouse wheel: zoom  ·  drag: pan\nSpace: pause  ·  Right arrow: step  ·  1 / 2 / 3: speed", 14, KsColors.Muted, false, TextAnchor.MiddleLeft, true);
+            if (KsGui.Button(new Rect(bx + 610, by, 240, 50), "Animation: " + (animationFull ? "Full" : "Simple"), KsColors.Accent, animationFull, true, 18)) { animationFull = !animationFull; p.SetFull(animationFull); }
+            KsGui.Text(new Rect(24, by, 420, 50), "Mouse wheel: zoom  ·  drag: pan  ·  A: animation\nSpace: pause  ·  Right arrow: step  ·  1 / 2 / 3: speed", 14, KsColors.Muted, false, TextAnchor.MiddleLeft, true);
+
+            // Boss staging banner (Full animation)
+            if (p.Banner != null && p.BannerAlpha > 0.01f)
+            {
+                float a = p.BannerAlpha, y = H * 0.26f;
+                KsGui.Fill(new Rect(0, y, W, 96), new Color(0.08f, 0.01f, 0.03f, 0.72f * a));
+                KsGui.Fill(new Rect(0, y, W, 3), new Color(1f, 0.25f, 0.3f, a)); KsGui.Fill(new Rect(0, y + 93, W, 3), new Color(1f, 0.25f, 0.3f, a));
+                KsGui.Text(new Rect(0, y, W, 96), p.Banner, 52, new Color(1f, 0.35f, 0.38f, a), true, TextAnchor.MiddleCenter);
+            }
 
             if (p.Finished) DrawStageComplete();
         }

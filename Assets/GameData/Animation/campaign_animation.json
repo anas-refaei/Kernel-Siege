@@ -1,0 +1,20 @@
+{
+  "format": "kernel-siege-animation/1",
+  "defaultMode": "Full",
+  "extrasMaxSpeed": 2,
+  "laneWidth": 0.24,
+  "turn": {"shotAt": 0.3, "moveFrom": 0.4, "chargeTurns": 0.08, "boltTurns": 0.16, "beamTurns": 0.06, "anticipationTurns": 0.1, "spawnTurns": 0.2},
+  "hit": {"flashSeconds": 0.16, "squash": 0.22, "sparks": 6},
+  "shake": {"bossStep": 0.06, "bossEntrance": 0.22, "explosion": 0.16, "seconds": 0.35},
+  "boss": {"focusSeconds": 1.6, "focusZoom": 0.55, "bannerSeconds": 2.4, "rearDegrees": 20},
+  "tower": {"chargeScale": 0.86, "recoilDistance": 0.12, "overshoot": 0.3, "springFrequency": 2.2, "idleScanDegrees": 45, "idleScanSeconds": 5, "muzzleFlashSize": 0.35},
+  "tank": {"turnWeight": 0.7, "suspensionPitch": 5, "suspensionRoll": 3, "turretSpeed": 4, "dustEveryTurns": 0.12, "exhaustSeconds": 0.45},
+  "theft": {"startTurns": 0.8, "grabTurns": 0.1},
+  "types": [
+    {"type": "Scout", "ease": 1.5, "lean": 22, "anticipation": 8, "hopHeight": 0, "landSquash": 0, "hover": 0, "bob": 0.03, "bobSpeed": 9, "deathSeconds": 0.7, "dust": false, "pivotTurns": false, "centerLane": false},
+    {"type": "Swarm", "ease": 1.2, "lean": 10, "anticipation": 6, "hopHeight": 0.28, "landSquash": 0.3, "hover": 0, "bob": 0, "bobSpeed": 0, "deathSeconds": 0.45, "dust": false, "pivotTurns": false, "centerLane": false},
+    {"type": "Carrier", "ease": 1.9, "lean": 8, "anticipation": 5, "hopHeight": 0, "landSquash": 0, "hover": 0.1, "bob": 0.06, "bobSpeed": 2.2, "deathSeconds": 0.9, "dust": false, "pivotTurns": false, "centerLane": false},
+    {"type": "Tank", "ease": 2.6, "lean": 0, "anticipation": 4, "hopHeight": 0, "landSquash": 0, "hover": 0, "bob": 0, "bobSpeed": 0, "deathSeconds": 3.0, "dust": true, "pivotTurns": true, "centerLane": true},
+    {"type": "Boss", "ease": 2.8, "lean": 4, "anticipation": 10, "hopHeight": 0, "landSquash": 0.08, "hover": 0, "bob": 0.05, "bobSpeed": 3, "deathSeconds": 2.2, "dust": true, "pivotTurns": false, "centerLane": true}
+  ]
+}

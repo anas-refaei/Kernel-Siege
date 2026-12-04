@@ -36,6 +36,7 @@ public static class KernelSiegeMissionTests
         StageTowerRules(real);
 #if UNITY_5_3_OR_NEWER
         LevelMatchesMission(real);
+        assertions += KernelSiegeCampaignAnimationTests.Run(real);
 #endif
         return assertions;
     }

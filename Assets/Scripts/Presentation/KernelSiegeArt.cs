@@ -17,6 +17,7 @@ namespace KernelSiege
         public GameObject[] MapModels = new GameObject[0];
         public Texture2D SkyTexture, FogTexture;
         public TextAsset Mission1, Level1;
+        public TextAsset CampaignAnimationJson;   // GameData/Animation/campaign_animation.json
 
         public const string ResourceName = "KernelSiegeArt";
 
@@ -74,7 +75,7 @@ namespace KernelSiege
             var art = Resources.Load<KernelSiegeArt>(ResourceName);
 #if UNITY_EDITOR
             // missing or older than the campaign fields: fill a fresh copy from the Assets folder
-            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
+            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.CampaignAnimationJson == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
 #endif
             return art;
         }
@@ -104,6 +105,7 @@ namespace KernelSiege
             art.FogTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Map/Fog_Vignette_Playback.png");
             art.Mission1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/mission1_power_on.json");
             art.Level1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Levels/level1_power_on_v2.json");
+            art.CampaignAnimationJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Animation/campaign_animation.json");
             return art;
         }
 #endif

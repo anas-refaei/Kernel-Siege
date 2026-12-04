@@ -50,6 +50,11 @@ namespace KernelSiege
         Vector3 drift = Vector3.right; float wrapMin, wrapMax;
         Bounds bounds; bool framed;
         Vector3 vaultPos, gatePos;
+        // camera shake (campaign animations) and the last framing, for PanFor
+        Vector3 shakeApplied; float shakeStrength, shakeSeconds, shakeAge;
+        Quaternion frameRotation = Quaternion.identity; Vector2 frameMid;
+        // Road paths for the campaign animations (built with the road).
+        public CampaignMotion Motion { get; private set; }
         MaterialPropertyBlock block;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -159,6 +164,12 @@ namespace KernelSiege
 
             // gate and the Crystal Tower (the v1 DataVault, showing the mission's crystals)
             vaultPos = level.vault.Position; gatePos = level.gate.Position;
+            if (road.Count > 0)
+            {
+                var centers = new List<Vector3>();
+                for (int i = 0; i < road.Count; i++) centers.Add(road[i] + Vector3.up * roadTop[i]);
+                Motion = new CampaignMotion(centers, RoadPoint(road.Count));
+            }
             var gate = Spawn(art.SpawnPortal, level.gate.Position, level.gate.yaw, 1, "Gate");
             portalField = gate != null ? TowerView.Find(gate.transform, "PortalField") : null;
             var vault = Spawn(art.DataVault, level.vault.Position, level.vault.yaw, 1, "CrystalTower");
@@ -308,6 +319,8 @@ namespace KernelSiege
 
         public void ClearTowers() { foreach (var spot in new List<int>(pads.Keys)) SetTower(spot, null); }
 
+        public Vector3 RangeCenter(int spot) { return FacingTarget(spot); }
+
         // The middle of the pad's range tiles (mission data), or the island centre.
         Vector3 FacingTarget(int spot)
         {
@@ -333,6 +346,28 @@ namespace KernelSiege
                 r.SetPropertyBlock(block);
                 block.Clear();
             }
+        }
+
+        // World position of the vault's crystal slot (0 = first), for the theft animation.
+        public Vector3 CrystalSlot(int index)
+        {
+            if (index >= 0 && index < vaultCrystals.Count) return vaultCrystals[index].position;
+            return vaultPos + Vector3.up;
+        }
+
+        // Shakes the map camera (display only). A stronger shake replaces a weaker one still playing.
+        public void Shake(float strength, float seconds)
+        {
+            if (strength <= 0 || seconds <= 0) return;
+            float left = shakeSeconds > 0 ? shakeStrength * Mathf.Clamp01(1 - shakeAge / shakeSeconds) : 0;
+            if (strength < left) return;
+            shakeStrength = strength; shakeSeconds = seconds; shakeAge = 0;
+        }
+
+        // The Pan that centres the view on a world point (clamped by the zoom when framed).
+        public Vector2 PanFor(Vector3 world)
+        {
+            return new Vector2(Vector3.Dot(world, frameRotation * Vector3.right) - frameMid.x, Vector3.Dot(world, frameRotation * Vector3.up) - frameMid.y);
         }
 
         public void SetCrystals(int remaining)
@@ -461,7 +496,17 @@ namespace KernelSiege
         void LateUpdate()
         {
             if (root == null || Camera == null || !Camera.enabled) return;
+            Camera.transform.position -= shakeApplied;
             Frame(!framed || Snap); framed = true;
+            shakeApplied = Vector3.zero;
+            if (shakeSeconds > 0)
+            {
+                shakeAge += Time.unscaledDeltaTime;
+                float a = shakeStrength * Mathf.Pow(Mathf.Clamp01(1 - shakeAge / shakeSeconds), 2), n = Time.unscaledTime * 38;
+                if (shakeAge >= shakeSeconds) shakeSeconds = 0;
+                else shakeApplied = Camera.transform.rotation * new Vector3((Mathf.PerlinNoise(n, 0.3f) - 0.5f) * 2 * a, (Mathf.PerlinNoise(0.7f, n) - 0.5f) * 2 * a, 0);
+                Camera.transform.position += shakeApplied;
+            }
             background.transform.SetPositionAndRotation(Camera.transform.position, Camera.transform.rotation);
             background.orthographicSize = Camera.orthographicSize;
             float h = Camera.orthographicSize * 2, w = h * Mathf.Max(0.1f, Camera.aspect);
@@ -489,6 +534,7 @@ namespace KernelSiege
             float ox = (Focus.center.x - 0.5f) * 2 * size * aspect, oy = (Focus.center.y - 0.5f) * 2 * size;
             Vector3 center = right * ((minX + maxX) / 2 - ox) + up * ((minY + maxY) / 2 - oy) + fwd * Vector3.Dot(bounds.center, fwd);
             float hx = (maxX - minX) / 2, hy = (maxY - minY) / 2, freedom = Mathf.Clamp01(1 - Zoom);
+            frameRotation = rotation; frameMid = new Vector2((minX + maxX) / 2, (minY + maxY) / 2);
             Pan = new Vector2(Mathf.Clamp(Pan.x, -hx * freedom, hx * freedom), Mathf.Clamp(Pan.y, -hy * freedom, hy * freedom));
             center += right * Pan.x + up * Pan.y;
             Vector3 position = center - fwd * 80;

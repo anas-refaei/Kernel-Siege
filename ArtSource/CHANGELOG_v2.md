@@ -29,7 +29,8 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
 - **Analysis and results:** "Missed" is the main score. Add a **fair-comparison line**: avg WT/TAT/RT over only the enemies destroyed in BOTH runs. Its one-line note: averages cover only destroyed enemies, so runs that destroy different sets aren't comparable. Example: all-SJF WT 10.95 vs one-switch 9.26 makes SJF look like it is "losing".
 - **Gantt:** the palette repeats with 40 enemies, so every block shows the enemy id.
 - Phase 3 is split: **3A** = Stage 1 playback, the angled camera, playback controls, a simple HUD and a "Stage 1 complete" panel. **3B** = analysis, the one change, Stage 2 and results with "What if?".
-  - Status: **3A done (`5043b8d`). 3B done.**
+  - Status: **3A done (`5043b8d`). 3B done (`27e08d7`).**
+- **Phase 3C (animation upgrade), campaign only:** 3C-1 done = Full/Simple playback toggle (button + `A`; default in the data file), tuning in `Assets/GameData/Animation/campaign_animation.json` (`CampaignAnimationData.cs` validates it), paths in `CampaignMotion.cs` (eased moves, corner arcs, tank turn-in-place then drive inside the move window), `CampaignEnemyAnimator.cs` / `CampaignTowerAnimator.cs` / `CampaignFx.cs`, Boss banner + camera focus, screen shake. Extras (smoke, dust, sparks, lights, shake, Boss focus) only at speeds <= `extrasMaxSpeed` (2). Simple = the 3A/3B movement, unchanged. Tests check every enemy ends each turn on its recorded tile. 3C-2 still to do: Blender spider Boss and animated tank (tracks, hatch), spider gait/IK, offline renders.
   - 3B files: `Assets/Scripts/Campaign/MissionAnalysis.cs` (served WT, hints, fair comparison) and `Assets/Scripts/Modes/KernelSiegeGame.CampaignReport.cs` (the screens).
   - **Next is Phase 4 (HUD).**
 
