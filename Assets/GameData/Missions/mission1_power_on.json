@@ -15,11 +15,11 @@
     {"name": "Sniper", "algorithm": "SJF", "line": "Shortest Job First: shoots the enemy with the least total HP and stays on it while it is in range."}
   ],
   "enemyTypes": [
-    {"type": "Scout", "hp": 2, "crystals": 0, "speed": 2},
-    {"type": "Swarm", "hp": 1, "crystals": 0, "speed": 2},
-    {"type": "Carrier", "hp": 4, "crystals": 3, "speed": 1},
-    {"type": "Tank", "hp": 8, "crystals": 1, "speed": 1},
-    {"type": "Boss", "hp": 14, "crystals": 3, "speed": 1}
+    {"type": "Scout", "hp": 2, "crystals": 0, "speed": 2, "scale": 1.35},
+    {"type": "Swarm", "hp": 1, "crystals": 0, "speed": 2, "scale": 1.35},
+    {"type": "Carrier", "hp": 4, "crystals": 3, "speed": 1, "scale": 1.35},
+    {"type": "Tank", "hp": 8, "crystals": 1, "speed": 1, "scale": 1.5},
+    {"type": "Boss", "hp": 14, "crystals": 3, "speed": 1, "scale": 1.7}
   ],
   "stars": [
     {"maxStolen": 1, "stars": 3},
@@ -38,30 +38,30 @@
   "stages": [
     {
       "name": "Stage 1",
-      "workload": "Calm mixed workload",
+      "workload": "Bursts: four groups arrive close together, so ready queues form; the last group is a Tank leading Scouts",
       "hint": "",
       "allowedTowers": ["FCFS"],
       "enemies": [
-        {"id": 1, "type": "Scout", "spawn": 0},
-        {"id": 2, "type": "Swarm", "spawn": 3},
-        {"id": 3, "type": "Carrier", "spawn": 6},
-        {"id": 4, "type": "Scout", "spawn": 9},
-        {"id": 5, "type": "Swarm", "spawn": 12},
-        {"id": 6, "type": "Scout", "spawn": 15},
-        {"id": 7, "type": "Tank", "spawn": 18},
-        {"id": 8, "type": "Scout", "spawn": 22},
-        {"id": 9, "type": "Swarm", "spawn": 25},
-        {"id": 10, "type": "Carrier", "spawn": 28},
-        {"id": 11, "type": "Scout", "spawn": 31},
-        {"id": 12, "type": "Swarm", "spawn": 34},
-        {"id": 13, "type": "Scout", "spawn": 37},
-        {"id": 14, "type": "Carrier", "spawn": 40},
-        {"id": 15, "type": "Tank", "spawn": 44},
-        {"id": 16, "type": "Scout", "spawn": 48},
-        {"id": 17, "type": "Swarm", "spawn": 51},
-        {"id": 18, "type": "Carrier", "spawn": 54},
-        {"id": 19, "type": "Scout", "spawn": 57},
-        {"id": 20, "type": "Swarm", "spawn": 60}
+        {"id": 1, "type": "Swarm", "spawn": 0},
+        {"id": 2, "type": "Carrier", "spawn": 0},
+        {"id": 3, "type": "Tank", "spawn": 0},
+        {"id": 4, "type": "Carrier", "spawn": 2},
+        {"id": 5, "type": "Swarm", "spawn": 3},
+        {"id": 6, "type": "Carrier", "spawn": 6},
+        {"id": 7, "type": "Swarm", "spawn": 7},
+        {"id": 8, "type": "Carrier", "spawn": 8},
+        {"id": 9, "type": "Swarm", "spawn": 9},
+        {"id": 10, "type": "Swarm", "spawn": 9},
+        {"id": 11, "type": "Swarm", "spawn": 17},
+        {"id": 12, "type": "Scout", "spawn": 17},
+        {"id": 13, "type": "Scout", "spawn": 17},
+        {"id": 14, "type": "Scout", "spawn": 17},
+        {"id": 15, "type": "Scout", "spawn": 17},
+        {"id": 16, "type": "Scout", "spawn": 17},
+        {"id": 17, "type": "Tank", "spawn": 24},
+        {"id": 18, "type": "Scout", "spawn": 26},
+        {"id": 19, "type": "Scout", "spawn": 27},
+        {"id": 20, "type": "Scout", "spawn": 28}
       ]
     },
     {
@@ -103,7 +103,11 @@
     "introTitleFadeSeconds": 0.8,
     "introTitleHoldSeconds": 1.6,
     "deployCameraRotation": [90, 0, 0],
-    "playbackSecondsPerTurn": 0.8,
-    "playbackMinZoom": 0.4
+    "playbackSecondsPerTurn": 0.5,
+    "playbackMinZoom": 0.4,
+    "hintConvoyMinHp": 4,
+    "hintConvoyMinWaiting": 2,
+    "hintStarveTurns": 5,
+    "hintIdleUtilization": 0.3
   }
 }

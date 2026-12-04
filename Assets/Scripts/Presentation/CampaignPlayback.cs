@@ -19,6 +19,7 @@ namespace KernelSiege
         public int EnemiesTotal { get { return Stage != null ? Stage.Enemies.Count : 0; } }
 
         const float ShotAt = 0.3f, MoveFrom = 0.4f;   // fractions of a turn
+        const float LaneWidth = 0.24f;                // side offset so enemies sharing a tile don't stack (3 lanes fit a 1-unit road)
 
         CampaignMapView map;
         MissionDefinition mission;
@@ -87,6 +88,8 @@ namespace KernelSiege
             var art = map.Art;
             var go = Instantiate(art.Enemy(e.Type), map.RoadPoint(0), Quaternion.identity, map.Root);
             go.name = "E" + e.Id + "_" + e.Type;
+            MissionEnemyType et;
+            if (mission.EnemyTypes.TryGetValue(e.Type, out et)) go.transform.localScale *= et.Scale;   // before Bind: it records the base scale
             EnemyView v; if (!go.TryGetComponent(out v)) v = go.AddComponent<EnemyView>();
             v.Bind(e.Process);
             string ringName = e.Type == EnemyPreset.Tank ? "FX_EnemyRing_Tank" : e.Type == EnemyPreset.Boss ? "FX_EnemyRing_Boss" : "FX_EnemyRing";
@@ -146,7 +149,7 @@ namespace KernelSiege
                 int prevHp = k > 0 && byTurn[k - 1].ContainsKey(id) && byTurn[k - 1][id].State != ProcessState.NotArrived ? byTurn[k - 1][id].HP : info[id].HP;
                 int hp = f < ShotAt ? prevHp : e.HP;
                 var dir = map.RoadDirection(tile);
-                var side = Vector3.Cross(Vector3.up, dir).normalized * (((id % 3) - 1) * 0.2f);
+                var side = Vector3.Cross(Vector3.up, dir).normalized * (((id % 3) - 1) * LaneWidth);
                 v.Place(map.RoadPoint(tile) + side, Quaternion.LookRotation(dir), hp, appear);
             }
             EnemiesLeft = EnemiesTotal - gone;
@@ -173,7 +176,7 @@ namespace KernelSiege
             foreach (var tt in turn.Towers)
             {
                 int done = t > 0 ? Stage.Turns[t - 1].Towers.Find(x => x.Pad == tt.Pad).CompletedTotal : tt.CompletedTotal - (TowerKilledThisTurn(turn, tt.Pad) ? 1 : 0);
-                map.SetTowerTier(tt.Pad, done >= mission.PromotionThreshold ? 2 : 1, fire);
+                map.SetTowerTier(tt.Pad, done >= mission.PromotionThreshold ? 2 : 1, fire && t > 0);   // a tier carried into the stage appears without the animation
                 if (!fire || !tt.Target.HasValue) continue;
                 var tv = map.TowerViewOn(tt.Pad);
                 EnemyView target;

@@ -9,7 +9,7 @@ namespace KernelSiege
     // Phase 3A: Stage 1 playback (angled camera, controls, simple HUD). Analysis, the one change, Stage 2 and results: 3B.
     public partial class KernelSiegeGame
     {
-        enum CampaignPhase { Intro, Briefing, Deploy, Playing }
+        enum CampaignPhase { Intro, Briefing, Deploy, Playing, Analysis, Change, Results }
 
         CampaignMapView campaignMap;
         MissionDefinition campaignMission;
@@ -72,7 +72,7 @@ namespace KernelSiege
         // The island sits between the top bar and the tower cards in every phase, so the intro lands on the deployment view.
         Rect CampaignFocus(float w, float h)
         {
-            float bottom = campaignPhase == CampaignPhase.Playing ? (ControlBar + 8) / h : (CardBar + 8) / h;
+            float bottom = campaignPhase == CampaignPhase.Playing ? (ControlBar + 8) / h : campaignPhase == CampaignPhase.Change ? 308 / h : (CardBar + 8) / h;
             return Rect.MinMaxRect(0.02f, bottom, 0.98f, 1 - (TopBar + 16) / h);
         }
 
@@ -178,6 +178,9 @@ namespace KernelSiege
                     DrawDeployment();
                     break;
                 case CampaignPhase.Playing: DrawStageHud(); break;
+                case CampaignPhase.Analysis: DrawAnalysis(); break;
+                case CampaignPhase.Change: DrawChange(); break;
+                case CampaignPhase.Results: DrawResults(); break;
             }
         }
 
@@ -439,7 +442,8 @@ namespace KernelSiege
             catch (ArgumentException e) { campaignNotice = e.Message; return; }
             campaignNotice = null;
             campaignMap.SetHoverPad(0); campaignMap.ShowRange(0, Color.clear);
-            stageResult = MissionSimulator.RunStage(campaignMission, 0, DeploymentList(), campaignMission.Crystals);
+            firstPlacements = DeploymentList(); missionResult = null; changePad = 0;
+            stageResult = MissionSimulator.RunStage(campaignMission, 0, firstPlacements, campaignMission.Crystals);
             campaignPhase = CampaignPhase.Playing;
             // the angled game camera (the level's own angle), whole island, then zoom/pan by the player
             campaignMap.ViewRotation = null; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
@@ -450,8 +454,8 @@ namespace KernelSiege
 
         void ReplayStage()
         {
-            foreach (var kv in deployment) campaignMap.SetTower(kv.Key, kv.Value);   // back to tier 1
-            playback.Begin(campaignMap, campaignMission, stageResult, campaignMission.Crystals);
+            foreach (var p in stageResult.Placements) campaignMap.SetTower(p.Pad, p.Algorithm);   // tiers are set again from the records
+            playback.Begin(campaignMap, campaignMission, stageResult, stageResult.CrystalsAtStart);
         }
 
         void BackToDeployment()
@@ -516,9 +520,15 @@ namespace KernelSiege
                 KsGui.Text(new Rect(r.x + 42, y, r.width - 220, 34), rows[i], 18, KsColors.Text, false, TextAnchor.MiddleLeft);
                 KsGui.Text(new Rect(r.xMax - 220, y, 178, 34), rows[i + 1], 20, i == 2 && missed > 0 ? KsColors.Warn : KsColors.Accent, true, TextAnchor.MiddleRight);
             }
-            KsGui.Text(new Rect(r.x + 28, r.yMax - 110, r.width - 56, 26), "The analysis, the one change and Stage 2 come in Phase 3B.", 15, KsColors.Muted);
+            bool last = s.StageIndex >= campaignMission.Stages.Count - 1 || s.Defeated;
+            if (s.Defeated) KsGui.Text(new Rect(r.x + 28, r.yMax - 110, r.width - 56, 26), "Defeat: every crystal was stolen.", 16, KsColors.Bad, true);
             if (KsGui.Button(new Rect(r.x + 28, r.yMax - 70, 200, 48), "Watch again", size: 18)) ReplayStage();
-            if (KsGui.Button(new Rect(r.x + 240, r.yMax - 70, 230, 48), "< Back to deployment", size: 17)) BackToDeployment();
+            if (s.StageIndex == 0 && KsGui.Button(new Rect(r.x + 240, r.yMax - 70, 200, 48), "< Deployment", size: 17)) BackToDeployment();
+            if (KsGui.Button(new Rect(r.xMax - 260, r.yMax - 70, 232, 48), last ? "See the results  >" : "See the analysis  >", KsColors.Accent, true, size: 18))
+            {
+                if (last) { if (missionResult == null) missionResult = MissionSimulator.RunMission(campaignMission, firstPlacements); ShowResults(); }
+                else ShowAnalysis();
+            }
         }
 
         void DrawPadNumbers()

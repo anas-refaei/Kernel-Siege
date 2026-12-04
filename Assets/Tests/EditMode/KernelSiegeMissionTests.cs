@@ -265,7 +265,7 @@ public static class KernelSiegeMissionTests
         Check(new HashSet<int>(m.Stages.SelectMany(s => s.Enemies).Select(e => e.Id)).Count == 40, "mission 1: 40 unique enemy ids");
         Check(m.Stages[0].AllowedTowers.SequenceEqual(new[] { F }) && m.Stages[1].AllowedTowers.SequenceEqual(new[] { F, S }), "mission 1: Stage 1 = Sentinel only, Stage 2 = Sentinel + Sniper");
         var look = m.Presentation;
-        Check(look != null && look.CloudsOpenSeconds == 3 && look.DeployPitch == 90 && look.SecondsPerTurn == 0.8f && look.MinZoom == 0.4f && look.TowerLightStart >= look.CloudsOpenSeconds && look.IntroEnd > look.TitleStart, "mission 1: intro timings and top-down deployment camera");
+        Check(look != null && look.CloudsOpenSeconds == 3 && look.DeployPitch == 90 && look.SecondsPerTurn == 0.5f && m.EnemyTypes[EnemyPreset.Scout].Scale == 1.35f && m.EnemyTypes[EnemyPreset.Tank].Scale == 1.5f && m.EnemyTypes[EnemyPreset.Boss].Scale == 1.7f && look.MinZoom == 0.4f && look.TowerLightStart >= look.CloudsOpenSeconds && look.IntroEnd > look.TitleStart, "mission 1: intro timings and top-down deployment camera");
         var badLook = Small(10, 10, new[] { Pad(1, 3) }, new[] { Type("Scout", 2, 2) }, new[] { E(1, "Scout", 0) });
         badLook.presentation = new MissionPresentationData { introCloudsOpenSeconds = 3, introCameraSeconds = 3, introStartZoom = 0.5f, introCloudCount = 20, deployCameraRotation = new float[] { 90, 0 } };
         var le = Catch(() => MissionValidator.Build(badLook));
@@ -367,7 +367,9 @@ public static class KernelSiegeMissionTests
         Check(rf.MissedCount == 3 && best == 1 && rs.MissedCount == 0, "convoy: missed all-FCFS 3 / best one switch 1 / all-SJF 0, got " + rf.MissedCount + " / " + best + " / " + rs.MissedCount);
         Check(ones[0].MissedCount == 1, "convoy: switching pad 2 (the busiest) to SJF is the best change");
         Check(rs.AverageWaiting < rf.AverageWaiting, "convoy: SJF lowers the average waiting time");
-        Check(MissionSimulator.RunStage(m, 0, allF, 10).MissedCount == 0, "stage 1 is calm: no misses with this placement under FCFS");
+        // Stage 1 is bursty: over the 35 Sentinel-only placements best 0-1 missed, median 2, worst 4+.
+        var s1 = Combinations(m.Pads.Select(p => p.Number).ToArray(), m.TowerBudget).Select(c => MissionSimulator.RunStage(m, 0, c.Select(p => new TowerPlacement(p, F)).ToList(), 10).MissedCount).OrderBy(x => x).ToList();
+        Check(s1.Count == 35 && s1[0] <= 1 && s1[17] == 2 && s1[34] >= 4, "stage 1 balance: best " + s1[0] + " / median " + s1[17] + " / worst " + s1[34] + " (want 0-1 / 2 / 4+)");
 
         // Over every 4-pad placement: all-SJF never loses more than all-FCFS, and usually fewer.
         int better = 0, worse = 0, total = 0;
@@ -415,7 +417,34 @@ public static class KernelSiegeMissionTests
             foreach (int p in pads) best = Math.Max(best, MissionSimulator.RunMission(m, allF, new TowerPlacement(p, S)).Stars);
             total++; if (none == 3) none3++; if (best == 3) best3++; if (best < none) worse++;
         }
-        Check(total == 35 && none3 == 2 && best3 == 20 && worse == 0, "stage rule: 3 stars with no switch " + none3 + "/35, with the best single switch " + best3 + "/35 (expected 2 and 20)");
+        Check(total == 35 && none3 == 0 && best3 == 8 && worse == 0, "stage rule: 3 stars with no switch " + none3 + "/35, with the best single switch " + best3 + "/35 (expected 0 and 8)");
+        AnalysisChecks(m);
+    }
+
+    // ------------------------------------------------------------------ 10b. analysis helpers (Phase 3B)
+    static void AnalysisChecks(MissionDefinition m)
+    {
+        var four = Place(2, F, 3, F, 4, F, 5, F);
+        var keep = MissionSimulator.RunMission(m, four);
+        var sw = MissionSimulator.RunMission(m, four, new TowerPlacement(2, S));
+        var same = MissionAnalysis.FairComparison(keep, keep);
+        int done = keep.Stages.Sum(s => s.CompletedCount);
+        Check(same.Count == done && same.WaitA == same.WaitB && same.TurnaroundA == same.TurnaroundB, "fair: a run against itself uses all its completed enemies");
+        var fair = MissionAnalysis.FairComparison(keep, sw);
+        var ka = keep.Stages.SelectMany(s => s.Enemies).Where(e => e.Completed).Select(e => e.Id);
+        var kb = sw.Stages.SelectMany(s => s.Enemies).Where(e => e.Completed).Select(e => e.Id);
+        Check(fair.Count == ka.Intersect(kb).Count() && fair.Count > 0, "fair: only enemies destroyed in both runs (" + fair.Count + ")");
+        Check(MissionAnalysis.Missed(sw) < MissionAnalysis.Missed(keep), "what if: switching pad 2 to SJF misses fewer (" + MissionAnalysis.Missed(sw) + " < " + MissionAnalysis.Missed(keep) + ")");
+        var st2 = MissionSimulator.RunStage(m, 1, four, 10);
+        var hints = MissionAnalysis.Hints(m, st2);
+        Check(hints.Any(h => h.StartsWith("Convoy effect: at t=") && h.Contains("Sentinel-")), "hints: the Stage 2 convoy is detected under FCFS: " + string.Join(" | ", hints.ToArray()));
+        foreach (var t in keep.Stages[0].Towers)
+        {
+            var sv = MissionAnalysis.ServedWaiting(keep.Stages[0], t.Pad);
+            Check(sv.HasValue == (t.Completed > 0), "served WT exists exactly for towers that completed something (pad " + t.Pad + ")");
+        }
+        var idleStage = MissionSimulator.RunStage(m, 0, Place(1, F, 6, F, 7, F, 2, F), 10);
+        Check(MissionAnalysis.Hints(m, idleStage).Count > 0, "hints: always at least one line");
     }
 
     static IEnumerable<int[]> Combinations(int[] items, int k)

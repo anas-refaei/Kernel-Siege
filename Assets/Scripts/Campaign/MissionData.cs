@@ -40,6 +40,10 @@ namespace KernelSiege
         public float[] deployCameraRotation;   // pitch, yaw, roll: 90 = straight down
         public float playbackSecondsPerTurn;   // stage playback at 1x
         public float playbackMinZoom;          // closest zoom of the angled game camera (1 = whole island)
+        public int hintConvoyMinHp;            // analysis hint: a target this long (HP) ...
+        public int hintConvoyMinWaiting;       // ... with at least this many short processes (HP <= half) waiting = convoy
+        public int hintStarveTurns;            // an enemy waiting this many turns in a row = starvation
+        public float hintIdleUtilization;      // a tower busy less than this share of the turns = idle CPU
     }
 
     [Serializable]
@@ -57,6 +61,7 @@ namespace KernelSiege
         public int hp;             // burst time
         public int crystals;       // priority 0-3 (carried, shown); a miss always steals crystalsPerMiss
         public int speed;          // road tiles per turn
+        public float scale;        // model size on the map (display only; 0 / missing = 1)
     }
 
     [Serializable]

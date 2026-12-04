@@ -21,10 +21,17 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
 - After the one change, the tower keeps the pad's completed count.
 - **Stage 1 is Sentinel (FCFS) only.** Sniper is shown locked ("Unlocks after Stage 1") and unlocks between stages for the ONE change. This is set in the mission JSON per stage (`allowedTowers`).
 - Missed deadlines (enemies that reach the Crystal Tower) never count as completed. In Trials and the Lab, vault-reaching enemies still count as completed, as before.
-- **3-star numbers (35 four-pad placements, Stage 1 all Sentinel):** 2/35 reach 3 stars with no switch, and 20/35 with the best single switch. Before the stage lock: all-Sentinel 2/35, all-Sniper 27/35, best mix 28/35. That is why the lock was added.
+- **Stage 1 rebalanced (Phase 3B):** the same 20 enemies now arrive in 4 bursts: t0-3 (Swarm, Carrier, Tank, Carrier, Swarm), t6-9 (Carrier, Swarm, Carrier, Swarm, Swarm), t17 (Swarm + 5 Scouts) and the convoy preview t24-28 (Tank, then 3 Scouts).
+  - Stage 1 losses over the 35 Sentinel-only placements: **best 0, median 2, worst 4**.
+  - Whole mission, 3 stars: **0/35 with no switch, 8/35 with the best single switch**.
+  - Earlier versions: calm Stage 1 gave 2/35 vs 20/35. Before the stage lock: all-Sentinel 2/35, all-Sniper 27/35, best mix 28/35.
+- **Display only:** enemy scale per type is in `enemyTypes[].scale` (1.35, Tank 1.5, Boss 1.7). `playbackSecondsPerTurn` is 0.5. The analysis hint thresholds are `hintConvoyMinHp` 4, `hintConvoyMinWaiting` 2, `hintStarveTurns` 5 and `hintIdleUtilization` 0.3.
 - **Analysis and results:** "Missed" is the main score. Add a **fair-comparison line**: avg WT/TAT/RT over only the enemies destroyed in BOTH runs. Its one-line note: averages cover only destroyed enemies, so runs that destroy different sets aren't comparable. Example: all-SJF WT 10.95 vs one-switch 9.26 makes SJF look like it is "losing".
 - **Gantt:** the palette repeats with 40 enemies, so every block shows the enemy id.
 - Phase 3 is split: **3A** = Stage 1 playback, the angled camera, playback controls, a simple HUD and a "Stage 1 complete" panel. **3B** = analysis, the one change, Stage 2 and results with "What if?".
+  - Status: **3A done (`5043b8d`). 3B done.**
+  - 3B files: `Assets/Scripts/Campaign/MissionAnalysis.cs` (served WT, hints, fair comparison) and `Assets/Scripts/Modes/KernelSiegeGame.CampaignReport.cs` (the screens).
+  - **Next is Phase 4 (HUD).**
 
 ### Files
 **Simulation (pure C#, deterministic, no UnityEngine except the loader):**

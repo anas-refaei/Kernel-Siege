@@ -47,6 +47,7 @@ namespace KernelSiege
     {
         public EnemyPreset Type;
         public int HP, Crystals, Speed;
+        public float Scale = 1;    // display only
     }
 
     public sealed class MissionStarBand
@@ -67,6 +68,8 @@ namespace KernelSiege
         public int CloudCount;
         public float DeployPitch, DeployYaw, DeployRoll;
         public float SecondsPerTurn, MinZoom;
+        public int ConvoyMinHp = 4, ConvoyMinWaiting = 2, StarveTurns = 5;
+        public float IdleUtilization = 0.3f;
         public float TowerLightStart { get { return Math.Max(CloudsOpenSeconds, CameraSeconds); } }
         public float TitleStart { get { return TowerLightStart + TowerLightSeconds; } }
         public float IntroEnd { get { return TitleStart + TitleFadeSeconds + TitleHoldSeconds; } }
@@ -156,7 +159,8 @@ namespace KernelSiege
                     if (t.hp < 1 || t.hp > GameRules.MaximumBurst) { errors.Add(at + " (" + p + "): hp must be 1 to " + GameRules.MaximumBurst + " (found " + t.hp + ")"); ok = false; }
                     if (t.crystals < 0 || t.crystals > GameRules.MaximumPriority) { errors.Add(at + " (" + p + "): crystals must be 0 to " + GameRules.MaximumPriority + " (found " + t.crystals + ")"); ok = false; }
                     if (t.speed < 1 || t.speed > 5) { errors.Add(at + " (" + p + "): speed must be 1 to 5 tiles per turn (found " + t.speed + ")"); ok = false; }
-                    if (ok) types[p] = new MissionEnemyType { Type = p, HP = t.hp, Crystals = t.crystals, Speed = t.speed };
+                    if (t.scale != 0 && !(t.scale >= 0.3f && t.scale <= 3)) { errors.Add(at + " (" + p + "): scale must be 0.3 to 3 (found " + t.scale + ")"); ok = false; }
+                    if (ok) types[p] = new MissionEnemyType { Type = p, HP = t.hp, Crystals = t.crystals, Speed = t.speed, Scale = t.scale > 0 ? t.scale : 1 };
                 }
 
             // stars
@@ -268,12 +272,17 @@ namespace KernelSiege
                 range("introTitleHoldSeconds", pr.introTitleHoldSeconds, 0, 20);
                 range("playbackSecondsPerTurn", pr.playbackSecondsPerTurn, 0.1f, 5);
                 range("playbackMinZoom", pr.playbackMinZoom, 0.2f, 1);
+                range("hintConvoyMinHp", pr.hintConvoyMinHp, 2, 30);
+                range("hintConvoyMinWaiting", pr.hintConvoyMinWaiting, 1, 20);
+                range("hintStarveTurns", pr.hintStarveTurns, 2, 100);
+                range("hintIdleUtilization", pr.hintIdleUtilization, 0, 1);
                 if (pr.deployCameraRotation == null || pr.deployCameraRotation.Length != 3) errors.Add("presentation.deployCameraRotation must be [pitch, yaw, roll]");
                 else range("deployCameraRotation pitch", pr.deployCameraRotation[0], 20, 90);
                 look = new MissionPresentation
                 {
                     CloudsOpenSeconds = pr.introCloudsOpenSeconds, CameraSeconds = pr.introCameraSeconds, StartZoom = pr.introStartZoom, StartYaw = pr.introStartYaw,
                     SecondsPerTurn = pr.playbackSecondsPerTurn, MinZoom = pr.playbackMinZoom,
+                    ConvoyMinHp = pr.hintConvoyMinHp, ConvoyMinWaiting = pr.hintConvoyMinWaiting, StarveTurns = pr.hintStarveTurns, IdleUtilization = pr.hintIdleUtilization,
                     CloudCount = pr.introCloudCount, TowerLightSeconds = pr.introTowerLightSeconds, TitleFadeSeconds = pr.introTitleFadeSeconds, TitleHoldSeconds = pr.introTitleHoldSeconds,
                     DeployPitch = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[0] : 0,
                     DeployYaw = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[1] : 0,
