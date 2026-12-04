@@ -22,6 +22,8 @@ namespace KernelSiege
         public Vector2 Pan;                                  // camera offset along its right/up axes, clamped to the island
         public Transform Root { get { return root; } }
         public KernelSiegeArt Art { get { return art; } }
+        public Transform Vault { get; private set; }          // the intact Crystal Tower
+        public int TowerDamage { get; private set; }          // warning cracks shown: 0 none, 1 small, 2 big
 
         sealed class Pad
         {
@@ -38,6 +40,9 @@ namespace KernelSiege
         readonly Dictionary<int, Pad> pads = new Dictionary<int, Pad>();
         readonly List<Vector3> road = new List<Vector3>();
         readonly List<Transform> vaultCrystals = new List<Transform>();
+        readonly List<Transform> damageStrips = new List<Transform>();
+        readonly List<Vector3> damageScale = new List<Vector3>();
+        readonly List<float> damageGrow = new List<float>();
         readonly List<Drifter> drifters = new List<Drifter>();
         readonly List<string> missing = new List<string>();
         readonly List<float> roadTop = new List<float>();
@@ -147,6 +152,7 @@ namespace KernelSiege
             pads.Clear(); road.Clear(); roadTop.Clear(); vaultCrystals.Clear(); drifters.Clear(); missing.Clear(); rangeMarkers.Clear();
             ClearCloudCover(); hoverPad = 0;
             vaultCore = vaultRing = portalField = null;
+            Vault = null; TowerDamage = 0; damageStrips.Clear(); damageScale.Clear(); damageGrow.Clear();
 
             float tileY = level.road.tile_y > 0 ? level.road.tile_y : KernelSiegeBoard.TileY;
             foreach (var w in level.road.waypoints)
@@ -175,6 +181,7 @@ namespace KernelSiege
             var vault = Spawn(art.DataVault, level.vault.Position, level.vault.yaw, 1, "CrystalTower");
             if (vault != null)
             {
+                Vault = vault.transform;
                 vaultCore = TowerView.Find(vault.transform, "CoreCrystal");
                 vaultRing = TowerView.Find(vault.transform, "CoreRing");
                 var slots = TowerView.Find(vault.transform, "CrystalSlots");
@@ -370,6 +377,39 @@ namespace KernelSiege
             return new Vector2(Vector3.Dot(world, frameRotation * Vector3.right) - frameMid.x, Vector3.Dot(world, frameRotation * Vector3.up) - frameMid.y);
         }
 
+        // Warning damage while crystals are stolen (display only): 1 = small cracks at the base,
+        // 2 = bigger cracks up the pillars. The strips come from CrystalTower_Cracks and grow in.
+        public void SetTowerDamage(int level)
+        {
+            level = Mathf.Clamp(level, 0, 2);
+            if (level == TowerDamage) return;
+            TowerDamage = level;
+            if (level > 0 && damageStrips.Count == 0 && Vault != null)
+            {
+                var prefab = art.MapModel("CrystalTower_Cracks");
+                if (prefab != null)
+                {
+                    var go = Instantiate(prefab, Vault);
+                    go.name = "WarningCracks"; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity; go.transform.localScale = Vector3.one;
+                    foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                        if (r.name.StartsWith("Crack_")) { damageStrips.Add(r.transform); damageScale.Add(r.transform.localScale); damageGrow.Add(0); r.gameObject.SetActive(false); }
+                }
+            }
+            for (int i = 0; i < damageStrips.Count; i++)
+            {
+                var s = damageStrips[i];
+                bool on = CrackShown(level, CampaignDefeatCinematic.CrackIndex(s.name), CampaignDefeatCinematic.CrackSegment(s.name));
+                if (on && !s.gameObject.activeSelf) { damageGrow[i] = 0; s.localScale = damageScale[i] * 0.001f; }
+                s.gameObject.SetActive(on);
+            }
+        }
+
+        // Which crack strips (crack 1.., segment 1..3) the warning damage shows.
+        public static bool CrackShown(int level, int crack, int segment)
+        {
+            return level == 1 ? crack >= 1 && crack <= 4 && segment == 1 : level >= 2 && crack >= 1 && crack <= 8 && segment <= 2;
+        }
+
         public void SetCrystals(int remaining)
         {
             for (int i = 0; i < vaultCrystals.Count; i++) vaultCrystals[i].gameObject.SetActive(i < remaining);
@@ -491,6 +531,12 @@ namespace KernelSiege
             if (vaultCore != null) vaultCore.localRotation = Quaternion.Euler(0, Time.time * 40, 0);
             if (vaultRing != null) vaultRing.localRotation = Quaternion.Euler(0, -Time.time * 25, 0);
             if (portalField != null) portalField.localScale = Vector3.one * (1 + Mathf.Sin(Time.time * 2.4f) * 0.03f);
+            for (int i = 0; i < damageStrips.Count; i++)
+                if (damageStrips[i] != null && damageStrips[i].gameObject.activeSelf && damageGrow[i] < 1)
+                {
+                    damageGrow[i] = Mathf.Min(1, damageGrow[i] + dt / 0.6f);
+                    damageStrips[i].localScale = damageScale[i] * Mathf.Max(0.001f, CampaignMotion.Ease(damageGrow[i], 2));
+                }
         }
 
         void LateUpdate()

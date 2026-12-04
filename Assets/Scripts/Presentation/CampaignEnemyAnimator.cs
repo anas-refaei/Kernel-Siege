@@ -47,6 +47,9 @@ namespace KernelSiege
 
         float time, seed, hitAge = -1, deathAge = -1, deathPrev, turretYaw, lastClock = float.NaN, lastFlash = -1, lastDark = -1;
         Vector3 lastPos; Quaternion lastRot = Quaternion.identity; bool turretSet, extras;
+        readonly CampaignSpiderRig spider;   // Enemy_Boss_Spider: legs on IK, tetrapod gait
+        readonly CampaignTankRig tankRig;    // Enemy_Tank_Anim: tracks, wheels, hatch, exhausts
+        CampaignGait gait; int gaitFrom = -1, gaitTo = -1;
 
         public CampaignEnemyAnimator(EnemyView view, EnemyPreset type, int id, CampaignAnimation anim, CampaignMapView map, CampaignFx fx)
         {
@@ -62,6 +65,8 @@ namespace KernelSiege
             if (turret != null) { turretPos = turret.localPosition; turretRot = turret.localRotation; turretUp = Quaternion.Inverse(turret.parent.rotation) * Vector3.up; }
             crystals = TowerView.Find(visual, "Crystals");
             if (crystals != null) { crystalsPos = crystals.localPosition; crystalsRot = crystals.localRotation; crystalsUp = Quaternion.Inverse(crystals.parent.rotation) * Vector3.up; }
+            spider = CampaignSpiderRig.TryCreate(root, visual);
+            tankRig = CampaignTankRig.TryCreate(root, visual, anim.Data.tank);
             root.rotation = saved;
             seed = id * 1.7f;
             lane = td.centerLane ? 0 : ((id % 3) - 1) * anim.Data.laneWidth;
@@ -118,6 +123,9 @@ namespace KernelSiege
             if (crystals != null) { crystals.localPosition = crystalsPos; crystals.localRotation = crystalsRot; }
             lastFlash = lastDark = -1; Tint(0, 0, 1);
             hitAge = -1; deathAge = -1; Dead = false; turretSet = false; lastClock = float.NaN;
+            if (spider != null) spider.Restore();
+            if (tankRig != null) tankRig.Restore();
+            gait = null;
         }
 
         // Crystals taken from the vault: they fly to this enemy during the grab, then warp out with it.
@@ -153,7 +161,13 @@ namespace KernelSiege
 
             // ----- root: position and heading on the road -----
             Vector3 pos, heading; float velocity = 0, accel = 0, turnLean = 0, rotRoll = 0;
-            if (td.pivotTurns)
+            if (spider != null)          // bursts of steps; turns by shuffling in place on the corner tile
+            {
+                EnsureGait(m, fr.From, fr.To);
+                Quaternion r; gait.Pose(u, out pos, out r);
+                heading = r * Vector3.forward;
+            }
+            else if (td.pivotTurns)
             {
                 var p = m.Tank(fr.From, fr.To, u, td.ease, d.tank.turnWeight);
                 pos = p.Position; heading = p.Heading; velocity = p.Velocity / td.ease;
@@ -177,26 +191,31 @@ namespace KernelSiege
             var rot = Quaternion.LookRotation(heading);
             View.Place(pos, rot, fr.Hp, true);
             lastPos = pos; lastRot = rot;
+            if (tankRig != null) tankRig.Move();
 
             // ----- secondary motion on VisualRoot (root space: y up, z forward) -----
             float pitch = 0, roll = 0, yaw = 0; Vector3 offset = Vector3.zero; float squash = 0;
             float antFrom = d.turn.moveFrom - d.turn.anticipationTurns;
-            if (moving && fr.F >= antFrom && fr.F < d.turn.moveFrom && d.turn.anticipationTurns > 0)
-                pitch -= td.anticipation * Mathf.Sin(Mathf.PI * (fr.F - antFrom) / d.turn.anticipationTurns);   // lean back
-            if (moving) pitch += td.anticipation * 0.5f * velocity;                                             // lunge forward while running
-            if (fr.MovedBefore && !moving && fr.F < 0.18f) pitch -= td.anticipation * 0.35f * Mathf.Sin(Mathf.PI * fr.F / 0.18f);   // settle
-            roll -= td.lean * turnLean;
-            if (td.hover > 0 || td.bob > 0) offset.y += td.hover + td.bob * Mathf.Sin(time * td.bobSpeed + seed);
-            if (moving && (td.hopHeight > 0 || td.landSquash > 0))
+            if (spider != null) offset.y += d.spider.bodyBob * gait.Bob(u);    // the spider glides low and level
+            else
             {
-                int steps = Mathf.Max(1, Mathf.Abs(fr.To - fr.From)) * (td.hopHeight > 0 ? 1 : 2);
-                float e = CampaignMotion.Ease(u, td.ease) * steps, ph = e - Mathf.Floor(e);
-                if (u >= 1) ph = 1;
-                if (td.hopHeight > 0 && u > 0 && u < 1) { float h = 4 * ph * (1 - ph); offset.y += td.hopHeight * h; squash -= 0.12f * h; }   // stretch in the air
-                float land = Mathf.Clamp01(1 - Mathf.Min(ph, 1 - ph) / 0.14f);
-                if (u > 0) squash += td.landSquash * land;
+                if (moving && fr.F >= antFrom && fr.F < d.turn.moveFrom && d.turn.anticipationTurns > 0)
+                    pitch -= td.anticipation * Mathf.Sin(Mathf.PI * (fr.F - antFrom) / d.turn.anticipationTurns);   // lean back
+                if (moving) pitch += td.anticipation * 0.5f * velocity;                                             // lunge forward while running
+                if (fr.MovedBefore && !moving && fr.F < 0.18f) pitch -= td.anticipation * 0.35f * Mathf.Sin(Mathf.PI * fr.F / 0.18f);   // settle
+                roll -= td.lean * turnLean;
+                if (td.hover > 0 || td.bob > 0) offset.y += td.hover + td.bob * Mathf.Sin(time * td.bobSpeed + seed);
+                if (moving && (td.hopHeight > 0 || td.landSquash > 0))
+                {
+                    int steps = Mathf.Max(1, Mathf.Abs(fr.To - fr.From)) * (td.hopHeight > 0 ? 1 : 2);
+                    float e = CampaignMotion.Ease(u, td.ease) * steps, ph = e - Mathf.Floor(e);
+                    if (u >= 1) ph = 1;
+                    if (td.hopHeight > 0 && u > 0 && u < 1) { float h = 4 * ph * (1 - ph); offset.y += td.hopHeight * h; squash -= 0.12f * h; }   // stretch in the air
+                    float land = Mathf.Clamp01(1 - Mathf.Min(ph, 1 - ph) / 0.14f);
+                    if (u > 0) squash += td.landSquash * land;
+                }
             }
-            if (td.pivotTurns)
+            if (td.pivotTurns && spider == null)
             {
                 pitch -= d.tank.suspensionPitch * accel;
                 roll += rotRoll;
@@ -207,7 +226,7 @@ namespace KernelSiege
                 crystals.localRotation = Quaternion.AngleAxis(time * 50, crystalsUp) * crystalsRot;
 
             // hit: white flash + squash; the Boss rears up
-            float flash = 0;
+            float flash = 0, hitRear = 0;
             if (hitAge >= 0)
             {
                 hitAge += dt;
@@ -217,9 +236,13 @@ namespace KernelSiege
                 else
                 {
                     float s = Mathf.Sin(Mathf.PI * ph) * (1 - ph);
-                    squash += d.hit.squash * s;
-                    if (Type == EnemyPreset.Boss) pitch -= d.boss.rearDegrees * Mathf.Sin(Mathf.PI * ph);
-                    else pitch -= 6 * s;
+                    if (spider != null) { hitRear = Mathf.Sin(Mathf.PI * ph); pitch -= d.boss.rearDegrees * hitRear; }   // rears up on its back legs
+                    else
+                    {
+                        squash += d.hit.squash * s;
+                        if (Type == EnemyPreset.Boss) pitch -= d.boss.rearDegrees * Mathf.Sin(Mathf.PI * ph);
+                        else pitch -= 6 * s;
+                    }
                 }
             }
 
@@ -259,22 +282,29 @@ namespace KernelSiege
             root.localScale = rootScaleNow;
 
             var sq = Vector3.one * (1 + squash * 0.5f); sq[upAxis] = 1 - squash;
+            if (spider != null) offset += RearUp(Quaternion.Euler(pitch, yaw, roll));
             visual.localPosition = visualPos + offset;
             visual.localRotation = Quaternion.Euler(pitch, yaw, roll) * visualRot;
             visual.localScale = Vector3.Scale(visualScale, sq);
             float glow = hasCrystals ? 1 + 0.7f * Mathf.Sin(time * 4 + seed) : 1;
             Tint(flash, 0, glow);
+            if (spider != null && !(fr.Theft && fr.F >= d.theft.startTurns + d.theft.grabTurns))
+            {
+                float dangle = fr.ArrivalTurn && d.turn.spawnTurns > 0 && fr.F < d.turn.spawnTurns ? Mathf.Clamp01((1 - fr.F / d.turn.spawnTurns) * 4) : 0;
+                spider.Update(new CampaignSpiderRig.Frame { Gait = gait, U = u, Moving = moving, Dangle = dangle, Time = time, Hit = hitRear, Scale = root.lossyScale.x }, d.spider, dt);
+            }
 
             // one-shot effects on clock crossings (forward playback only)
             if (crossed)
             {
                 float mv = turnStart + d.turn.moveFrom;
-                if (moving && lastClock < mv && fr.Clock >= mv)
+                if (moving && lastClock < mv && fr.Clock >= mv && spider == null)
                 {
                     if (Type == EnemyPreset.Boss && extrasOn && map != null) map.Shake(d.shake.bossStep, d.shake.seconds);
-                    if (td.pivotTurns && extrasOn && fx != null) fx.Smoke(pos + Vector3.up * 0.5f - heading * 0.35f, 0.35f, d.tank.exhaustSeconds * 1.6f, 0.12f);
+                    if (td.pivotTurns && extrasOn) Exhaust(pos, heading, 0.35f, d.tank.exhaustSeconds * 1.6f, 0.12f);   // revs before driving off
                 }
-                if (td.dust && moving && extrasOn && fx != null && u > 0 && u < 1)
+                if (spider != null && moving && extrasOn) Stomps(turnStart + d.turn.moveFrom, moveEnd - d.turn.moveFrom, fr.Clock);
+                if (td.dust && spider == null && moving && extrasOn && fx != null && u > 0 && u < 1)
                 {
                     float every = d.tank.dustEveryTurns;
                     if (Mathf.Floor(lastClock / every) != Mathf.Floor(fr.Clock / every))
@@ -282,7 +312,7 @@ namespace KernelSiege
                         var side = Vector3.Cross(Vector3.up, heading) * 0.22f * rootScale.x;
                         var back = pos - heading * 0.3f * rootScale.x;
                         fx.Dust(back + side, 0.3f, 0.6f); fx.Dust(back - side, 0.3f, 0.6f);
-                        if (td.pivotTurns && Mathf.Floor(lastClock / (every * 2)) != Mathf.Floor(fr.Clock / (every * 2)))
+                        if (td.pivotTurns && tankRig == null && Mathf.Floor(lastClock / (every * 2)) != Mathf.Floor(fr.Clock / (every * 2)))
                             fx.Smoke(pos + Vector3.up * 0.45f - heading * 0.4f, 0.18f, d.tank.exhaustSeconds, 0.3f);
                     }
                 }
@@ -296,9 +326,46 @@ namespace KernelSiege
                     }
                 }
             }
+            if (tankRig != null && extrasOn && dt > 0)     // idle exhaust puffs (bigger while driving)
+            {
+                float every = Mathf.Max(0.05f, d.tank.exhaustEverySeconds);
+                if (Mathf.Floor((time - dt) / every) != Mathf.Floor(time / every)) Exhaust(pos, heading, moving && u > 0 && u < 1 ? 0.2f : 0.13f, d.tank.exhaustSeconds, 0.3f);
+            }
             lastClock = fr.Clock;
         }
         bool hasCrystals { get { return crystals != null && crystals.gameObject.activeSelf; } }
+
+        void EnsureGait(CampaignMotion m, int from, int to)
+        {
+            if (gait != null && gaitFrom == from && gaitTo == to) return;
+            gait = new CampaignGait(m, from, to, anim.Data.tank.turnWeight, anim.Data.spider, td.ease);
+            gaitFrom = from; gaitTo = to;
+        }
+
+        // Offset that makes a VisualRoot rotation turn about the spider's rear hips instead of its own origin.
+        Vector3 RearUp(Quaternion r) { var q = spider.RearPivot - visualPos; return q - r * q; }
+
+        // The spider's feet plant at the end of each burst: a heavy stomp (a little shake) and dust under that leg group.
+        void Stomps(float moveStart, float moveTurns, float clock)
+        {
+            if (gait == null || fx == null) return;
+            var d = anim.Data;
+            for (int j = 0; j < gait.Bursts.Count; j++)
+            {
+                float at = moveStart + gait.LandAt(j) * moveTurns;
+                if (!(lastClock < at && clock >= at)) continue;
+                foreach (var leg in spider.Legs) if (leg.Group == j % 2) fx.Dust(leg.Target, d.spider.stompDust, 0.55f);
+                if (map != null) map.Shake(d.shake.bossStep, d.shake.seconds * 0.6f);
+            }
+        }
+
+        // Exhaust puffs from the tank's pipes (or from behind the hull on a model without them).
+        void Exhaust(Vector3 pos, Vector3 heading, float size, float life, float darkness)
+        {
+            if (fx == null) return;
+            if (tankRig != null && tankRig.Exhausts.Count > 0) { foreach (var e in tankRig.Exhausts) fx.Smoke(e.position, size * 0.7f, life, darkness); }
+            else fx.Smoke(pos + Vector3.up * 0.5f - heading * 0.35f, size, life, darkness);
+        }
 
         // -1..1: how hard the ease is speeding up (+) or braking (-), for nose-up / nose-down.
         float Accel(float u)
@@ -362,7 +429,7 @@ namespace KernelSiege
             float p = Mathf.Clamp01(deathAge / D), prev = deathPrev;
             deathPrev = p;
             bool At(float key) { return prev < key && p >= key; }
-            float pitch = 0, roll = 0, yaw = 0, squash = 0, dark = 0, flash = 0;
+            float pitch = 0, roll = 0, yaw = 0, squash = 0, dark = 0, flash = 0, spRear = 0, spCurl = 0;
             Vector3 offset = Vector3.zero, scale = Vector3.one;
             var aim = View.AimPoint;
             switch (Type)
@@ -409,13 +476,16 @@ namespace KernelSiege
                     if (p >= 1) scale = Vector3.zero;
                     break;
                 }
-                case EnemyPreset.Tank:       // smoke pours out, explodes (turret pops), burnt wreck sinks away
+                case EnemyPreset.Tank:       // the hatch bursts open, smoke pours out, explodes (turret pops), burnt wreck sinks away
                 {
                     const float boom = 0.22f;
+                    if (tankRig != null) tankRig.SetHatch(CampaignMotion.Ease(Mathf.Clamp01((p - 0.06f) / 0.1f), 2));
                     if (p < boom)
                     {
                         offset = new Vector3(Mathf.Sin(time * 61) * 0.02f, 0, Mathf.Cos(time * 53) * 0.02f);
-                        if (extras && fx != null && Mathf.Floor(prev * 40) != Mathf.Floor(p * 40)) fx.Smoke(root.position + Vector3.up * 0.55f, 0.35f, 1.2f, 0.12f);
+                        bool hatch = tankRig != null && tankRig.Hatch != null;
+                        if (extras && fx != null && (!hatch || p >= 0.08f) && Mathf.Floor(prev * 40) != Mathf.Floor(p * 40))
+                            fx.Smoke(hatch ? tankRig.Hatch.position + Vector3.up * 0.08f : root.position + Vector3.up * 0.55f, 0.35f, 1.2f, 0.12f);
                     }
                     if (At(boom))
                     {
@@ -443,6 +513,27 @@ namespace KernelSiege
                 }
                 default:                     // Boss: rears up, collapses with blasts along the body, big explosion
                 {
+                    if (spider != null)          // the spider rears and flails, its legs curl in, the body drops, blasts, big explosion
+                    {
+                        float up = Mathf.Clamp01(p / 0.12f), down = Mathf.Clamp01((p - 0.2f) / 0.2f);
+                        spRear = Mathf.Sin(Mathf.PI * 0.5f * up) * (1 - down);
+                        pitch = -d.boss.rearDegrees * 1.3f * spRear;
+                        spCurl = CampaignMotion.Ease(Mathf.Clamp01((p - 0.2f) / 0.35f), 2);
+                        offset.y = -d.spider.deathDrop * CampaignMotion.Ease(Mathf.Clamp01((p - 0.28f) / 0.25f), 2);
+                        offset += new Vector3(Mathf.Sin(time * 43), 0, Mathf.Cos(time * 37)) * 0.02f * (1 - spCurl);
+                        if (fx != null)
+                        {
+                            if (At(0.3f)) fx.Explosion(aim + root.right * 0.3f, 0.6f, extras);
+                            if (At(0.45f)) fx.Explosion(aim - root.right * 0.35f - root.forward * 0.25f, 0.6f, extras);
+                            if (At(0.62f)) { fx.Explosion(aim, 1.8f, extras); if (extras && map != null) map.Shake(d.shake.explosion * 1.5f, d.shake.seconds * 1.4f); }
+                        }
+                        dark = Mathf.Clamp01((p - 0.58f) * 4);
+                        flash = Mathf.Clamp01(1 - Mathf.Abs(p - 0.62f) * 12);
+                        offset.y -= 0.5f * Mathf.Clamp01((p - 0.75f) / 0.25f);
+                        scale = Vector3.one * (1 - 0.5f * Mathf.Clamp01((p - 0.78f) / 0.22f));
+                        if (p >= 1) scale = Vector3.zero;
+                        break;
+                    }
                     float rear = Mathf.Clamp01(p / 0.25f), fall = Mathf.Clamp01((p - 0.25f) / 0.3f);
                     pitch = -d.boss.rearDegrees * 1.4f * Mathf.Sin(Mathf.PI * 0.5f * rear) * (1 - fall) + 12 * fall;
                     offset.y = -0.25f * fall * fall;
@@ -463,10 +554,12 @@ namespace KernelSiege
             }
             root.position = lastPos; root.rotation = lastRot;
             var sq = Vector3.one * (1 + squash * 0.5f); sq[upAxis] = 1 - squash;
+            if (spider != null) offset += RearUp(Quaternion.Euler(pitch, yaw, roll));
             visual.localPosition = visualPos + offset;
             visual.localRotation = Quaternion.Euler(pitch, yaw, roll) * visualRot;
             visual.localScale = Vector3.Scale(Vector3.Scale(visualScale, sq), scale);
             Tint(flash, dark, 1);
+            if (spider != null && p < 1) spider.Update(new CampaignSpiderRig.Frame { Dying = true, Time = time, Hit = spRear, Curl = spCurl, Scale = root.lossyScale.x }, d.spider, dt);
             if (p >= 1) Hide();
         }
     }

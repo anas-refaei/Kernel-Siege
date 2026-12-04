@@ -23,8 +23,11 @@ namespace KernelSiege
         System.Random random = new System.Random(7);
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
-        void Awake()
+        void Awake() { Init(); }
+
+        void Init()
         {
+            if (material != null) return;
             block = new MaterialPropertyBlock();
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             material = new Material(shader != null ? shader : Shader.Find("Unlit/Color")) { name = "CampaignFx" };
@@ -41,12 +44,13 @@ namespace KernelSiege
         // One puff. life in seconds at 1x.
         public void Puff1(Vector3 at, Vector3 velocity, Color color, float size0, float size1, float life, float drag = 2, float gravity = 0)
         {
+            Init();
             Puff p;
             if (free.Count > 0) { p = free[free.Count - 1]; free.RemoveAt(free.Count - 1); p.T.gameObject.SetActive(true); }
             else
             {
                 var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(go.GetComponent<Collider>());
+                Kill(go.GetComponent<Collider>());
                 go.name = "Puff"; go.layer = gameObject.layer;
                 go.transform.SetParent(transform, false);
                 p = new Puff { T = go.transform, R = go.GetComponent<Renderer>() };
@@ -119,10 +123,12 @@ namespace KernelSiege
             lights.Clear();
         }
 
-        void Update()
+        void Update() { Tick(Time.deltaTime * TimeScale); }
+
+        // Advances every effect by dt seconds (already scaled by the playback speed).
+        public void Tick(float dt)
         {
-            float dt = Time.deltaTime * TimeScale;
-            if (dt <= 0) return;
+            if (dt <= 0 || block == null) return;
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var p = live[i];
@@ -146,6 +152,8 @@ namespace KernelSiege
             }
         }
 
-        void OnDestroy() { if (material != null) Destroy(material); }
+        void OnDestroy() { if (material != null) Kill(material); }
+
+        static void Kill(Object o) { if (o == null) return; if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
     }
 }

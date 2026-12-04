@@ -24,6 +24,8 @@ namespace KernelSiege
         CampaignAnimation campaignAnimation;   // tuning of the Full animations (GameData/Animation)
         bool animationFull;                    // Full or Simple playback look (default from the data file)
         StageResult stageResult;
+        CampaignDefeatCinematic defeat;         // the Crystal Tower breaking apart after a lost stage
+        bool defeatSeen; float defeatDoneAt = -1;
         bool panning;
 
         const float TopBar = 94, CardBar = 186;
@@ -60,6 +62,7 @@ namespace KernelSiege
 
         void CloseCampaign()
         {
+            StopDefeat();
             if (playback != null) playback.Stop();
             if (campaignMap != null)
             {
@@ -102,6 +105,8 @@ namespace KernelSiege
         void PlaybackInput(UnityEngine.InputSystem.Keyboard k, UnityEngine.InputSystem.Mouse mouse)
         {
             if (playback == null || playback.Stage == null) return;
+            ShowTowerDamage();
+            if (DefeatInput(k, mouse)) return;
             if (k != null)
             {
                 if (k.spaceKey.wasPressedThisFrame) playback.Paused = !playback.Paused;
@@ -129,6 +134,33 @@ namespace KernelSiege
                 campaignMap.Snap = true;
             }
         }
+
+        // Warning cracks on the Crystal Tower as crystals are stolen (thresholds in the animation data file).
+        void ShowTowerDamage()
+        {
+            var dd = campaignAnimation.Data.defeat;
+            int stolen = campaignMission.Crystals - playback.CrystalsShown;
+            campaignMap.SetTowerDamage(stolen >= dd.warnBigStolen ? 2 : stolen >= dd.warnSmallStolen ? 1 : 0);
+        }
+
+        // A lost stage ends with the defeat cinematic; a click or a key skips it. It owns the input while it plays.
+        bool DefeatInput(UnityEngine.InputSystem.Keyboard k, UnityEngine.InputSystem.Mouse mouse)
+        {
+            if (defeat == null || !defeat.Playing)
+            {
+                if (defeatSeen || !playback.Finished || !stageResult.Defeated) return false;
+                if (defeat == null) defeat = campaignMap.gameObject.AddComponent<CampaignDefeatCinematic>();
+                defeatSeen = true; defeatDoneAt = -1; panning = false;
+                playback.Paused = true;
+                defeat.Begin(campaignMap, campaignAnimation);
+            }
+            bool any = (k != null && k.anyKey.wasPressedThisFrame) || (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame));
+            if (!defeat.Done && any && defeat.Age > 0.15f) defeat.Skip();
+            if (defeat.Done && defeatDoneAt < 0) defeatDoneAt = Time.unscaledTime;
+            return true;
+        }
+
+        void StopDefeat() { if (defeat != null) defeat.Stop(); defeatSeen = false; defeatDoneAt = -1; }
 
         // ------------------------------------------------------------------ intro
         void StartIntro()
@@ -446,6 +478,7 @@ namespace KernelSiege
             try { MissionSimulator.ValidatePlacement(campaignMission, DeploymentList(), 0); }
             catch (ArgumentException e) { campaignNotice = e.Message; return; }
             campaignNotice = null;
+            StopDefeat();
             campaignMap.SetHoverPad(0); campaignMap.ShowRange(0, Color.clear);
             firstPlacements = DeploymentList(); missionResult = null; changePad = 0;
             stageResult = MissionSimulator.RunStage(campaignMission, 0, firstPlacements, campaignMission.Crystals);
@@ -459,13 +492,16 @@ namespace KernelSiege
 
         void ReplayStage()
         {
+            StopDefeat();
             foreach (var p in stageResult.Placements) campaignMap.SetTower(p.Pad, p.Algorithm);   // tiers are set again from the records
             playback.Begin(campaignMap, campaignMission, stageResult, stageResult.CrystalsAtStart, campaignAnimation, animationFull);
         }
 
         void BackToDeployment()
         {
+            StopDefeat();
             playback.Stop();
+            campaignMap.SetTowerDamage(0);
             foreach (var kv in deployment) campaignMap.SetTower(kv.Key, kv.Value);
             campaignMap.SetCrystals(campaignMission.Crystals);
             campaignMap.ViewRotation = DeployRotation; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
@@ -475,6 +511,7 @@ namespace KernelSiege
         // ------------------------------------------------------------------ stage playback HUD (3A: simple)
         void DrawStageHud()
         {
+            if (defeat != null && defeat.Playing) { DrawDefeat(); return; }
             float W = KsGui.W, H = KsGui.H;
             var p = playback;
             int stageNo = stageResult.StageIndex + 1;
@@ -510,6 +547,39 @@ namespace KernelSiege
             }
 
             if (p.Finished) DrawStageComplete();
+        }
+
+        // KERNEL PANIC: dark screen, the title, then Retry / Back to menu (and the mission results, as before).
+        void DrawDefeat()
+        {
+            float W = KsGui.W, H = KsGui.H;
+            var c = defeat;
+            if (c.Fade > 0.001f) KsGui.Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, c.Fade));
+            if (!c.Done) KsGui.Text(new Rect(0, H - 64, W - 36, 40), "Click to skip", 16, new Color(1, 1, 1, 0.6f), false, TextAnchor.MiddleRight);
+            float y = H * 0.18f;
+            if (c.TextAlpha > 0)
+            {
+                float a = c.TextAlpha;
+                KsGui.Text(new Rect(0, y, W, 96), "KERNEL PANIC", 76, new Color(1f, 0.24f, 0.3f, a), true, TextAnchor.MiddleCenter);
+                KsGui.Fill(new Rect(W / 2 - 260, y + 100, 520, 2), new Color(1f, 0.24f, 0.3f, 0.7f * a));
+                KsGui.Text(new Rect(0, y + 106, W, 46), "System Failure", 30, new Color(0.88f, 0.9f, 0.95f, 0.92f * a), false, TextAnchor.MiddleCenter);
+            }
+            if (!c.Done) return;
+            var r = new Rect(W / 2 - 320, y + 190, 640, 210);
+            KsGui.Panel(r, KsColors.Bad);
+            var s = stageResult;
+            KsGui.Text(new Rect(r.x + 28, r.y + 22, r.width - 56, 30), "Every crystal was stolen.", 22, KsColors.Bad, true, TextAnchor.MiddleCenter);
+            KsGui.Text(new Rect(r.x + 28, r.y + 56, r.width - 56, 50), "Stage " + (s.StageIndex + 1) + " (" + s.StageName + ") fell after " + s.Turns.Count + " turns." + "\n" + "Change your towers and try again.",
+                16, KsColors.Muted, false, TextAnchor.MiddleCenter, true);
+            bool ready = defeatDoneAt >= 0 && Time.unscaledTime - defeatDoneAt > 0.3f;
+            if (KsGui.Button(new Rect(r.x + 28, r.yMax - 78, 280, 54), "Retry", KsColors.Accent, true, ready, 22)) { RetryMission(); return; }
+            if (KsGui.Button(new Rect(r.xMax - 308, r.yMax - 78, 280, 54), "Back to menu", enabled: ready, size: 20)) { LeaveCampaign(); return; }
+            if (KsGui.Button(new Rect(W / 2 - 120, r.yMax + 16, 240, 40), "See the results  >", enabled: ready, size: 15))
+            {
+                StopDefeat();
+                if (missionResult == null) missionResult = MissionSimulator.RunMission(campaignMission, firstPlacements);
+                ShowResults();
+            }
         }
 
         Rect StagePanelRect() { return new Rect(KsGui.W / 2 - 360, KsGui.H / 2 - 190, 720, 360); }

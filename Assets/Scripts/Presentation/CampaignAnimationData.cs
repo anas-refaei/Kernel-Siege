@@ -19,6 +19,8 @@ namespace KernelSiege
         public AnimTowerData tower;
         public AnimTankData tank;
         public AnimTheftData theft;
+        public AnimSpiderData spider;
+        public AnimDefeatData defeat;
         public AnimTypeData[] types;
     }
     [Serializable] public class AnimTurnData { public float shotAt, moveFrom, chargeTurns, boltTurns, beamTurns, anticipationTurns, spawnTurns; }
@@ -26,7 +28,24 @@ namespace KernelSiege
     [Serializable] public class AnimShakeData { public float bossStep, bossEntrance, explosion, seconds; }
     [Serializable] public class AnimBossData { public float focusSeconds, focusZoom, bannerSeconds, rearDegrees; }
     [Serializable] public class AnimTowerData { public float chargeScale, recoilDistance, overshoot, springFrequency, idleScanDegrees, idleScanSeconds, muzzleFlashSize; }
-    [Serializable] public class AnimTankData { public float turnWeight, suspensionPitch, suspensionRoll, turretSpeed, dustEveryTurns, exhaustSeconds; }
+    [Serializable] public class AnimTankData { public float turnWeight, suspensionPitch, suspensionRoll, turretSpeed, dustEveryTurns, exhaustSeconds, treadUvPerUnit, wheelRadius, hatchDegrees, exhaustEverySeconds; }
+    // Spider Boss gait. Distances are model units (times the enemy's scale); angles in degrees.
+    [Serializable] public class AnimSpiderData
+    {
+        public int driveBursts;                 // bursts (half gait cycles) per road tile
+        public float turnDegreesPerBurst;       // corner turns are shuffled in bursts of at most this
+        public float burstPause;                // fraction of each burst spent standing still (quick bursts, tiny pauses)
+        public float lead;                      // how far ahead (in bursts) a stepping foot is placed
+        public float stepHeight, bodyBob, metaAngle, abdomenLag, abdomenSway, palpTwitch;
+        public float probeHeight, probeReach, probeSeconds, idleTwitch, twitchSeconds, hitFrontLift, deathDrop, stompDust;
+    }
+    // Defeat cinematic (real seconds from the moment of defeat; not scaled by the playback speed).
+    [Serializable] public class AnimDefeatData
+    {
+        public float pushSeconds, crackStart, crackEnd, breakStart, breakEnd, collapseStart, fadeEnd, textSeconds;
+        public float pushZoom, shake, gap, gravity, darkness;
+        public int warnSmallStolen, warnBigStolen;   // warning cracks on the Crystal Tower during play
+    }
     [Serializable] public class AnimTheftData { public float startTurns, grabTurns; }
     [Serializable] public class AnimTypeData
     {
@@ -115,6 +134,34 @@ namespace KernelSiege
             {
                 range("tank.turnWeight", f.tank.turnWeight, 0.05f, 3); range("tank.suspensionPitch", f.tank.suspensionPitch, 0, 20); range("tank.suspensionRoll", f.tank.suspensionRoll, 0, 20);
                 range("tank.turretSpeed", f.tank.turretSpeed, 0.1f, 30); range("tank.dustEveryTurns", f.tank.dustEveryTurns, 0.02f, 1); range("tank.exhaustSeconds", f.tank.exhaustSeconds, 0.05f, 5);
+                range("tank.treadUvPerUnit", f.tank.treadUvPerUnit, 0.1f, 100); range("tank.wheelRadius", f.tank.wheelRadius, 0.01f, 1); range("tank.hatchDegrees", f.tank.hatchDegrees, 0, 180);
+                range("tank.exhaustEverySeconds", f.tank.exhaustEverySeconds, 0.05f, 5);
+            }
+            if (f.spider == null) e.Add("spider block is missing");
+            else
+            {
+                var s = f.spider;
+                range("spider.driveBursts", s.driveBursts, 2, 8); range("spider.turnDegreesPerBurst", s.turnDegreesPerBurst, 10, 90);
+                range("spider.burstPause", s.burstPause, 0, 0.6f); range("spider.lead", s.lead, 0, 1); range("spider.stepHeight", s.stepHeight, 0, 0.5f);
+                range("spider.bodyBob", s.bodyBob, 0, 0.1f); range("spider.metaAngle", s.metaAngle, -89, -20); range("spider.abdomenLag", s.abdomenLag, 0.5f, 30);
+                range("spider.abdomenSway", s.abdomenSway, 0, 30); range("spider.palpTwitch", s.palpTwitch, 0, 45); range("spider.probeHeight", s.probeHeight, 0, 0.4f);
+                range("spider.probeReach", s.probeReach, 0, 0.3f); range("spider.probeSeconds", s.probeSeconds, 0.2f, 10); range("spider.idleTwitch", s.idleTwitch, 0, 0.2f);
+                range("spider.twitchSeconds", s.twitchSeconds, 0.1f, 5); range("spider.hitFrontLift", s.hitFrontLift, 0, 1);
+                range("spider.deathDrop", s.deathDrop, 0, 0.5f); range("spider.stompDust", s.stompDust, 0, 1);
+            }
+            if (f.defeat == null) e.Add("defeat block is missing");
+            else
+            {
+                var d = f.defeat;
+                float[] times = { 0, d.pushSeconds, d.crackStart, d.crackEnd, d.breakStart, d.breakEnd, d.collapseStart, d.fadeEnd };
+                string[] names = { "0", "defeat.pushSeconds", "defeat.crackStart", "defeat.crackEnd", "defeat.breakStart", "defeat.breakEnd", "defeat.collapseStart", "defeat.fadeEnd" };
+                for (int i = 1; i < times.Length; i++)
+                    if (!(times[i] >= times[i - 1]) || (i % 2 == 1 && i > 1 && !(times[i] > times[i - 1])))
+                        e.Add(names[i] + " must come after " + names[i - 1] + " (found " + times[i] + ")");
+                if (!(d.pushSeconds > 0)) e.Add("defeat.pushSeconds must be above 0");
+                range("defeat.fadeEnd", d.fadeEnd, 0.5f, 20); range("defeat.textSeconds", d.textSeconds, 0, 5); range("defeat.pushZoom", d.pushZoom, 0.1f, 1);
+                range("defeat.shake", d.shake, 0, 1); range("defeat.gap", d.gap, 0, 0.2f); range("defeat.gravity", d.gravity, 0.5f, 30); range("defeat.darkness", d.darkness, 0, 1);
+                if (!(d.warnSmallStolen >= 1 && d.warnSmallStolen < d.warnBigStolen && d.warnBigStolen <= 50)) e.Add("defeat.warnSmallStolen must be at least 1 and below defeat.warnBigStolen (found " + d.warnSmallStolen + " and " + d.warnBigStolen + ")");
             }
             if (f.theft == null) e.Add("theft block is missing");
             else

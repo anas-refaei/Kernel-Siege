@@ -140,7 +140,10 @@ namespace KernelSiege
         EnemyView SpawnEnemy(MissionEnemy e)
         {
             var art = map.Art;
-            var go = Instantiate(art.Enemy(e.Type), map.RoadPoint(0), Quaternion.identity, map.Root);
+            // the campaign has its own animated Boss (spider) and Tank; Trials and the Lab keep the original models
+            string model = e.Type == EnemyPreset.Boss ? "Enemy_Boss_Spider" : e.Type == EnemyPreset.Tank ? "Enemy_Tank_Anim" : null;
+            var prefab = model != null ? art.MapModel(model) : null;
+            var go = Instantiate(prefab != null ? prefab : art.Enemy(e.Type), map.RoadPoint(0), Quaternion.identity, map.Root);
             go.name = "E" + e.Id + "_" + e.Type;
             MissionEnemyType et;
             if (mission.EnemyTypes.TryGetValue(e.Type, out et)) go.transform.localScale *= et.Scale;   // before Bind: it records the base scale

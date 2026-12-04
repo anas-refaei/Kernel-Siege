@@ -50,7 +50,9 @@ namespace KernelSiege
 
         void RetryMission()
         {
+            StopDefeat();
             playback.Stop();
+            campaignMap.SetTowerDamage(0);
             campaignMap.SetCrystals(campaignMission.Crystals);
             foreach (var p in firstPlacements) campaignMap.SetTower(p.Pad, p.Algorithm);
             campaignMap.ViewRotation = DeployRotation; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
