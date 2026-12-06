@@ -79,7 +79,8 @@ namespace KernelSiege
         // The island sits between the top bar and the tower cards in every phase, so the intro lands on the deployment view.
         Rect CampaignFocus(float w, float h)
         {
-            float bottom = campaignPhase == CampaignPhase.Playing ? (ControlBar + 8) / h : campaignPhase == CampaignPhase.Change ? 308 / h : (CardBar + 8) / h;
+            if (campaignPhase == CampaignPhase.Playing && campaignError == null && stageResult != null) return PlayingFocus(w, h);
+            float bottom = campaignPhase == CampaignPhase.Change ? 308 / h : (CardBar + 8) / h;
             return Rect.MinMaxRect(0.02f, bottom, 0.98f, 1 - (TopBar + 16) / h);
         }
 
@@ -116,11 +117,12 @@ namespace KernelSiege
                 if (k.digit3Key.wasPressedThisFrame) playback.Speed = 4;
                 if (k.aKey.wasPressedThisFrame) { animationFull = !animationFull; playback.SetFull(animationFull); }
             }
-            if (mouse == null) return;
+            if (mouse == null) { HudInput(k, null, false); return; }
             var pos = mouse.position.ReadValue();
             float scale = Mathf.Max(0.3f, KsGui.Scale);
             float fromTop = (Screen.height - pos.y) / scale;
-            bool overMap = fromTop > TopBar && fromTop < KsGui.H - ControlBar && !(playback.Finished && StagePanelRect().Contains(new Vector2(pos.x / scale, fromTop)));
+            bool overMap = fromTop > TopBar && !OverHud(pos) && !(playback.Finished && StagePanelRect().Contains(new Vector2(pos.x / scale, fromTop)));
+            HudInput(k, mouse, overMap);
             float wheel = mouse.scroll.ReadValue().y;
             if (overMap && Mathf.Abs(wheel) > 0.01f)
                 campaignMap.Zoom = Mathf.Clamp(campaignMap.Zoom * (wheel > 0 ? 0.88f : 1 / 0.88f), campaignMission.Presentation.MinZoom, 1);
@@ -201,6 +203,7 @@ namespace KernelSiege
         {
             float W = KsGui.W, H = KsGui.H;
             if (campaignMap != null && Event.current.type == EventType.Repaint) campaignMap.Snap = campaignError == null && (campaignPhase == CampaignPhase.Intro || panning);
+            if (campaignMap != null && Event.current.type == EventType.Repaint && hudRangePad != 0 && campaignPhase != CampaignPhase.Playing) SyncHudRange(false);
             if (campaignError != null) { DrawCampaignTopBar("DEFENSE CAMPAIGN", "The mission could not be opened."); DrawCampaignError(); return; }
             switch (campaignPhase)
             {
@@ -312,7 +315,8 @@ namespace KernelSiege
             {
                 KsGui.Fill(new Rect(rx, ry, col, 30), new Color(0.06f, 0.09f, 0.14f, 0.9f));
                 KsGui.Text(new Rect(rx + 12, ry, col * 0.55f, 30), line.Key, 17, KsColors.Text, false, TextAnchor.MiddleLeft);
-                KsGui.Text(new Rect(rx + col * 0.5f, ry, col * 0.5f - 12, 30), line.Value, 17, line.Value == "Defeat" ? KsColors.Bad : KsColors.Warn, true, TextAnchor.MiddleRight);
+                if (line.Value < 0) KsGui.Text(new Rect(rx + col * 0.5f, ry, col * 0.5f - 12, 30), "Defeat", 17, KsColors.Bad, true, TextAnchor.MiddleRight);
+                else KsGui.Stars(new Rect(rx + col - 12 - (3 * 22 + 2 * 5), ry, 3 * 22 + 2 * 5, 30), line.Value, 3, 22, 5);
                 ry += 34;
             }
             ry += 10;
@@ -332,19 +336,19 @@ namespace KernelSiege
             }
         }
 
-        // "0-1 crystals stolen" -> "3 stars" ... "10 stolen" -> "Defeat", from the mission's star table.
-        static List<KeyValuePair<string, string>> StarRules(MissionDefinition m)
+        // "0-1 crystals stolen" -> 3 stars ... "10 stolen" -> -1 (Defeat), from the mission's star table.
+        static List<KeyValuePair<string, int>> StarRules(MissionDefinition m)
         {
-            var rows = new List<KeyValuePair<string, string>>();
+            var rows = new List<KeyValuePair<string, int>>();
             int low = 0;
             foreach (var band in m.Stars)
             {
                 string range = band.MaxStolen == low ? low.ToString() : low + "-" + band.MaxStolen;
-                rows.Add(new KeyValuePair<string, string>(range + " crystals stolen", band.Stars + (band.Stars == 1 ? " star" : " stars")));
+                rows.Add(new KeyValuePair<string, int>(range + " crystals stolen", band.Stars));
                 low = band.MaxStolen + 1;
             }
-            if (low < m.Crystals) rows.Add(new KeyValuePair<string, string>(low + "-" + (m.Crystals - 1) + " crystals stolen", "0 stars"));
-            rows.Add(new KeyValuePair<string, string>(m.Crystals + " crystals stolen", "Defeat"));
+            if (low < m.Crystals) rows.Add(new KeyValuePair<string, int>(low + "-" + (m.Crystals - 1) + " crystals stolen", 0));
+            rows.Add(new KeyValuePair<string, int>(m.Crystals + " crystals stolen", -1));
             return rows;
         }
 
@@ -508,46 +512,7 @@ namespace KernelSiege
             campaignPhase = CampaignPhase.Deploy;
         }
 
-        // ------------------------------------------------------------------ stage playback HUD (3A: simple)
-        void DrawStageHud()
-        {
-            if (defeat != null && defeat.Playing) { DrawDefeat(); return; }
-            float W = KsGui.W, H = KsGui.H;
-            var p = playback;
-            int stageNo = stageResult.StageIndex + 1;
-            DrawCampaignTopBar("MISSION 1  ·  STAGE " + stageNo + "/" + campaignMission.Stages.Count, campaignMission.Stages[stageResult.StageIndex].Workload);
-            // turn, enemies left, crystals
-            float x = W - 860;
-            KsGui.Text(new Rect(x, 12, 150, 24), "TURN", 14, KsColors.Muted, true);
-            KsGui.Text(new Rect(x, 34, 150, 44), "t = " + p.TurnNumber, 30, KsColors.Text, true);
-            KsGui.Text(new Rect(x + 160, 12, 190, 24), "ENEMIES LEFT", 14, KsColors.Muted, true);
-            KsGui.Text(new Rect(x + 160, 34, 190, 44), p.EnemiesLeft + " / " + p.EnemiesTotal, 30, KsColors.Text, true);
-            KsGui.Text(new Rect(x + 360, 12, 300, 24), "CRYSTALS  " + p.CrystalsShown + " / " + campaignMission.Crystals, 14, p.CrystalsShown < campaignMission.Crystals ? KsColors.Warn : KsColors.Muted, true);
-            KsGui.Crystals(new Rect(x + 360, 44, 300, 20), p.CrystalsShown, campaignMission.Crystals, 18, 6);
-
-            // controls
-            var bar = new Rect(0, H - ControlBar, W, ControlBar);
-            KsGui.Fill(bar, KsColors.Panel); KsGui.Fill(new Rect(0, bar.y, W, 2), KsColors.Border);
-            float bx = W / 2 - 330, by = bar.y + 16;
-            if (KsGui.Button(new Rect(bx, by, 150, 50), p.Paused ? "Play" : "Pause", KsColors.Accent, p.Paused, !p.Finished, 20)) p.Paused = !p.Paused;
-            if (KsGui.Button(new Rect(bx + 160, by, 120, 50), "Step >", enabled: !p.Finished, size: 18)) p.Step();
-            float[] speeds = { 1, 2, 4 };
-            for (int i = 0; i < speeds.Length; i++)
-                if (KsGui.Button(new Rect(bx + 300 + i * 100, by, 90, 50), speeds[i] + "x", KsColors.Accent, Mathf.Approximately(p.Speed, speeds[i]), true, 20)) p.Speed = speeds[i];
-            if (KsGui.Button(new Rect(bx + 610, by, 240, 50), "Animation: " + (animationFull ? "Full" : "Simple"), KsColors.Accent, animationFull, true, 18)) { animationFull = !animationFull; p.SetFull(animationFull); }
-            KsGui.Text(new Rect(24, by, 420, 50), "Mouse wheel: zoom  ·  drag: pan  ·  A: animation\nSpace: pause  ·  Right arrow: step  ·  1 / 2 / 3: speed", 14, KsColors.Muted, false, TextAnchor.MiddleLeft, true);
-
-            // Boss staging banner (Full animation)
-            if (p.Banner != null && p.BannerAlpha > 0.01f)
-            {
-                float a = p.BannerAlpha, y = H * 0.26f;
-                KsGui.Fill(new Rect(0, y, W, 96), new Color(0.08f, 0.01f, 0.03f, 0.72f * a));
-                KsGui.Fill(new Rect(0, y, W, 3), new Color(1f, 0.25f, 0.3f, a)); KsGui.Fill(new Rect(0, y + 93, W, 3), new Color(1f, 0.25f, 0.3f, a));
-                KsGui.Text(new Rect(0, y, W, 96), p.Banner, 52, new Color(1f, 0.35f, 0.38f, a), true, TextAnchor.MiddleCenter);
-            }
-
-            if (p.Finished) DrawStageComplete();
-        }
+        // ------------------------------------------------------------------ stage playback HUD: KernelSiegeGame.CampaignHud.cs (Phase 4)
 
         // KERNEL PANIC: dark screen, the title, then Retry / Back to menu (and the mission results, as before).
         void DrawDefeat()
@@ -582,7 +547,7 @@ namespace KernelSiege
             }
         }
 
-        Rect StagePanelRect() { return new Rect(KsGui.W / 2 - 360, KsGui.H / 2 - 190, 720, 360); }
+        Rect StagePanelRect() { return CampaignHudLayout.StagePanel(KsGui.W, KsGui.H); }
 
         void DrawStageComplete()
         {

@@ -44,6 +44,8 @@ namespace KernelSiege
         public int hintConvoyMinWaiting;       // ... with at least this many short processes (HP <= half) waiting = convoy
         public int hintStarveTurns;            // an enemy waiting this many turns in a row = starvation
         public float hintIdleUtilization;      // a tower busy less than this share of the turns = idle CPU
+        public int hintIdleTurns;              // live toast: a tower with no target this many turns in a row
+        public float hudToastSeconds;          // how long a stage HUD toast stays on screen (real seconds)
     }
 
     [Serializable]

@@ -49,6 +49,15 @@ namespace KernelSiege
         int bossId = -1, bossTurn = -1;
 
         int Index { get { return Mathf.Clamp(Mathf.FloorToInt(Clock), 0, Mathf.Max(0, Stage.Turns.Count - 1)); } }
+        public int TurnIndex { get { return Stage == null ? 0 : Index; } }    // the record being played (the HUD reads this turn)
+
+        // Enemies on screen (not dying) and the point to hover them by, for the HUD's hover info.
+        public void VisibleEnemies(List<KeyValuePair<int, Vector3>> into)
+        {
+            into.Clear();
+            foreach (var kv in views)
+                if (kv.Value != null && kv.Value.gameObject.activeInHierarchy && !kv.Value.Dying) into.Add(new KeyValuePair<int, Vector3>(kv.Key, kv.Value.AimPoint));
+        }
 
         public void Begin(CampaignMapView map, MissionDefinition mission, StageResult stage, int crystalsAtStart, CampaignAnimation animation = null, bool full = false)
         {

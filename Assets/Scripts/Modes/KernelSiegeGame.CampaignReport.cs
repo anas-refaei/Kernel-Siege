@@ -246,12 +246,7 @@ namespace KernelSiege
             KsGui.Text(new Rect(b.x, b.y, 260, 22), "MISSED (main score)", 15, KsColors.Muted, true);
             KsGui.Text(new Rect(b.x, b.y + 22, 260, 64), missed.ToString(), 56, missed == 0 ? KsColors.Good : KsColors.Warn, true);
             KsGui.Text(new Rect(b.x + 280, b.y, 300, 22), "STARS", 15, KsColors.Muted, true);
-            for (int i = 0; i < 3; i++)
-            {
-                var sr = new Rect(b.x + 280 + i * 64, b.y + 28, 54, 54);
-                KsGui.Fill(sr, i < res.Stars ? KsColors.Warn : new Color(0.15f, 0.17f, 0.2f));
-                KsGui.Text(sr, "*", 44, i < res.Stars ? Color.black : KsColors.Muted, true, TextAnchor.MiddleCenter);
-            }
+            KsGui.Stars(new Rect(b.x + 280, b.y + 28, 3 * 54 + 2 * 10, 54), res.Stars, 3, 54, 10);
             KsGui.Text(new Rect(b.x + 500, b.y, 340, 22), "CRYSTALS KEPT", 15, KsColors.Muted, true);
             KsGui.Text(new Rect(b.x + 500, b.y + 22, 340, 40), res.CrystalsLeft + " / " + m.Crystals, 34, KsColors.Crystal, true);
             KsGui.Crystals(new Rect(b.x + 500, b.y + 66, 300, 18), res.CrystalsLeft, m.Crystals, 16, 5);
@@ -356,7 +351,7 @@ namespace KernelSiege
             var rows = new List<string[]>
             {
                 new[] { "Missed (main score)", MissionAnalysis.Missed(A).ToString(), MissionAnalysis.Missed(B).ToString() },
-                new[] { "Stars", A.Stars.ToString(), B.Stars.ToString() },
+                new[] { "Stars", "", "" },   // drawn as star icons below
                 new[] { "Crystals stolen", A.TotalStolen.ToString(), B.TotalStolen.ToString() },
                 new[] { "Avg WT (completed only)", avg(A.Stages.ToArray(), e => e.Waiting), avg(B.Stages.ToArray(), e => e.Waiting) },
                 new[] { "Avg TAT (completed only)", avg(A.Stages.ToArray(), e => e.Turnaround), avg(B.Stages.ToArray(), e => e.Turnaround) },
@@ -369,6 +364,7 @@ namespace KernelSiege
                 bool main = i == 0, fairRow = i == rows.Count - 1;
                 KsGui.Fill(new Rect(c0, y, 1180, 36), fairRow ? new Color(0.1f, 0.16f, 0.12f, 0.95f) : new Color(0.06f, 0.09f, 0.14f, 0.9f));
                 Cell(new Rect(c0 + 12, y, 400, 36), rows[i][0], main || fairRow ? KsColors.Text : KsColors.Muted, main || fairRow, TextAnchor.MiddleLeft, main ? 18 : 16);
+                if (i == 1) { KsGui.Stars(new Rect(c1, y, 3 * 24 + 2 * 6, 36), A.Stars, 3, 24, 6); KsGui.Stars(new Rect(c2, y, 3 * 24 + 2 * 6, 36), B.Stars, 3, 24, 6); }
                 Cell(new Rect(c1, y, 320, 36), rows[i][1], KsColors.Accent, true, TextAnchor.MiddleLeft, main ? 22 : 17);
                 Cell(new Rect(c2, y, 320, 36), rows[i][2], KsColors.Warn, true, TextAnchor.MiddleLeft, main ? 22 : 17);
                 y += 40;

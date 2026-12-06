@@ -34,9 +34,11 @@ public static class KernelSiegeMissionTests
         CompletedCountsCarryAcrossStages(real);
         Stage2ConvoyLesson(real);
         StageTowerRules(real);
+        assertions += KernelSiegeMissionHudTests.Run(real);
 #if UNITY_5_3_OR_NEWER
         LevelMatchesMission(real);
         assertions += KernelSiegeCampaignAnimationTests.Run(real);
+        assertions += KernelSiegeCampaignHudTests.Run(real);
 #endif
         return assertions;
     }

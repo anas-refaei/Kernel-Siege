@@ -32,7 +32,7 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
   - Status: **3A done (`5043b8d`). 3B done (`27e08d7`).**
 - **Phase 3C (animation upgrade), campaign only:** 3C-1 done = Full/Simple playback toggle (button + `A`; default in the data file), tuning in `Assets/GameData/Animation/campaign_animation.json` (`CampaignAnimationData.cs` validates it), paths in `CampaignMotion.cs` (eased moves, corner arcs, tank turn-in-place then drive inside the move window), `CampaignEnemyAnimator.cs` / `CampaignTowerAnimator.cs` / `CampaignFx.cs`, Boss banner + camera focus, screen shake. Extras (smoke, dust, sparks, lights, shake, Boss focus) only at speeds <= `extrasMaxSpeed` (2). Simple = the 3A/3B movement, unchanged. Tests check every enemy ends each turn on its recorded tile. 3C-2 done = new Blender models from `ArtSource/blender/anim_models.py` (imports the v2 builder read-only; the originals stay): `Enemy_Boss_Spider` (8 legs Leg_<L|R><1-4>_Femur > _Tibia > _Meta > _Foot, Abdomen, Palp_L/R), `Enemy_Tank_Anim` (Track_L/R belts with tread UVs, Wheel_*, TurretPivot > Hatch, ExhaustPoint/2), `CrystalTower_Fractured` (29 pieces + 4 core shards, glowing cut faces) and `CrystalTower_Cracks` (Crack_KK_S strips, origin at their start so they grow by scaling), all in `Assets/Art/Models/Map/Anim/`. The campaign spawns the spider as the Boss and the animated tank (both looks); Trials/Lab keep the original models. `CampaignSpiderRig.cs`: tetrapod gait in bursts (`CampaignGait`, a pure function of the move progress: ends exactly on the recorded tile, corners turned on the spot), 3-joint leg IK (knees up, planted feet fixed), abdomen lag/sway, palps, idle probing/twitches, hit rear-up, death curl; stomps (dust + small shake) per planted group. `CampaignTankRig.cs`: tread scroll per track (pivot turns run the tracks in opposite directions), wheels, hatch (opens on death, smoke from it), exhaust puffs. `CampaignDefeatCinematic.cs`: after a lost stage the tower is swapped for the fractured one (push-in, cracks, pieces breaking off top-first, core collapse, fade, "KERNEL PANIC - System Failure", Retry / Back to menu, plus "See the results"); skippable; runs in real time; timings in the `defeat` block. Warning cracks on the intact tower at `warnSmallStolen` / `warnBigStolen` crystals stolen (`CampaignMapView.SetTowerDamage`). Spider tuning in the `spider` block.
   - 3B files: `Assets/Scripts/Campaign/MissionAnalysis.cs` (served WT, hints, fair comparison) and `Assets/Scripts/Modes/KernelSiegeGame.CampaignReport.cs` (the screens).
-  - **Next is Phase 4 (HUD).**
+  - **Phase 4 (HUD) done:** see "Phase 4 (HUD)" below. Next: the final summary for the report (mission rules, OS concept per game element, test list).
 
 ### Files
 **Simulation (pure C#, deterministic, no UnityEngine except the loader):**
@@ -124,14 +124,11 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
    - **"What if?"**: rerun the mission with every other single switch (or none) and list missed/stars for each. It is deterministic, so the results are exact.
    - **Fair comparison line:** averages only cover destroyed enemies, so runs that destroy different sets are not comparable (e.g. all-SJF WT 10.95 > one-switch 9.26 looks like SJF "losing"). Show avg WT/TAT/RT over **only the enemies destroyed in BOTH runs**, with a one-line note explaining why.
 
-### Phase 4 still to do (HUD)
-- **Top bar:** mission, stage, turn, crystals, speed controls.
-- **Enemy bar:** upcoming/active processes with type, HP, burst.
-- **Tower cards:** algorithm, current target, completed, utilization, promotion progress.
-- **Ready queue per tower**, with process states (NotArrived/New/Ready/Running/Terminated/Missed).
-- **Live Gantt:** one row per tower. The palette repeats with 40 enemies, so **always show the enemy id on each block**.
-- **Hover info** on enemies, towers and platforms.
-- **Toast hints**, e.g. the Stage 2 "heavy processes incoming".
+### Phase 4 (HUD) - done
+- `Assets/Scripts/Campaign/MissionHud.cs` (pure C#) reads turn k of the records: enemies left (total / per type), arriving next, tower cards (target, utilization so far, completed + promotion progress, queue length, tier as the 3D tower shows it), the ready-queue panel (Running, Ready in algorithm order, Coming = New before the range, Finished here), hover info (HP left / burst, priority = crystals, state, turns waited so far = WT so far, and how many of them in a ready queue), Gantt cells, and the toasts (stage hint at t0, convoy, starving, idle CPU, migration, promotion). The HUD draws only what it returns.
+- Thresholds in the mission file: `hintConvoyMinHp`, `hintConvoyMinWaiting`, `hintStarveTurns` (same rules as the analysis hints) and the new `hintIdleTurns` (8) and `hudToastSeconds` (3.5).
+- `KernelSiegeGame.CampaignHud.cs` draws it; `CampaignHudLayout.cs` places it (tested: no overlaps at 1920x1080 and 1280x720, every tower count, Gantt open/folded, queue open/closed, hidden). Keys: H hides the panels, G folds the Gantt; Space / Right / 1-2-3 / A as before. Click a card or a tower to select it (its range shows on the road).
+- `KsGui.Icon` draws small anti-aliased icons (star, gem, enemy-type shapes) made once into textures; stars are drawn icons on every screen, crystals are gem icons.
 
 
 ## UPGRADE TIERS
