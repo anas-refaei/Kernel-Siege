@@ -55,6 +55,7 @@ namespace KernelSiege
             if (!TryGetComponent(out player)) player = gameObject.AddComponent<PlaybackController>();
             player.FrameChanged += OnFrame;
             LabInit();
+            MenuInit();
             OpenMenu();
         }
 
@@ -63,6 +64,8 @@ namespace KernelSiege
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-ksTour");
             if (i >= 0) StartCoroutine(Tour(i + 1 < args.Length ? args[i + 1] : "KernelSiegeTour"));
+            int m = Array.IndexOf(args, "-ksMenuShots");
+            if (m >= 0) StartCoroutine(MenuShots(m + 1 < args.Length ? args[m + 1] : "KernelSiegeMenuShots"));
         }
 
         // Re-attach after a script recompile in Play mode (event subscriptions are not kept).
@@ -108,6 +111,7 @@ namespace KernelSiege
             }
             if (view == View.Playback) PlaybackKeys();
             if (view == View.CampaignMap) CampaignKeys();
+            MenuUpdate();
             SetFocus();
         }
 
@@ -116,7 +120,7 @@ namespace KernelSiege
             float w = Mathf.Max(1, KsGui.W), h = Mathf.Max(1, KsGui.H);
             switch (view)
             {
-                case View.Menu: board.Focus = Rect.MinMaxRect(760 / w, 0.06f, 0.99f, 0.94f); break;
+                case View.Menu: board.Focus = menuLayout != null ? menuLayout.FocusFraction() : Rect.MinMaxRect(760 / w, 0.06f, 0.99f, 0.94f); break;
                 case View.TrialSetup: board.Focus = Rect.MinMaxRect(700 / w, 400 / h, 0.985f, 1 - 40 / h); break;
                 case View.Playback: board.Focus = Rect.MinMaxRect(450 / w, 310 / h, 0.99f, 1 - 108 / h); break;
                 case View.CampaignMap: if (campaignMap != null) campaignMap.Focus = CampaignFocus(w, h); break;
@@ -266,40 +270,7 @@ namespace KernelSiege
             if (labStorage == null) LabInit();
         }
 
-        void DrawMenu()
-        {
-            float x = 70, w = 640;
-            KsGui.Fill(new Rect(0, 0, 760, KsGui.H), new Color(0.01f, 0.02f, 0.04f, 0.78f));
-            KsGui.Text(new Rect(x, 96, 690, 100), "KERNEL SIEGE", 74, KsColors.Accent, true);
-            KsGui.Text(new Rect(x + 4, 190, w, 70), "A 3D turn-based tower defense game for comparing CPU scheduling algorithms", 22, KsColors.Muted, false, TextAnchor.UpperLeft, true);
-            KsGui.Fill(new Rect(x + 4, 262, 120, 3), KsColors.Accent);
-
-            float y = 300;
-            if (ModeCard(new Rect(x, y, w, 170), "1", "SCHEDULER TRIALS", "Four short levels with a single tower slot. The wave is fixed - choose the algorithm, watch the battle, learn why it won or lost.", true))
-                OpenTrialSelect();
-            y += 190;
-            if (ModeCard(new Rect(x, y, w, 170), "2", "CUSTOM WAVE LAB", "Enter your own task set. It runs under FCFS, SJF, SRTF and Priority with Gantt charts, CT / TAT / WT / RT and a full comparison.", true))
-                OpenLabEditor();
-            y += 190;
-            if (ModeCard(new Rect(x, y, w, 150), "3", "DEFENSE CAMPAIGN", "Mission 1: Power On  -  up to four CPUs (towers) defend the Crystal Tower against two waves of processes.", true))
-                OpenCampaign();
-
-            KsGui.Text(new Rect(x, KsGui.H - 120, w, 60),
-                "1 turn = 1 CPU time unit  ·  1 shot = 1 HP  ·  HP = burst time\nCrystals carried = priority (0-3, higher number = more urgent)", 17, KsColors.Muted, false, TextAnchor.UpperLeft, true);
-            if (KsGui.Button(new Rect(x, KsGui.H - 60, 140, 40), "Quit", KsColors.Muted, size: 18)) Application.Quit();
-        }
-
-        bool ModeCard(Rect r, string number, string title, string body, bool enabled)
-        {
-            bool hover = enabled && r.Contains(Event.current.mousePosition);
-            KsGui.Fill(r, hover ? new Color(0.08f, 0.13f, 0.2f, 0.97f) : KsColors.Panel);
-            KsGui.Outline(r, hover ? KsColors.Accent : KsColors.Border, hover ? 2 : 1);
-            Color c = enabled ? KsColors.Accent : KsColors.Muted;
-            KsGui.Text(new Rect(r.x + 26, r.y + 18, 80, 80), number, 64, enabled ? c : new Color(0.3f, 0.34f, 0.4f), true);
-            KsGui.Text(new Rect(r.x + 110, r.y + 24, r.width - 140, 40), title, 30, enabled ? KsColors.Text : KsColors.Muted, true);
-            KsGui.Text(new Rect(r.x + 110, r.y + 66, r.width - 140, r.height - 76), body, 18, KsColors.Muted, false, TextAnchor.UpperLeft, true);
-            return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none);
-        }
+        // DrawMenu: KernelSiegeGame.Menu.cs
 
         // ------------------------------------------------------------------ playback HUD
         void DrawPlayback()

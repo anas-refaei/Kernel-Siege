@@ -139,7 +139,15 @@ namespace KernelSiege
             if (background != null) background.enabled = on;
             if (Camera != null) Camera.enabled = on;
             if (root != null) root.gameObject.SetActive(on);
+            ScreenQuadsActive(on);
             if (on) framed = false;
+        }
+
+        // The sky and fog quads sit outside the map root: hide them with the view so no other camera sees them.
+        void ScreenQuadsActive(bool on)
+        {
+            if (sky != null) sky.gameObject.SetActive(on && art.SkyTexture != null);
+            if (fog != null) fog.gameObject.SetActive(on && art.FogTexture != null);
         }
 
         // ------------------------------------------------------------------ build
@@ -587,6 +595,27 @@ namespace KernelSiege
             float k = instant ? 1 : 1 - Mathf.Exp(-6 * Time.deltaTime);
             Camera.orthographicSize = Mathf.Lerp(Camera.orthographicSize, size, k);
             Camera.transform.position = Vector3.Lerp(Camera.transform.position, position, k);
+        }
+
+        // Renders the island once into a texture (menu thumbnails and the still menu background).
+        public void RenderTo(RenderTexture target)
+        {
+            if (background == null || root == null) return;
+            bool was = background.enabled;
+            SetVisibleKeepFrame(true);
+            SnapFrame();
+            background.targetTexture = target;
+            background.Render();
+            background.targetTexture = null;
+            if (!was) SetVisibleKeepFrame(false);
+        }
+
+        void SetVisibleKeepFrame(bool on)
+        {
+            if (background != null) background.enabled = on;
+            if (Camera != null) Camera.enabled = on;
+            if (root != null) root.gameObject.SetActive(on);
+            ScreenQuadsActive(on);
         }
 
         // Frame the island at once (also usable outside Play mode, e.g. for an editor screenshot).

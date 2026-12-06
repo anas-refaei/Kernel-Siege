@@ -105,7 +105,8 @@ public static class KernelSiegeSelfTests
         Check(EnemyCatalog.Classify(new ProcessData(1,0,2,0))==EnemyPreset.Scout&&EnemyCatalog.Classify(new ProcessData(1,0,15,3))==EnemyPreset.Boss&&EnemyCatalog.TurnsToVault(new ProcessData(1,0,1,0),7)==4,"enemy catalog");
         TowerPromotionTests();
         assertions+=KernelSiegeMissionTests.Run(MissionLoader.FromAssetsFile(MissionLoader.Mission1Path));
-        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion and Mission 1 (data, simulation, convoy lesson).";
+        assertions+=KernelSiegeMenuTests.Run();
+        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion and Mission 1 (data, simulation, convoy lesson) and the main menu (data file, layout, fonts).";
     }
 
     // Tower promotion is visual only: completed (destroyed) processes per tower are counted from the replay,

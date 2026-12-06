@@ -40,7 +40,7 @@ namespace KernelSiege
                 campaignLevel = art.Level1 != null ? LevelLoader.FromJson(art.Level1.text, "level1_power_on_v2.json") : LevelLoader.FromAssetsFile(LevelLoader.Level1Path);
                 LevelLoader.CheckAgainst(campaignLevel, campaignMission);
                 campaignAnimation = art.CampaignAnimationJson != null ? CampaignAnimation.FromJson(art.CampaignAnimationJson.text) : CampaignAnimation.FromAssetsFile();
-                animationFull = campaignAnimation.FullByDefault;
+                animationFull = MenuSettings.AnimationFull(campaignAnimation.FullByDefault);   // Settings > Default animation (unset = data file)
                 if (campaignMission.Presentation == null)
                     throw new MissionDataException("mission1_power_on.json", new List<string> { "presentation: the intro and deployment camera block is missing" });
             }

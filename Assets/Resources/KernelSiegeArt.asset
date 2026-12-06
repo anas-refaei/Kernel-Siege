@@ -71,3 +71,8 @@ MonoBehaviour:
   Mission1: {fileID: 4900000, guid: 8eb891a5fa0cabd4cb8c5fa1c3540f69, type: 3}
   Level1: {fileID: 4900000, guid: 5b5d3a2021194234c8bf57b548033b78, type: 3}
   CampaignAnimationJson: {fileID: 4900000, guid: ad5411d884c696042838bf14054816e7, type: 3}
+  MenuJson: {fileID: 4900000, guid: 4cd7edc89377ff44e9735f3ebc96df5c, type: 3}
+  LogoFont: {fileID: 12800000, guid: 552e60d2dbbe7d34980bee32e89e9563, type: 3}
+  BodyFont: {fileID: 12800000, guid: 995b23401dd53374d83e2ca7ce9b8d03, type: 3}
+  BodyBoldFont: {fileID: 12800000, guid: 59d1bdd608502c34e8963d3cd2a3d3f9, type: 3}
+  UnlitShader: {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
