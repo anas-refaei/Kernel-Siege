@@ -40,7 +40,6 @@ public static class KernelSiegeCampaignHudTests
                             var L = CampaignHudLayout.Compute(v.x, v.y, towers, gantt, hidden, queue);
                             string label = at + " towers " + towers + (gantt ? " gantt" : "") + (queue ? " queue" : "") + (hidden ? " hidden" : "");
                             var panels = L.Panels().ToList();
-                            panels.Add(L.Toasts);
                             foreach (var p in panels) Check(InsideOf(canvas, p), label + ": panel inside the screen " + p);
                             for (int i = 0; i < panels.Count; i++)
                                 for (int j = i + 1; j < panels.Count; j++)
@@ -53,12 +52,11 @@ public static class KernelSiegeCampaignHudTests
                                 for (int j = i + 1; j < items.Count; j++)
                                     Check(!Overlap(items[i], items[j]), label + ": top bar items overlap " + items[i] + " " + items[j]);
                             Check(L.Title.width >= 300 && L.Crystals.width >= 10 * 22 + 9 * 6, label + ": title and 10 crystal icons fit");
-                            Check(L.Toasts.width >= 500 && L.Toasts.y >= CampaignHudLayout.TopBar, label + ": toasts top centre, wide enough");
                             if (hidden) { Check(L.Cards.Length == 0 && L.BottomHeight < 20, label + ": H hides the panels"); continue; }
                             // the stage-complete panel sits clear of every HUD panel
                             var stage = CampaignHudLayout.StagePanel(v.x, v.y);
                             foreach (var p in panels.Skip(1)) Check(!Overlap(stage, p), label + ": stage panel overlaps " + p);
-                            Check(L.Cards.Length == towers && L.Cards.All(c => c.width >= 300 && InsideOf(L.CardRow, c)), label + ": one card per tower, wide enough");
+                            Check(L.Cards.Length == towers && L.Cards.All(c => c.width >= 240 && c.height <= 80 && InsideOf(L.CardRow, c)), label + ": one small card per tower");
                             Check(L.EnemyBar.height >= 400, label + ": enemy bar tall enough (" + L.EnemyBar.height + ")");
                             if (queue) Check(L.Queue.height >= 500 && L.Queue.width >= 400, label + ": ready queue panel room");
                             if (gantt) Check(L.GanttCells.height == towers * CampaignHudLayout.GanttRow && L.GanttVisibleTurns >= 64, label + ": one Gantt row per tower, 64+ turns visible");

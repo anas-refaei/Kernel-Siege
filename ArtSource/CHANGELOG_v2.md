@@ -125,11 +125,10 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
    - **Fair comparison line:** averages only cover destroyed enemies, so runs that destroy different sets are not comparable (e.g. all-SJF WT 10.95 > one-switch 9.26 looks like SJF "losing"). Show avg WT/TAT/RT over **only the enemies destroyed in BOTH runs**, with a one-line note explaining why.
 
 ### Phase 4 (HUD) - done
-- `Assets/Scripts/Campaign/MissionHud.cs` (pure C#) reads turn k of the records: enemies left (total / per type), arriving next, tower cards (target, utilization so far, completed + promotion progress, queue length, tier as the 3D tower shows it), the ready-queue panel (Running, Ready in algorithm order, Coming = New before the range, Finished here), hover info (HP left / burst, priority = crystals, state, turns waited so far = WT so far, and how many of them in a ready queue), Gantt cells, and the toasts (stage hint at t0, convoy, starving, idle CPU, migration, promotion). The HUD draws only what it returns.
-- Thresholds in the mission file: `hintConvoyMinHp`, `hintConvoyMinWaiting`, `hintStarveTurns` (same rules as the analysis hints) and the new `hintIdleTurns` (8) and `hudToastSeconds` (3.5).
+- `Assets/Scripts/Campaign/MissionHud.cs` (pure C#) reads turn k of the records: enemies left (total / per type), arriving next, tower cards (name, algorithm, promoted or not, as the 3D tower shows it), the ready-queue panel (Running, Ready in algorithm order, Coming = New before the range, Finished here), hover info (HP left / burst, priority = crystals, state, turns waited so far = WT so far, and how many of them in a ready queue), Gantt cells. The HUD draws only what it returns.
+- After testing: no toasts during a stage (the OS hints stay on the analysis screen), tower cards show only name + algorithm badge + promotion status, the top bar shows only the "Mission 1 - Stage N/2" title on the left.
 - `KernelSiegeGame.CampaignHud.cs` draws it; `CampaignHudLayout.cs` places it (tested: no overlaps at 1920x1080 and 1280x720, every tower count, Gantt open/folded, queue open/closed, hidden). Keys: H hides the panels, G folds the Gantt; Space / Right / 1-2-3 / A as before. Click a card or a tower to select it (its range shows on the road).
 - `KsGui.Icon` draws small anti-aliased icons (star, gem, enemy-type shapes) made once into textures; stars are drawn icons on every screen, crystals are gem icons.
-
 
 ## UPGRADE TIERS
 

@@ -7,7 +7,7 @@ namespace KernelSiege
     // records of the turn being played; the HUD itself decides nothing.
     //   top bar: "Mission 1 - Stage N/2", enemies left, 10 crystal icons, the clock, playback controls
     //   right: enemies left per type and the "arriving next" strip      bottom: tower cards, live Gantt
-    //   left: the selected tower's ready queue      top centre: toast hints      hover: enemy / tower info
+    //   left: the selected tower's ready queue      hover: enemy / tower info
     //   H hides the panels, G folds the Gantt.
     public partial class KernelSiegeGame
     {
@@ -15,8 +15,6 @@ namespace KernelSiege
         int hudPad, hudRangePad;            // selected tower (0 = none); pad whose range the map shows
         bool hudHidden, ganttOpen = true, ganttFollow = true;
         int ganttFirst;                     // first turn shown when the Gantt is scrolled back
-        int toastTurn = -1;
-        readonly List<KeyValuePair<MissionHud.Toast, float>> liveToasts = new List<KeyValuePair<MissionHud.Toast, float>>();
         readonly List<KeyValuePair<int, Vector3>> hudEnemies = new List<KeyValuePair<int, Vector3>>();
         CampaignHudLayout hudLayout;
         Vector2 hudPressAt; bool hudPressed;
@@ -28,7 +26,7 @@ namespace KernelSiege
                 if (hud == null || hud.Stage != stageResult)
                 {
                     hud = new MissionHud(campaignMission, stageResult);
-                    hudPad = 0; ganttFollow = true; ganttFirst = 0; toastTurn = -1; liveToasts.Clear();
+                    hudPad = 0; ganttFollow = true; ganttFirst = 0;
                 }
                 return hud;
             }
@@ -63,7 +61,6 @@ namespace KernelSiege
                 if (k.hKey.wasPressedThisFrame) hudHidden = !hudHidden;
                 if (k.gKey.wasPressedThisFrame) ganttOpen = !ganttOpen;
             }
-            UpdateToasts(h);
             if (mouse == null) return;
             // a click (not a drag) on a tower on the map selects it
             var pos = mouse.position.ReadValue();
@@ -95,23 +92,6 @@ namespace KernelSiege
             return best;
         }
 
-        // New toasts when the playback reaches their turn; a jump back (replay) starts over.
-        void UpdateToasts(MissionHud h)
-        {
-            int k = playback.TurnIndex;
-            if (k < toastTurn) { liveToasts.Clear(); toastTurn = -1; }
-            if (k > toastTurn)
-            {
-                foreach (var t in h.ToastsBetween(toastTurn, k)) liveToasts.Add(new KeyValuePair<MissionHud.Toast, float>(t, Time.unscaledTime));
-                toastTurn = k;
-            }
-            float life = ToastSeconds;
-            liveToasts.RemoveAll(t => Time.unscaledTime - t.Value > life);
-            while (liveToasts.Count > CampaignHudLayout.MaxToasts) liveToasts.RemoveAt(0);
-        }
-
-        float ToastSeconds { get { return campaignMission.Presentation != null ? campaignMission.Presentation.ToastSeconds : 3.5f; } }
-
         void SyncHudRange(bool playing)
         {
             int want = playing ? hudPad : 0;
@@ -139,7 +119,6 @@ namespace KernelSiege
                 if (L.QueueOpen) DrawQueuePanel(L, h, k);
             }
             else KsGui.Text(L.Hint, "HUD hidden  ·  press H to show it", 15, KsColors.Muted, true, TextAnchor.MiddleLeft);
-            DrawToasts(L);
 
             // Boss staging banner (Full animation), between the side panels
             if (p.Banner != null && p.BannerAlpha > 0.01f)
@@ -161,9 +140,7 @@ namespace KernelSiege
             var p = playback; var m = campaignMission;
             KsGui.Fill(new Rect(0, 0, L.W, TopBar - 2), KsColors.Panel);
             KsGui.Fill(new Rect(0, TopBar - 2, L.W, 2), KsColors.Accent);
-            var st = m.Stages[stageResult.StageIndex];
-            KsGui.Text(new Rect(L.Title.x, 12, L.Title.width, 38), "Mission 1 - Stage " + (stageResult.StageIndex + 1) + "/" + m.Stages.Count, 28, KsColors.Text, true);
-            KsGui.Text(new Rect(L.Title.x, 52, L.Title.width, 26), st.Name + "  ·  " + st.Workload, 15, KsColors.Muted);
+            KsGui.Text(new Rect(L.Title.x, L.Title.y, L.Title.width, L.Title.height), "Mission 1 - Stage " + (stageResult.StageIndex + 1) + "/" + m.Stages.Count, 30, KsColors.Text, true, TextAnchor.MiddleLeft);
 
             int left = h.EnemiesLeft(k, ended);
             KsGui.Text(new Rect(L.EnemiesLeft.x, 12, L.EnemiesLeft.width, 20), "ENEMIES LEFT", 13, KsColors.Muted, true);
@@ -219,6 +196,7 @@ namespace KernelSiege
             }
         }
 
+        // One card per tower: name, algorithm badge, promotion status. A click opens its ready queue.
         void DrawTowerCards(CampaignHudLayout L, MissionHud h, int k)
         {
             for (int i = 0; i < L.Cards.Length && i < h.Pads.Count; i++)
@@ -234,33 +212,15 @@ namespace KernelSiege
                     KsGui.Outline(r, selected ? col : KsColors.Border, selected ? 3 : 1);
                     KsGui.Fill(new Rect(r.x, r.y, 6, r.height), col);
                 }
-                float x = r.x + 16, w = r.width - 28;
-                KsGui.Text(new Rect(x, r.y + 8, w - 80, 26), c.Name, 20, col, true, TextAnchor.MiddleLeft);
+                float x = r.x + 16;
+                KsGui.Text(new Rect(x, r.y + 8, r.width - 110, 26), c.Name, 20, col, true, TextAnchor.MiddleLeft);
                 KsGui.Chip(new Rect(r.xMax - 82, r.y + 10, 70, 22), col, c.Algorithm.ToString(), 14);
-                // current target and ready-queue length
-                if (c.Target.HasValue)
-                {
-                    KsGui.Chip(new Rect(x, r.y + 40, 44, 20), KsColors.Enemy(c.Target.Value), "E" + c.Target.Value, 13);
-                    KsGui.Text(new Rect(x + 52, r.y + 36, w - 150, 28), "target  ·  " + c.TargetHp + " / " + c.TargetBurst + " HP", 15, KsColors.Text, false, TextAnchor.MiddleLeft);
-                }
-                else KsGui.Text(new Rect(x, r.y + 36, w - 100, 28), "Idle  ·  no target", 15, KsColors.Muted, false, TextAnchor.MiddleLeft);
-                KsGui.Text(new Rect(r.xMax - 112, r.y + 36, 100, 28), "queue " + c.QueueLength, 15, c.QueueLength > 0 ? KsColors.Warn : KsColors.Muted, true, TextAnchor.MiddleRight);
-                // utilization so far
-                KsGui.Text(new Rect(x, r.y + 64, 70, 22), "Busy", 14, KsColors.Muted, true, TextAnchor.MiddleLeft);
-                KsGui.Bar(new Rect(x + 90, r.y + 70, w - 150, 10), (float)c.Utilization, col);
-                KsGui.Text(new Rect(r.xMax - 62, r.y + 64, 50, 22), Mathf.RoundToInt((float)c.Utilization * 100) + "%", 15, KsColors.Text, true, TextAnchor.MiddleRight);
-                // completed, with the promotion progress
-                KsGui.Text(new Rect(x, r.y + 90, 90, 22), "Completed", 14, KsColors.Muted, true, TextAnchor.MiddleLeft);
                 if (c.Promoted)
                 {
-                    KsGui.Icon(new Rect(x + 90, r.y + 91, 20, 20), KsIcon.Star, KsGui.StarLit);
-                    KsGui.Text(new Rect(x + 116, r.y + 90, w - 116, 22), "Promoted  ·  " + c.CompletedTotal + " done", 15, KsColors.Good, true, TextAnchor.MiddleLeft);
+                    KsGui.Icon(new Rect(x, r.y + 42, 20, 20), KsIcon.Star, KsGui.StarLit);
+                    KsGui.Text(new Rect(x + 26, r.y + 40, r.width - 50, 24), "Promoted", 16, KsColors.Good, true, TextAnchor.MiddleLeft);
                 }
-                else
-                {
-                    KsGui.Bar(new Rect(x + 90, r.y + 96, w - 150, 10), c.CompletedTotal / (float)c.Threshold, KsGui.StarLit);
-                    KsGui.Text(new Rect(r.xMax - 72, r.y + 90, 60, 22), c.CompletedTotal + "/" + c.Threshold, 15, KsColors.Text, true, TextAnchor.MiddleRight);
-                }
+                else KsGui.Text(new Rect(x, r.y + 40, r.width - 30, 24), "Not promoted", 15, KsColors.Muted, false, TextAnchor.MiddleLeft);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none)) hudPad = selected ? 0 : pad;
             }
         }
@@ -393,55 +353,6 @@ namespace KernelSiege
         }
 
         static void StateBadge(Rect r, ProcessState s) { KsGui.Chip(r, KsColors.State(s), MissionHud.StateLabel(s), 13); }
-
-        void DrawToasts(CampaignHudLayout L)
-        {
-            float now = Time.unscaledTime, life = ToastSeconds;
-            var area = L.Toasts;
-            for (int i = 0; i < liveToasts.Count; i++)
-            {
-                var t = liveToasts[liveToasts.Count - 1 - i];   // newest on top
-                float age = now - t.Value;
-                float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((life - age) / 0.6f);
-                if (a <= 0.01f) continue;
-                var r = new Rect(area.x, area.y + i * (CampaignHudLayout.ToastHeight + CampaignHudLayout.ToastGap), area.width, CampaignHudLayout.ToastHeight);
-                Color kc = ToastColor(t.Key.Kind);
-                KsGui.Fill(r, new Color(0.03f, 0.05f, 0.085f, 0.9f * a));
-                KsGui.Fill(new Rect(r.x, r.y, 5, r.height), new Color(kc.r, kc.g, kc.b, a));
-                var chip = new Rect(r.x + 14, r.y + 11, 108, 24);
-                KsGui.Fill(chip, new Color(kc.r, kc.g, kc.b, 0.9f * a));
-                KsGui.Text(chip, ToastLabel(t.Key.Kind), 13, new Color(0.04f, 0.05f, 0.07f, a), true, TextAnchor.MiddleCenter);
-                float tx = chip.xMax + 12;
-                if (t.Key.Kind == MissionHud.ToastKind.Promotion) { KsGui.Icon(new Rect(tx, r.y + 12, 22, 22), KsIcon.Star, new Color(KsGui.StarLit.r, KsGui.StarLit.g, KsGui.StarLit.b, a)); tx += 28; }
-                KsGui.Text(new Rect(tx, r.y + 2, r.xMax - tx - 10, r.height - 4), t.Key.Text, 15, new Color(KsColors.Text.r, KsColors.Text.g, KsColors.Text.b, a), false, TextAnchor.MiddleLeft, true);
-            }
-        }
-
-        string ToastLabel(MissionHud.ToastKind k)
-        {
-            switch (k)
-            {
-                case MissionHud.ToastKind.Stage: return "STAGE " + (stageResult.StageIndex + 1);
-                case MissionHud.ToastKind.Convoy: return "CONVOY";
-                case MissionHud.ToastKind.Starving: return "STARVING";
-                case MissionHud.ToastKind.Idle: return "IDLE CPU";
-                case MissionHud.ToastKind.Migration: return "MIGRATION";
-                default: return "PROMOTION";
-            }
-        }
-
-        static Color ToastColor(MissionHud.ToastKind k)
-        {
-            switch (k)
-            {
-                case MissionHud.ToastKind.Stage: return new Color(0.75f, 0.85f, 1f);
-                case MissionHud.ToastKind.Convoy: return KsColors.Warn;
-                case MissionHud.ToastKind.Starving: return KsColors.Bad;
-                case MissionHud.ToastKind.Idle: return new Color(0.62f, 0.68f, 0.76f);
-                case MissionHud.ToastKind.Migration: return KsColors.Accent;
-                default: return KsColors.Good;
-            }
-        }
 
         // Hover info: an enemy (id, type, HP left / burst, priority, state, turns waited) or a tower.
         void DrawHover(CampaignHudLayout L, MissionHud h, int k)

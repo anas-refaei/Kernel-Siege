@@ -8,17 +8,6 @@ namespace KernelSiege
     // "Turn k" is the record index being played; ended = turn k has been played to its end.
     public sealed class MissionHud
     {
-        public enum ToastKind { Stage, Convoy, Starving, Idle, Migration, Promotion }
-
-        public sealed class Toast
-        {
-            public int Turn;              // record index the toast belongs to (shown when playback reaches it)
-            public ToastKind Kind;
-            public int Pad, EnemyId, FromPad;
-            public string Text;
-            public override string ToString() { return "t" + Turn + " " + Kind + ": " + Text; }
-        }
-
         public sealed class TowerCard
         {
             public int Pad;
@@ -56,12 +45,9 @@ namespace KernelSiege
 
         public readonly MissionDefinition Mission;
         public readonly StageResult Stage;
-        public readonly int IdleTurns, StarveTurns, ConvoyMinHp, ConvoyMinWaiting;
-        public IReadOnlyList<Toast> Toasts { get { return toasts; } }
         public IReadOnlyList<int> Pads { get { return pads; } }
         public int TurnCount { get { return Stage.Turns.Count; } }
 
-        readonly List<Toast> toasts = new List<Toast>();
         readonly List<int> pads;
         readonly Dictionary<int, EnemyMetrics> metrics;
         readonly List<Dictionary<int, EnemyTurn>> enemyAt = new List<Dictionary<int, EnemyTurn>>();
@@ -74,11 +60,6 @@ namespace KernelSiege
         public MissionHud(MissionDefinition m, StageResult s)
         {
             Mission = m; Stage = s;
-            var look = m.Presentation;
-            IdleTurns = look != null ? look.IdleTurns : 8;
-            StarveTurns = look != null ? look.StarveTurns : 5;
-            ConvoyMinHp = look != null ? look.ConvoyMinHp : 4;
-            ConvoyMinWaiting = look != null ? look.ConvoyMinWaiting : 2;
             pads = s.Placements.Select(p => p.Pad).OrderBy(p => p).ToList();
             metrics = s.Enemies.ToDictionary(e => e.Id);
             foreach (var turn in s.Turns)
@@ -107,7 +88,6 @@ namespace KernelSiege
             for (int t = 0; t < n; t++)
                 foreach (var ev in s.Turns[t].Events)
                     if ((ev.Kind == MissionEventKind.Destroyed || ev.Kind == MissionEventKind.Missed) && !finishedAt.ContainsKey(ev.EnemyId)) finishedAt[ev.EnemyId] = t;
-            BuildToasts();
         }
 
         TowerTurn Tower(int pad, int k) { TowerTurn t; return k >= 0 && k < towerAt.Count && towerAt[k].TryGetValue(pad, out t) ? t : null; }
@@ -224,70 +204,6 @@ namespace KernelSiege
         {
             var tt = Tower(pad, t);
             return tt == null ? -1 : tt.Target ?? 0;
-        }
-
-        // Toasts with turn in (after, upTo].
-        public IEnumerable<Toast> ToastsBetween(int after, int upTo) { return toasts.Where(x => x.Turn > after && x.Turn <= upTo); }
-
-        // ------------------------------------------------------------------ toasts (thresholds from the mission file)
-        void BuildToasts()
-        {
-            var s = Stage; var m = Mission;
-            var convoySeen = new HashSet<long>();
-            var starveRun = new Dictionary<int, int>();
-            var starved = new HashSet<int>();
-            var idleRun = pads.ToDictionary(p => p, p => 0);
-            // the stage's own hint from the mission file (e.g. Stage 2 "heavy processes incoming") opens the stage
-            var hint = s.StageIndex < m.Stages.Count ? m.Stages[s.StageIndex].Hint : "";
-            if (!string.IsNullOrWhiteSpace(hint) && s.Turns.Count > 0) Add(0, ToastKind.Stage, 0, 0, 0, hint);
-            for (int k = 0; k < s.Turns.Count; k++)
-            {
-                var turn = s.Turns[k];
-                // convoy: a long job runs while several short ones (HP <= half) wait in the same queue (same rule as the analysis)
-                foreach (var tt in turn.Towers)
-                {
-                    if (!tt.Target.HasValue) continue;
-                    int burst = metrics[tt.Target.Value].Burst;
-                    if (burst < ConvoyMinHp) continue;
-                    int shortWaiting = tt.ReadyQueue.Count(id => metrics[id].Burst * 2 <= burst);
-                    long key = tt.Pad * 100000L + tt.Target.Value;
-                    if (shortWaiting >= ConvoyMinWaiting && convoySeen.Add(key))
-                        Add(k, ToastKind.Convoy, tt.Pad, tt.Target.Value, 0, MissionAnalysis.TowerName(m, tt.Pad, tt.Algorithm) + " is busy with E" + tt.Target.Value +
-                            " (" + metrics[tt.Target.Value].Type + ", " + burst + " HP) while " + shortWaiting + " short processes wait");
-                }
-                // starving: waiting in a ready queue this many turns in a row without being served
-                var waitingNow = new Dictionary<int, int>();
-                foreach (var tt in turn.Towers) foreach (int id in tt.ReadyQueue) if (!waitingNow.ContainsKey(id)) waitingNow[id] = tt.Pad;
-                var served = new HashSet<int>(turn.Towers.Where(t => t.Target.HasValue).Select(t => t.Target.Value));
-                foreach (int id in starveRun.Keys.ToList()) if (!waitingNow.ContainsKey(id) || served.Contains(id)) starveRun.Remove(id);
-                foreach (var kv in waitingNow)
-                {
-                    if (served.Contains(kv.Key)) continue;
-                    int r; starveRun[kv.Key] = r = (starveRun.TryGetValue(kv.Key, out r) ? r : 0) + 1;
-                    if (r == StarveTurns && starved.Add(kv.Key))
-                        Add(k, ToastKind.Starving, kv.Value, kv.Key, 0, "E" + kv.Key + " (" + metrics[kv.Key].Type + ") has waited " + r + " turns in a row in a ready queue");
-                }
-                // idle CPU: a tower with no target this many turns in a row (once per idle stretch)
-                foreach (var tt in turn.Towers)
-                {
-                    int r = idleRun[tt.Pad] = tt.Target.HasValue ? 0 : idleRun[tt.Pad] + 1;
-                    if (r == IdleTurns)
-                        Add(k, ToastKind.Idle, tt.Pad, 0, 0, MissionAnalysis.TowerName(m, tt.Pad, tt.Algorithm) + " has been idle for " + r + " turns");
-                }
-                // migration: hit by a different tower than its previous hit
-                foreach (var ev in turn.Events.Where(e => e.Kind == MissionEventKind.Migrated))
-                    Add(k, ToastKind.Migration, ev.Pad, ev.EnemyId, ev.FromPad, "E" + ev.EnemyId + " moved from " + TowerName(ev.FromPad) + " to " + TowerName(ev.Pad));
-                // promotion: the tower's tier rises this turn (as the 3D tower shows it)
-                if (k > 0)
-                    foreach (int pad in pads)
-                        if (Tier(pad, k) > Tier(pad, k - 1))
-                            Add(k, ToastKind.Promotion, pad, 0, 0, TowerName(pad) + " completed " + m.PromotionThreshold + " processes and is promoted");
-            }
-        }
-
-        void Add(int turn, ToastKind kind, int pad, int enemy, int from, string text)
-        {
-            toasts.Add(new Toast { Turn = turn, Kind = kind, Pad = pad, EnemyId = enemy, FromPad = from, Text = text });
         }
 
         // ------------------------------------------------------------------ labels

@@ -108,8 +108,6 @@
     "hintConvoyMinHp": 4,
     "hintConvoyMinWaiting": 2,
     "hintStarveTurns": 5,
-    "hintIdleUtilization": 0.3,
-    "hintIdleTurns": 8,
-    "hudToastSeconds": 3.5
+    "hintIdleUtilization": 0.3
   }
 }

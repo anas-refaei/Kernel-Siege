@@ -4,16 +4,14 @@ namespace KernelSiege
 {
     // Where every stage HUD panel goes on the virtual canvas (height 1080, width follows the screen aspect).
     // Pure rectangle math, so the self tests can check that nothing overlaps at 1920x1080 and 1280x720.
-    //   top bar (title, enemies left, crystals, clock, playback controls) | toasts top centre
+    //   top bar (title, enemies left, crystals, clock, playback controls)
     //   ready queue (left, when a tower is selected) | enemy bar (right)
-    //   tower cards (bottom) above the collapsible Gantt chart (bottom edge)
+    //   tower cards (bottom: name, algorithm, promotion) above the collapsible Gantt chart (bottom edge)
     public sealed class CampaignHudLayout
     {
         public const float TopBar = 94, Margin = 12, Gap = 10;
-        public const float SideWidth = 262, QueueWidth = 420, CardHeight = 122, CardMaxWidth = 380;
+        public const float SideWidth = 262, QueueWidth = 420, CardHeight = 72, CardMaxWidth = 300;
         public const float GanttHeader = 34, GanttRow = 24, GanttAxis = 20, GanttLabel = 176, CellWidth = 26;
-        public const float ToastHeight = 46, ToastGap = 6, ToastMaxWidth = 680;
-        public const int MaxToasts = 3;
 
         public float W, H;
         public bool Hidden, GanttOpen, QueueOpen;
@@ -21,7 +19,7 @@ namespace KernelSiege
         public Rect Bar, Title, EnemiesLeft, Crystals, Clock, Play, Step, Anim, Menu;
         public Rect[] Speeds = new Rect[3];
         // panels (zero-size when not shown)
-        public Rect EnemyBar, Queue, CardRow, Gantt, Toasts, Hint;
+        public Rect EnemyBar, Queue, CardRow, Gantt, Hint;
         public Rect[] Cards = new Rect[0];
         public Rect GanttCells;            // the block area of the Gantt (rows only)
         public int GanttVisibleTurns;
@@ -47,7 +45,6 @@ namespace KernelSiege
             if (hidden)
             {
                 L.Hint = new Rect(Margin, H - 36, 420, 26);
-                L.Toasts = ToastRect(L, top, Margin, Margin);
                 return L;
             }
             // bottom: Gantt at the edge, cards above it
@@ -68,16 +65,7 @@ namespace KernelSiege
             float sideBottom = cy - Gap;
             L.EnemyBar = new Rect(W - Margin - SideWidth, top, SideWidth, Mathf.Min(520, sideBottom - top));
             if (L.QueueOpen) L.Queue = new Rect(Margin, top, QueueWidth, sideBottom - top);
-            L.Toasts = ToastRect(L, top, L.QueueOpen ? L.Queue.xMax + Gap : Margin, SideWidth + Margin + Gap);
             return L;
-        }
-
-        static Rect ToastRect(CampaignHudLayout L, float top, float left, float right)
-        {
-            // centred; never under the side panels
-            float room = Mathf.Min(L.W - 2 * Mathf.Max(left, right), ToastMaxWidth);
-            float w = Mathf.Max(200, room);
-            return new Rect((L.W - w) / 2, top, w, MaxToasts * (ToastHeight + ToastGap) - ToastGap);
         }
 
         // How far the bottom HUD reaches up from the bottom edge (the map is framed above it).

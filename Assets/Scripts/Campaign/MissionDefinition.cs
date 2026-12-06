@@ -70,8 +70,6 @@ namespace KernelSiege
         public float SecondsPerTurn, MinZoom;
         public int ConvoyMinHp = 4, ConvoyMinWaiting = 2, StarveTurns = 5;
         public float IdleUtilization = 0.3f;
-        public int IdleTurns = 8;
-        public float ToastSeconds = 3.5f;
         public float TowerLightStart { get { return Math.Max(CloudsOpenSeconds, CameraSeconds); } }
         public float TitleStart { get { return TowerLightStart + TowerLightSeconds; } }
         public float IntroEnd { get { return TitleStart + TitleFadeSeconds + TitleHoldSeconds; } }
@@ -278,8 +276,6 @@ namespace KernelSiege
                 range("hintConvoyMinWaiting", pr.hintConvoyMinWaiting, 1, 20);
                 range("hintStarveTurns", pr.hintStarveTurns, 2, 100);
                 range("hintIdleUtilization", pr.hintIdleUtilization, 0, 1);
-                range("hintIdleTurns", pr.hintIdleTurns, 2, 100);
-                range("hudToastSeconds", pr.hudToastSeconds, 0.5f, 20);
                 if (pr.deployCameraRotation == null || pr.deployCameraRotation.Length != 3) errors.Add("presentation.deployCameraRotation must be [pitch, yaw, roll]");
                 else range("deployCameraRotation pitch", pr.deployCameraRotation[0], 20, 90);
                 look = new MissionPresentation
@@ -287,7 +283,6 @@ namespace KernelSiege
                     CloudsOpenSeconds = pr.introCloudsOpenSeconds, CameraSeconds = pr.introCameraSeconds, StartZoom = pr.introStartZoom, StartYaw = pr.introStartYaw,
                     SecondsPerTurn = pr.playbackSecondsPerTurn, MinZoom = pr.playbackMinZoom,
                     ConvoyMinHp = pr.hintConvoyMinHp, ConvoyMinWaiting = pr.hintConvoyMinWaiting, StarveTurns = pr.hintStarveTurns, IdleUtilization = pr.hintIdleUtilization,
-                    IdleTurns = pr.hintIdleTurns, ToastSeconds = pr.hudToastSeconds,
                     CloudCount = pr.introCloudCount, TowerLightSeconds = pr.introTowerLightSeconds, TitleFadeSeconds = pr.introTitleFadeSeconds, TitleHoldSeconds = pr.introTitleHoldSeconds,
                     DeployPitch = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[0] : 0,
                     DeployYaw = pr.deployCameraRotation != null && pr.deployCameraRotation.Length == 3 ? pr.deployCameraRotation[1] : 0,
