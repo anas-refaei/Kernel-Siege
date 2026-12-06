@@ -22,6 +22,16 @@ namespace KernelSiege
         public TextAsset CampaignUiJson;          // GameData/UI/campaign_ui.json (the campaign screens' look and texts)
         public Font LogoFont, BodyFont, BodyBoldFont;   // Orbitron (logo, titles), Rajdhani SemiBold / Bold (menu text)
         public Shader UnlitShader;                // URP Unlit: referenced here so player builds include it (map sky/fog, campaign fx use Shader.Find)
+        // Mission select: every model in Assets/Art/Models/Tiers/** (Carousel, tier-2 enemies), the mission thumbnails
+        // (Assets/Art/Textures/Campaign), the mission list and the key-art scene file.
+        public GameObject[] TierModels = new GameObject[0];
+        public Texture2D[] CampaignTextures = new Texture2D[0];
+        public TextAsset CampaignMissionsJson;    // GameData/Missions/campaign_missions.json
+        public TextAsset MissionSelectSceneJson;  // GameData/UI/mission_select_scene.json
+        // URP Unlit transparent templates (alpha, additive) for the key-art scene's glass cards, beams and bolts:
+        // a material made only at run time has its transparent shader variant stripped from player builds.
+        public Material KeyArtAlpha, KeyArtAdditive;
+        public const string KeyArtAlphaPath = "Assets/Art/Materials/KeyArt/KA_Unlit_Alpha.mat", KeyArtAdditivePath = "Assets/Art/Materials/KeyArt/KA_Unlit_Additive.mat";
 
         public const string ResourceName = "KernelSiegeArt";
 
@@ -74,12 +84,31 @@ namespace KernelSiege
             return null;
         }
 
+        // Any model by file name: map models, tier models, then the named towers and enemies (e.g. "Tower_Sentinel").
+        public GameObject AnyModel(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            var m = MapModel(name);
+            if (m != null) return m;
+            if (TierModels != null) foreach (var t in TierModels) if (t != null && t.name == name) return t;
+            foreach (var g in new[] { Sentinel, Sniper, Finisher, Guardian, Scout, Swarm, Carrier, Tank, Boss, SentinelT2, SniperT2, FinisherT2, GuardianT2, DataVault, SpawnPortal, TowerSlot, Crystal, Bolt })
+                if (g != null && g.name == name) return g;
+            return null;
+        }
+
+        public Texture2D CampaignTexture(string name)
+        {
+            if (CampaignTextures == null || string.IsNullOrEmpty(name)) return null;
+            foreach (var t in CampaignTextures) if (t != null && t.name == name) return t;
+            return null;
+        }
+
         public static KernelSiegeArt Load()
         {
             var art = Resources.Load<KernelSiegeArt>(ResourceName);
 #if UNITY_EDITOR
             // missing or older than the campaign fields: fill a fresh copy from the Assets folder
-            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.CampaignAnimationJson == null || art.MenuJson == null || art.LogoFont == null || art.CampaignUiJson == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
+            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.CampaignAnimationJson == null || art.MenuJson == null || art.LogoFont == null || art.CampaignUiJson == null || art.MissionSelectSceneJson == null || art.CampaignMissionsJson == null || art.TierModels == null || art.TierModels.Length == 0 || art.KeyArtAlpha == null || art.KeyArtAdditive == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
 #endif
             return art;
         }
@@ -105,6 +134,26 @@ namespace KernelSiege
             }
             map.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             art.MapModels = map.ToArray();
+            var tiers = new System.Collections.Generic.List<GameObject>();
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Model", new[] { "Assets/Art/Models/Tiers" }))
+            {
+                var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (go != null) tiers.Add(go);
+            }
+            tiers.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            art.TierModels = tiers.ToArray();
+            var tex = new System.Collections.Generic.List<Texture2D>();
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art/Textures/Campaign" }))
+            {
+                var t = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (t != null) tex.Add(t);
+            }
+            tex.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            art.CampaignTextures = tex.ToArray();
+            art.CampaignMissionsJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/campaign_missions.json");
+            art.MissionSelectSceneJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/UI/mission_select_scene.json");
+            art.KeyArtAlpha = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(KeyArtAlphaPath);
+            art.KeyArtAdditive = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(KeyArtAdditivePath);
             art.SkyTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Map/Sky_DataNight.png");
             art.FogTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Map/Fog_Vignette_Playback.png");
             art.Mission1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/mission1_power_on.json");

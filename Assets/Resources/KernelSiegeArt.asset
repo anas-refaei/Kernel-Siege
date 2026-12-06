@@ -77,3 +77,25 @@ MonoBehaviour:
   BodyFont: {fileID: 12800000, guid: 995b23401dd53374d83e2ca7ce9b8d03, type: 3}
   BodyBoldFont: {fileID: 12800000, guid: 59d1bdd608502c34e8963d3cd2a3d3f9, type: 3}
   UnlitShader: {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
+  TierModels:
+  - {fileID: 919132149155446097, guid: 02a09e512c2f53547a3d31ea09e0bf63, type: 3}
+  - {fileID: 919132149155446097, guid: fab716f9f016dc34dbca00f64eb2b09c, type: 3}
+  - {fileID: 919132149155446097, guid: 43f19bd46658ac74c9d3fb108a6bc8a3, type: 3}
+  - {fileID: 919132149155446097, guid: bc38080b61caa9a499d35aedc4e7b29c, type: 3}
+  - {fileID: 919132149155446097, guid: f9171001a23f20b41a86042decd15c65, type: 3}
+  - {fileID: 919132149155446097, guid: b191379bb97e54b48be2522d842f44e7, type: 3}
+  - {fileID: 919132149155446097, guid: a98bb99b629e76d4bba11a7645d7e589, type: 3}
+  - {fileID: 919132149155446097, guid: 0adc4170a2802b54ab1579df9a846420, type: 3}
+  - {fileID: 919132149155446097, guid: d3471c2cb29fe5049ad214c924e311a2, type: 3}
+  - {fileID: 919132149155446097, guid: a5220c411380bba4eace282f0b357069, type: 3}
+  - {fileID: 919132149155446097, guid: f610e560e6746e54a9c0348d0970aa9e, type: 3}
+  - {fileID: 919132149155446097, guid: 5bbdf4d169f1dcc478d7fdec6563d10e, type: 3}
+  - {fileID: 919132149155446097, guid: d27b22d2d963dfa4dbb5e2bec5972e1b, type: 3}
+  - {fileID: 919132149155446097, guid: 9bbf0770fb64d0546bbacafbb47c4ce3, type: 3}
+  - {fileID: 919132149155446097, guid: 9666c3b1c634215428e93ddd204b28c1, type: 3}
+  CampaignTextures:
+  - {fileID: 2800000, guid: 53d936f95829782419a21cb849ee6f19, type: 3}
+  CampaignMissionsJson: {fileID: 4900000, guid: d5fe4176b4f15014495df06aac1e8bcf, type: 3}
+  MissionSelectSceneJson: {fileID: 4900000, guid: 7461a150aab56024c8aa7c33cb0062f6, type: 3}
+  KeyArtAlpha: {fileID: 2100000, guid: aa720b69a9e218746ae86c0484e99b17, type: 2}
+  KeyArtAdditive: {fileID: 2100000, guid: d17593b09122cbd4d990227f33a76e2e, type: 2}

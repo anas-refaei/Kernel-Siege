@@ -15,7 +15,11 @@
   "header": "#4ADFFF30",
   "backdropDim": "#040812FF",
   "crystal": "#B57CFF",
-  "locked": "#5A6478FF"
+  "locked": "#5A6478FF",
+  "cardGlass": "#05040EB8",
+  "hintGlass": "#030209C0",
+  "silhouette": "#1A1030FF",
+  "comingSoon": "#B57CFF"
  },
  "sizes": {
   "minText": 21,
@@ -44,6 +48,26 @@
   "iconSpinDegreesPerSecond": 0,
   "cloudClearFraction": 0.8,
   "pausedPulse": 3.0
+ },
+ "select": {
+  "side": 56,
+  "titleTop": 34,
+  "top": 170,
+  "cardWidth": 680,
+  "cardHeight": 200,
+  "cardGap": 22,
+  "thumbWidth": 240,
+  "detailsWidth": 524,
+  "detailsBottom": 180,
+  "rowGap": 16,
+  "backWidth": 260,
+  "backHeight": 70,
+  "playWidth": 380,
+  "playHeight": 86,
+  "bottom": 34,
+  "hintHeight": 50,
+  "starSize": 26,
+  "selectedBorder": 3
  },
  "texts": [
   {
@@ -805,6 +829,110 @@
   {
    "key": "whatif.fair",
    "text": "Fair WT / TAT / RT ({0} in both)"
+  },
+  {
+   "key": "select.campaign",
+   "text": "DEFENSE CAMPAIGN"
+  },
+  {
+   "key": "select.title",
+   "text": "SELECT MISSION"
+  },
+  {
+   "key": "select.mission",
+   "text": "MISSION {0}"
+  },
+  {
+   "key": "select.locked",
+   "text": "LOCKED"
+  },
+  {
+   "key": "select.comingSoon",
+   "text": "COMING SOON"
+  },
+  {
+   "key": "select.comingSoonLine",
+   "text": "Coming soon"
+  },
+  {
+   "key": "select.unlockAfter",
+   "text": "Win Mission {0} to unlock"
+  },
+  {
+   "key": "select.best",
+   "text": "BEST"
+  },
+  {
+   "key": "select.noResult",
+   "text": "Not played yet"
+  },
+  {
+   "key": "select.noVictory",
+   "text": "Played, no victory yet"
+  },
+  {
+   "key": "select.bestLine",
+   "text": "{0} of 3 stars, {1} crystals lost"
+  },
+  {
+   "key": "select.story",
+   "text": "STORY"
+  },
+  {
+   "key": "select.topic",
+   "text": "OS TOPIC"
+  },
+  {
+   "key": "select.stages",
+   "text": "STAGES"
+  },
+  {
+   "key": "select.enemies",
+   "text": "ENEMIES"
+  },
+  {
+   "key": "select.towers",
+   "text": "TOWERS"
+  },
+  {
+   "key": "select.bestTitle",
+   "text": "BEST RESULT"
+  },
+  {
+   "key": "select.status",
+   "text": "STATUS"
+  },
+  {
+   "key": "select.stagesLine",
+   "text": "{0}: {1}"
+  },
+  {
+   "key": "select.towerItem",
+   "text": "{0} ({1})"
+  },
+  {
+   "key": "select.play",
+   "text": "PLAY MISSION"
+  },
+  {
+   "key": "select.back",
+   "text": "BACK"
+  },
+  {
+   "key": "select.keys",
+   "text": "Arrows  select     Enter  play     Esc  back"
+  },
+  {
+   "key": "select.notPlayable",
+   "text": "This mission is not playable yet"
+  },
+  {
+   "key": "select.statusLocked",
+   "text": "Locked: win Mission {0} to unlock it"
+  },
+  {
+   "key": "select.statusSoon",
+   "text": "Unlocked, coming soon"
   }
  ]
 }

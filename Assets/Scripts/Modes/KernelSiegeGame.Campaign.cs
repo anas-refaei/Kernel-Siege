@@ -9,7 +9,7 @@ namespace KernelSiege
     // Phase 3A: Stage 1 playback (angled camera, controls, simple HUD). Analysis, the one change, Stage 2 and results: 3B.
     public partial class KernelSiegeGame
     {
-        enum CampaignPhase { Intro, Briefing, Deploy, Playing, Analysis, Change, Results }
+        enum CampaignPhase { Select, FlyDown, Intro, Briefing, Deploy, Playing, Analysis, Change, Results }
 
         CampaignMapView campaignMap;
         MissionDefinition campaignMission;
@@ -42,6 +42,7 @@ namespace KernelSiege
                 campaignAnimation = art.CampaignAnimationJson != null ? CampaignAnimation.FromJson(art.CampaignAnimationJson.text) : CampaignAnimation.FromAssetsFile();
                 animationFull = MenuSettings.AnimationFull(campaignAnimation.FullByDefault);   // Settings > Default animation (unset = data file)
                 LoadCampaignTheme(art);
+                LoadMissionSelect(art);
                 if (campaignMission.Presentation == null)
                     throw new MissionDataException("mission1_power_on.json", new List<string> { "presentation: the intro and deployment camera block is missing" });
             }
@@ -56,7 +57,7 @@ namespace KernelSiege
                 campaignMap.Init();
             }
             view = View.CampaignMap;
-            if (campaignError == null) { campaignMap.Build(campaignLevel, campaignMission); StartIntro(); }
+            if (campaignError == null) { campaignMap.Build(campaignLevel, campaignMission); OpenMissionSelect(); }
             else campaignMap.SetVisible(false);
             EndGuiPass();
         }
@@ -65,6 +66,7 @@ namespace KernelSiege
         {
             StopDefeat();
             ReleaseBlur();
+            HideMissionSelect();
             if (playback != null) playback.Stop();
             if (campaignMap != null)
             {
@@ -82,6 +84,7 @@ namespace KernelSiege
         Rect CampaignFocus(float w, float h)
         {
             if (campaignPhase == CampaignPhase.Playing && campaignError == null && stageResult != null) return PlayingFocus(w, h);
+            if (campaignPhase == CampaignPhase.Select || campaignPhase == CampaignPhase.FlyDown) return new Rect(0, 0, 1, 1);
             float bottom = campaignPhase == CampaignPhase.Change ? 308 / h : (CardBar + 8) / h;
             return Rect.MinMaxRect(0.02f, bottom, 0.98f, 1 - (TopBar + 16) / h);
         }
@@ -93,6 +96,7 @@ namespace KernelSiege
         {
             var k = UnityEngine.InputSystem.Keyboard.current;
             var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (campaignError == null && MissionSelectKeys(k, mouse)) return;
             if (campaignError == null && campaignPhase == CampaignPhase.Intro)
             {
                 bool skip = Time.unscaledTime - introStart > 0.15f &&
@@ -219,6 +223,8 @@ namespace KernelSiege
             if (campaignError != null) { DrawPlainErrorBar(); DrawCampaignError(); return; }
             switch (campaignPhase)
             {
+                case CampaignPhase.Select: DrawMissionSelect(); break;
+                case CampaignPhase.FlyDown: DrawSkipHint(); break;
                 case CampaignPhase.Intro: DrawIntro(); break;
                 case CampaignPhase.Briefing: DrawBriefing(); break;
                 case CampaignPhase.Deploy:

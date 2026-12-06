@@ -5,7 +5,8 @@ using System.Linq;
 using UnityEngine;
 namespace KernelSiege
 {
-    // Screenshots for checking the campaign screens in a player build (-ksCampaignShots <folder>): the cloud intro
+    // Screenshots for checking the campaign screens in a player build (-ksCampaignShots <folder>): mission select
+    // (clouds, cards, a seeded best, the fly-down), the map's cloud intro
     // at several moments, briefing, deployment, the HUD, stage complete, analysis, change, the four results tabs and
     // the defeat panel. Not used in normal play.
     public partial class KernelSiegeGame
@@ -17,9 +18,36 @@ namespace KernelSiege
             Directory.CreateDirectory(folder);
             string size = Screen.width + "x" + Screen.height;
             Func<string, IEnumerator> shot = name => Capture(Path.Combine(folder, size + "_" + name + ".png"));
+            // a temp progress file: empty first, then a seeded win (the real save is never touched)
+            campaignProgressPath = Path.Combine(folder, "progress_shots.json");
+            if (File.Exists(campaignProgressPath)) File.Delete(campaignProgressPath);
             yield return new WaitForSecondsRealtime(1.5f);
             Launch("campaign");
             if (campaignError != null) { yield return shot("0_error"); Application.Quit(); yield break; }
+
+            // mission select: the clouds part over the key-art scene, the cards, a seeded best, the fly-down
+            float selIntro = selectSceneData.File.intro.seconds;
+            foreach (float f in new[] { 0.1f, 0.5f, 0.85f })
+            {
+                float at = selectStart + selIntro * f;
+                while (Time.unscaledTime < at) yield return null;
+                yield return shot("0a_select_clouds_" + Mathf.RoundToInt(f * 100));
+            }
+            yield return new WaitForSecondsRealtime(selIntro * 0.15f + campaignTheme.Timings.panelFade + 0.8f); yield return shot("0b_select");
+            campaignProgress.Record(campaignMission.Id, true, 2, 3);
+            selectIndex = 1; yield return new WaitForSecondsRealtime(0.5f); yield return shot("0c_select_won_mission2");
+            selectIndex = 2; yield return new WaitForSecondsRealtime(0.5f); yield return shot("0d_select_mission3");
+            selectIndex = 0; yield return new WaitForSecondsRealtime(0.3f);
+            PlaySelectedMission();
+            float flySeconds = selectSceneData.File.flyDown.seconds;
+            foreach (float f in new[] { 0.35f, 0.7f })
+            {
+                float at = flyStart + flySeconds * f;
+                while (Time.unscaledTime < at) yield return null;
+                yield return shot("0e_fly_" + Mathf.RoundToInt(f * 100));
+            }
+            float wait = Time.realtimeSinceStartup + 10;
+            while (campaignPhase != CampaignPhase.Intro && Time.realtimeSinceStartup < wait) yield return null;
             float open = campaignMission.Presentation.CloudsOpenSeconds;
             foreach (float f in new[] { 0.05f, 0.35f, 0.6f, campaignTheme.Timings.cloudClearFraction })
             {

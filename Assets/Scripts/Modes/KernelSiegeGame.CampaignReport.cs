@@ -45,7 +45,7 @@ namespace KernelSiege
             playback.Begin(campaignMap, campaignMission, stageResult, missionResult.Stages[0].CrystalsLeft, campaignAnimation, animationFull);
         }
 
-        void ShowResults() { campaignPhase = CampaignPhase.Results; resultsTab = 0; whatIfPad = -1; whatIfResult = null; reportScroll = Vector2.zero; InvalidateBlur(); }
+        void ShowResults() { campaignPhase = CampaignPhase.Results; resultsTab = 0; whatIfPad = -1; whatIfResult = null; reportScroll = Vector2.zero; InvalidateBlur(); RecordMissionResult(); }
 
         void RetryMission()
         {

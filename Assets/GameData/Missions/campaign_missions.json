@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "saveFile": "campaign_progress.json",
+  "missions": [
+    {
+      "id": "mission1_power_on",
+      "number": 1,
+      "name": "Power On",
+      "tagline": "Keep the Crystal Tower safe",
+      "playable": true,
+      "thumbnail": "live",
+      "silhouette": false,
+      "story": "The kernel wakes up. Hold the Crystal Tower while the first processes arrive.",
+      "topic": "CPU scheduling: FCFS and SJF, non-preemptive",
+      "unlockAfter": ""
+    },
+    {
+      "id": "mission2_kernel_core",
+      "number": 2,
+      "name": "Kernel Core",
+      "tagline": "Two roads meet at the core",
+      "playable": false,
+      "thumbnail": "Thumb_Mission2",
+      "silhouette": false,
+      "story": "Deeper in the kernel, two roads meet at the scheduler core.",
+      "topic": "Coming soon",
+      "unlockAfter": "mission1_power_on"
+    },
+    {
+      "id": "mission3_classified",
+      "number": 3,
+      "name": "Classified",
+      "tagline": "Mission 3 - classified",
+      "playable": false,
+      "thumbnail": "Thumb_Mission2",
+      "silhouette": true,
+      "story": "Mission 3 - classified.",
+      "topic": "Classified",
+      "unlockAfter": "mission2_kernel_core"
+    }
+  ]
+}

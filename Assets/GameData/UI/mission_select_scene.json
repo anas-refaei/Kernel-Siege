@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "notes": "Mission select key-art scene. Unity coordinates (x right, y up, z forward). The battle strip runs along u from origin in direction (x, z); v is to its right. Angles are degrees. Colours are #RRGGBB(AA); intensity multiplies a colour (HDR glow). Built only from our models in Assets/Art/Models.",
+  "seed": 7,
+  "layer": 28,
+  "camera": {
+    "position": [-7.0, 6.2, 0.0],
+    "pitch": 12,
+    "yaw": 23,
+    "fov": 37.3,
+    "far": 700,
+    "background": "#07040F",
+    "driftAmplitude": [0.45, 0.18, 0.35],
+    "driftYawDegrees": 0.8,
+    "driftSeconds": 26
+  },
+  "post": { "bloomIntensity": 0.9, "bloomThreshold": 0.9, "bloomScatter": 0.65, "vignette": 0.3 },
+  "ambient": { "sky": "#2C2952", "equator": "#16142E", "ground": "#06050C" },
+  "lights": [
+    { "color": "#E7F2FF", "intensity": 1.3, "direction": [-0.55, -0.62, 0.55] },
+    { "color": "#C4DBFF", "intensity": 0.85, "direction": [0.15, -0.5, -0.85] },
+    { "color": "#DBB3FF", "intensity": 0.4, "direction": [0.8, -0.5, 0.2] }
+  ],
+  "fog": { "color": "#29173D", "density": 0.011, "maxDistance": 170, "lift": 1.5 },
+  "sky": { "tint": "#3A2F5E", "distance": 650 },
+  "glowBoost": 2.5,
+  "strip": { "origin": [-0.5, 6.0], "direction": [12.0, 40.0] },
+  "island": { "fromU": -6, "toU": 46, "v": [-2, 0, 2, 4], "edgeV": 5.1, "endU": 45.05, "tile": 2 },
+  "ledge": { "fromU": -8, "toU": 14, "v": [-3.6, -5.6, -7.6, -9.6], "height": 1.0, "roadEdgeV": -2.55, "backEdgeV": -10.65, "endU": 14.05 },
+  "road": { "fromU": -6, "toU": 46, "tileY": 0.04 },
+  "groundModels": ["GroundTile_A", "GroundTile_B", "GroundTile_C"],
+  "edgeModel": "IslandEdge_Straight",
+  "roadModel": "PathTile_Straight",
+  "towers": [
+    { "model": "Tower_Sentinel_T2", "rock": "Platform_Mesa", "u": 1.2, "v": -4.4, "target": 0, "shot": "bolts", "color": "#33E0FF" },
+    { "model": "Tower_Sniper_T2", "rock": "Platform_Pillar", "u": 3.4, "v": -4.9, "target": 0, "shot": "beam", "color": "#FFB347" },
+    { "model": "Tower_Carousel_T1", "rock": "Platform_Cluster", "u": 6.6, "v": -8.2, "target": 5, "shot": "bolts", "color": "#C38BFF" },
+    { "model": "Tower_Sentinel", "rock": "Platform_Mesa", "u": -1.0, "v": -7.4, "target": 11, "shot": "bolts", "color": "#33E0FF" },
+    { "model": "Tower_Carousel_T2", "rock": "Platform_Cluster", "u": 11.0, "v": -8.0, "target": 12, "shot": "bolts", "color": "#C38BFF" }
+  ],
+  "enemies": [
+    { "model": "Enemy_Boss_Spider", "u": 9.0, "v": -0.8, "height": 0, "scale": 2.9, "aimHeight": 0.9 },
+    { "model": "Enemy_Tank_Anim", "u": 14.8, "v": 1.4, "height": 0, "scale": 2.1, "aimHeight": 0.35 },
+    { "model": "Enemy_Tank_T2", "u": 18.5, "v": -1.0, "height": 0, "scale": 2.1, "aimHeight": 0.35 },
+    { "model": "Enemy_Carrier", "u": 16.8, "v": 3.0, "height": 0, "scale": 2.0, "aimHeight": 0.35 },
+    { "model": "Enemy_Carrier_T2", "u": 21.5, "v": 1.6, "height": 0, "scale": 2.0, "aimHeight": 0.35 },
+    { "model": "Enemy_Scout", "u": 13.2, "v": 3.2, "height": 0, "scale": 1.9, "aimHeight": 0.35 },
+    { "model": "Enemy_Scout_T2", "u": 20.0, "v": -2.4, "height": 0, "scale": 1.9, "aimHeight": 0.35 },
+    { "model": "Enemy_Scout", "u": 25.0, "v": -0.6, "height": 0, "scale": 1.9, "aimHeight": 0.35 },
+    { "model": "Enemy_Tank", "u": 27.5, "v": 1.8, "height": 0, "scale": 2.1, "aimHeight": 0.35 },
+    { "model": "Enemy_Carrier", "u": 31.0, "v": -0.4, "height": 0, "scale": 2.0, "aimHeight": 0.35 },
+    { "model": "Enemy_Tank_T2", "u": 35.0, "v": 1.0, "height": 0, "scale": 2.1, "aimHeight": 0.35 },
+    { "model": "Enemy_Swarm", "u": 12.5, "v": -1.0, "height": 2.8, "scale": 1.6, "aimHeight": 0.35 },
+    { "model": "Enemy_Swarm_T2", "u": 14.5, "v": 3.4, "height": 3.6, "scale": 1.6, "aimHeight": 0.35 },
+    { "model": "Enemy_Swarm", "u": 17.0, "v": 0.6, "height": 4.3, "scale": 1.6, "aimHeight": 0.35 },
+    { "model": "Enemy_Swarm", "u": 19.5, "v": 3.6, "height": 2.6, "scale": 1.6, "aimHeight": 0.35 },
+    { "model": "Enemy_Swarm_T2", "u": 22.5, "v": -2.0, "height": 3.4, "scale": 1.6, "aimHeight": 0.35 },
+    { "model": "Enemy_Swarm", "u": 25.5, "v": 2.0, "height": 4.6, "scale": 1.6, "aimHeight": 0.35 }
+  ],
+  "boss": { "ring": "FX_EnemyRing_Boss", "glow": "#FF45DA", "glowIntensity": 6, "glowRange": 9 },
+  "shots": {
+    "boltsPerTower": 3, "boltSeconds": 0.9, "coreLength": 0.8, "coreWidth": 0.1, "coreIntensity": 4,
+    "tailLength": 1.7, "tailWidth": 0.32, "tailTaper": 0.19, "tailIntensity": 2.2,
+    "beamModel": "FX_Beam_Sniper", "beamWidth": 2.2, "beamPulseSeconds": 1.3,
+    "muzzleSize": 0.18, "muzzleIntensity": 5, "muzzleLight": 1.5, "muzzleRange": 2.5
+  },
+  "farIslands": [
+    { "angle": -2, "distance": 58, "height": 1.5, "scale": 1.5, "beam": "#1AD9FF", "beamAlpha": 1.0, "mission": 1 },
+    { "angle": -26, "distance": 76, "height": 4.0, "scale": 1.4, "beam": "#B066FF", "beamAlpha": 0.45, "mission": 2 },
+    { "angle": -40, "distance": 95, "height": 7.0, "scale": 1.6, "beam": "#000000", "beamAlpha": 0, "mission": 0 },
+    { "angle": 22, "distance": 110, "height": 9.0, "scale": 1.3, "beam": "#000000", "beamAlpha": 0, "mission": 0 },
+    { "angle": -14, "distance": 130, "height": 12.0, "scale": 1.1, "beam": "#000000", "beamAlpha": 0, "mission": 0 }
+  ],
+  "islandModel": "BG_FarIsland",
+  "missionBeam": { "base": 1.2, "height": 70, "bottomWidth": 1.1, "topWidth": 3.0, "intensity": 2.2, "alpha": 0.6 },
+  "city": {
+    "model": "BG_ServerSpire", "count": 190, "x": [-170, 210], "z": [60, 240], "base": -70, "top": -6, "topSpread": 16,
+    "width": [2.2, 5.0], "modelHeight": 10.53, "windows": "#8AE0FF", "windowsIntensity": 0.5
+  },
+  "monuments": [
+    { "model": "Tower_Guardian", "angle": 8, "distance": 300, "scale": 46, "base": -42 },
+    { "model": "Tower_Finisher", "angle": -22, "distance": 285, "scale": 42, "base": -42 },
+    { "model": "Tower_Sentinel", "angle": 26, "distance": 330, "scale": 46, "base": -42 },
+    { "model": "Tower_Sniper", "angle": -40, "distance": 340, "scale": 42, "base": -42 }
+  ],
+  "monumentLook": { "body": 0.35, "glow": "#A87CFF", "glowIntensity": 0.8, "turn": -10 },
+  "cards": [
+    { "name": "GlowSea", "count": 22, "color": "#7A4DAA", "intensity": 1.6, "alpha": 0.85, "accent": "#33A6C9", "accentAlpha": 0.6, "accentEvery": 4,
+      "x": [-180, 220], "y": [-34, -26], "z": [70, 260], "width": [90, 160], "height": [60, 100], "tilt": [84, 88], "space": "world" },
+    { "name": "FogLow", "count": 30, "color": "#4A3366", "intensity": 1.0, "alpha": 0.5, "accent": "#000000", "accentAlpha": 0, "accentEvery": 0,
+      "x": [-120, 160], "y": [-7, -2.5], "z": [25, 220], "width": [60, 120], "height": [40, 70], "tilt": [80, 86], "space": "world" },
+    { "name": "FogWall", "count": 16, "color": "#5E4A82", "intensity": 1.0, "alpha": 0.7, "accent": "#000000", "accentAlpha": 0, "accentEvery": 0,
+      "x": [-7, 8], "y": [0.5, 3.5], "z": [26, 44], "width": [12, 20], "height": [6, 9], "tilt": [0, 0], "space": "strip" },
+    { "name": "FogEdge", "count": 6, "color": "#29173D", "intensity": 1.0, "alpha": 0.85, "accent": "#000000", "accentAlpha": 0, "accentEvery": 0,
+      "x": [7, 14], "y": [-5, -2], "z": [-4, 30], "width": [16, 26], "height": [6, 10], "tilt": [0, 0], "space": "strip" }
+  ],
+  "horizon": [
+    { "position": [20, -10, 470], "size": [1500, 230], "color": "#9461C4", "intensity": 1.1, "alpha": 0.85 },
+    { "position": [-60, -30, 460], "size": [700, 100], "color": "#3DA0BD", "intensity": 1.0, "alpha": 0.6 }
+  ],
+  "skyBeams": [ { "u": 11, "v": 0.5, "to": [25, 70, 35], "bottomWidth": 2.4, "topWidth": 8.0, "color": "#C4E0FF", "intensity": 1.4, "alpha": 0.06 } ],
+  "motes": { "model": "FX_DataMote", "count": 150, "u": [4, 44], "v": [-12, 14], "height": [0.8, 8], "scale": [0.6, 1.3], "rise": 0.25 },
+  "streaks": { "model": "FX_DataStreak", "count": 12, "u": [6, 36], "v": [-8, 12], "height": [1, 7], "rise": 1.2 },
+  "animation": {
+    "turretScanDegrees": 5, "turretScanSeconds": 4.5, "breathe": 0.025, "breatheSeconds": 2.6,
+    "bob": 0.22, "bobSeconds": 1.9, "cardDrift": 0.35, "top": 9
+  },
+  "intro": { "clouds": 20, "seconds": 2.6, "distance": 3.0 },
+  "flyDown": { "seconds": 2.4, "endHeight": 6.0, "endBack": 9.0, "cloudsFrom": 0.55, "ease": 3 }
+}

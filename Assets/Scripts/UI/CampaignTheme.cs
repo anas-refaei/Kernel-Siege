@@ -13,13 +13,22 @@ namespace KernelSiege
         public CampaignUiColors colors;
         public CampaignUiSizes sizes;
         public CampaignUiTimings timings;
+        public CampaignUiSelect select;
         public CampaignUiText[] texts;
+    }
+
+    // The mission select screen's layout (virtual canvas units, height 1080).
+    [Serializable]
+    public class CampaignUiSelect
+    {
+        public float side, titleTop, top, cardWidth, cardHeight, cardGap, thumbWidth, detailsWidth, detailsBottom, rowGap;
+        public float backWidth, backHeight, playWidth, playHeight, bottom, hintHeight, starSize, selectedBorder;
     }
 
     [Serializable]
     public class CampaignUiColors
     {
-        public string accent, warning, danger, success, text, muted, dim, glass, glassLight, row, border, header, backdropDim, crystal, locked;
+        public string accent, warning, danger, success, text, muted, dim, glass, glassLight, row, border, header, backdropDim, crystal, locked, cardGlass, hintGlass, silhouette, comingSoon;
     }
 
     [Serializable]
@@ -48,7 +57,8 @@ namespace KernelSiege
         public CampaignUiFile File { get; private set; }
         public CampaignUiSizes Sizes { get { return File.sizes; } }
         public CampaignUiTimings Timings { get { return File.timings; } }
-        public Color Accent, Warning, Danger, Success, Text, Muted, Dim, Glass, GlassLight, Row, Border, Header, BackdropDim, Crystal, Locked;
+        public Color Accent, Warning, Danger, Success, Text, Muted, Dim, Glass, GlassLight, Row, Border, Header, BackdropDim, Crystal, Locked, CardGlass, HintGlass, Silhouette, ComingSoon;
+        public CampaignUiSelect Select { get { return File.select; } }
         public Font TitleFont, BodyFont, BoldFont;          // Orbitron, Rajdhani SemiBold, Rajdhani Bold (null in pure tests)
         readonly Dictionary<string, string> texts = new Dictionary<string, string>();
 
@@ -99,6 +109,15 @@ namespace KernelSiege
                 range("timings.panelFade", T.panelFade, 0, 3); range("timings.iconSpinDegreesPerSecond", T.iconSpinDegreesPerSecond, 0, 360);
                 range("timings.cloudClearFraction", T.cloudClearFraction, 0.5f, 1); range("timings.pausedPulse", T.pausedPulse, 0, 10);
             }
+            if (f.select == null) errors.Add("select block is missing");
+            else
+                foreach (var field in typeof(CampaignUiSelect).GetFields())
+                {
+                    float v = Convert.ToSingle(field.GetValue(f.select));
+                    if (field.Name == "selectedBorder") range("select.selectedBorder", v, 1, 8);
+                    else range("select." + field.Name, v, 1, 1200);
+                }
+            if (f.colors != null && t.CardGlass.a >= t.Glass.a) errors.Add("colors.cardGlass must be more see-through than colors.glass (the scene shows through the mission cards)");
             if (f.texts == null || f.texts.Length == 0) errors.Add("texts: none");
             else
                 foreach (var x in f.texts)
