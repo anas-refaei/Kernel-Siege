@@ -34,6 +34,7 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
   - 3B files: `Assets/Scripts/Campaign/MissionAnalysis.cs` (served WT, hints, fair comparison) and `Assets/Scripts/Modes/KernelSiegeGame.CampaignReport.cs` (the screens).
   - **Phase 4 (HUD) done:** see "Phase 4 (HUD)" below. Next: the final summary for the report (mission rules, OS concept per game element, test list).
   - **Main menu redesign done:** see "Main menu" below.
+  - **Campaign theme (Part A) done:** see "Campaign theme (Part A)" below. Next: Part B (mission select over a key-art scene, save file, skippable fly-down).
 
 ### Files
 **Simulation (pure C#, deterministic, no UnityEngine except the loader):**
@@ -138,6 +139,17 @@ intro, briefing, deployment). Self tests: `PASS: 19147 assertions` (batch: `-exe
 - `MenuSettings.cs` keeps the settings in PlayerPrefs (`ks.settings.*`); "Default animation" feeds the campaign's Full/Simple start. `MenuSounds` is the sound hook (no sounds yet).
 - Fonts: Orbitron + Rajdhani (OFL) in `Assets/Art/Fonts`, credited in `CREDITS.md`. `KernelSiegeArt` also references the URP Unlit shader so player builds include it (the map's `Shader.Find` returned null in a standalone player).
 - Screenshots: run a player build with `-ksMenuShots <folder>`.
+
+### Campaign theme (Part A) - done
+- One look for every campaign screen, from `Assets/GameData/UI/campaign_ui.json` (colours, sizes, timings and all 190 texts), checked by `Assets/Scripts/UI/CampaignTheme.cs`: a bad file lists every problem; the **projector rule** is enforced (every text >= 14 px at 1280x720 = `minText` 21 on the 1080 canvas, body >= 17.5 px = `body` 27).
+- `KsTheme.cs` draws it: cut-corner glass panels (9-sliced distance-field textures), glowing header strips, slanted buttons, Orbitron titles (Orbitron has no middle dot: `KsTheme.Title` draws a small square for "·"), Rajdhani text, stat bars, tags. `KsGui` routes Panel/Button/Chip/Dim/text styles to it only while `KsGui.Theme` is set, which is only inside the campaign's OnGUI, so Trials and the Lab look as before. New icons: Lock, Clock, Tower.
+- `ModelIconStudio.cs`: renders the game's own models (enemy types, towers, Crystal Tower) once into transparent textures on layer 29, far below the world. URP refuses camera renders from inside OnGUI, so requests are queued and rendered in LateUpdate; the blurred backdrop (map rendered small, halved twice) goes through the same queue.
+- Briefing redesigned (`BriefingLayout.cs`, `KernelSiegeGame.CampaignTheme.cs`): "MISSION 1 · POWER ON" header with the stage timeline (Stage 2 locked, "heavy processes incoming"), enemy cards with model, HP and speed bars, the Crystal Tower with the star rules, "Your CPUs" with model cards (Sniper greyed with a lock), blurred and dimmed map behind. Enter = Deploy.
+- Themed: deployment cards (with models), the HUD (top bar, enemy bar with models, tower cards, Gantt, ready queue, PAUSED tag, Boss banner), stage complete, analysis, the one change, results (four tabs), KERNEL PANIC panel.
+- Cloud intro fixed: the cloud placement is a pure function (`CampaignMapView.CloudPosition`) and every cloud, its whole size included, is off screen by `timings.cloudClearFraction` (0.8) of the opening, at any aspect from 4:3 to 21:9 (tested).
+- HUD layout: enemy bar 270 wide (the map keeps > 85% of the width), queue 520, crystal row 280.
+- Tests: `KernelSiegeCampaignThemeTests` (data file and refusals, every `T("key")` in the campaign code exists, Orbitron/Rajdhani character maps read from the font files cover every text, briefing layout and text fit at 1920x1080 and 1280x720, cut corners, intro clouds).
+- Screenshots: run a player build with `-ksCampaignShots <folder>` (intro, briefing, deployment, HUD, stage end, analysis, change, results tabs, defeat).
 
 ## UPGRADE TIERS
 

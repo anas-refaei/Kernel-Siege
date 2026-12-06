@@ -41,6 +41,7 @@ namespace KernelSiege
                 LevelLoader.CheckAgainst(campaignLevel, campaignMission);
                 campaignAnimation = art.CampaignAnimationJson != null ? CampaignAnimation.FromJson(art.CampaignAnimationJson.text) : CampaignAnimation.FromAssetsFile();
                 animationFull = MenuSettings.AnimationFull(campaignAnimation.FullByDefault);   // Settings > Default animation (unset = data file)
+                LoadCampaignTheme(art);
                 if (campaignMission.Presentation == null)
                     throw new MissionDataException("mission1_power_on.json", new List<string> { "presentation: the intro and deployment camera block is missing" });
             }
@@ -63,6 +64,7 @@ namespace KernelSiege
         void CloseCampaign()
         {
             StopDefeat();
+            ReleaseBlur();
             if (playback != null) playback.Stop();
             if (campaignMap != null)
             {
@@ -99,6 +101,7 @@ namespace KernelSiege
                 return;
             }
             if (k != null && k.escapeKey.wasPressedThisFrame) { LeaveCampaign(); return; }
+            if (campaignError == null && campaignPhase == CampaignPhase.Briefing && k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) { campaignPhase = CampaignPhase.Deploy; campaignNotice = null; return; }
             if (campaignError == null && campaignPhase == CampaignPhase.Playing) PlaybackInput(k, mouse);
         }
 
@@ -174,6 +177,7 @@ namespace KernelSiege
             campaignMap.ClearTowers();
             campaignMap.ViewRotation = DeployRotation + new Vector3(0, p.StartYaw, 0);
             campaignMap.Zoom = p.StartZoom; campaignMap.Snap = true;
+            if (campaignTheme != null) campaignMap.CloudClearFraction = campaignTheme.Timings.cloudClearFraction;
             campaignMap.BuildCloudCover(p.CloudCount);
             campaignMap.SetTowerLight(0);
         }
@@ -196,25 +200,31 @@ namespace KernelSiege
             campaignMap.Zoom = 1; campaignMap.ViewRotation = DeployRotation; campaignMap.Snap = true;
             campaignMap.SetTowerLight(1);
             campaignPhase = CampaignPhase.Briefing;
+            InvalidateBlur();
         }
 
         // ------------------------------------------------------------------ drawing
         void DrawCampaignMap()
         {
-            float W = KsGui.W, H = KsGui.H;
+            KsGui.Theme = campaignError == null ? campaignTheme : null;
+            try { DrawCampaignScreens(); }
+            finally { KsGui.Theme = null; }
+        }
+
+        void DrawCampaignScreens()
+        {
+            float W = KsGui.W;
             if (campaignMap != null && Event.current.type == EventType.Repaint) campaignMap.Snap = campaignError == null && (campaignPhase == CampaignPhase.Intro || panning);
             if (campaignMap != null && Event.current.type == EventType.Repaint && hudRangePad != 0 && campaignPhase != CampaignPhase.Playing) SyncHudRange(false);
-            if (campaignError != null) { DrawCampaignTopBar("DEFENSE CAMPAIGN", "The mission could not be opened."); DrawCampaignError(); return; }
+            if (campaignError != null) { DrawPlainErrorBar(); DrawCampaignError(); return; }
             switch (campaignPhase)
             {
                 case CampaignPhase.Intro: DrawIntro(); break;
-                case CampaignPhase.Briefing:
-                    DrawCampaignTopBar(MissionTitle(), "Briefing  ·  read the orders, then deploy your CPUs");
-                    DrawBriefing(); break;
+                case CampaignPhase.Briefing: DrawBriefing(); break;
                 case CampaignPhase.Deploy:
                     DrawPadNumbers();
-                    DrawCampaignTopBar(MissionTitle(), "Stage 1  ·  deploy up to " + campaignMission.TowerBudget + " towers on the platforms. Hover a platform to see its range.");
-                    if (KsGui.Button(new Rect(W - 330, 24, 140, 44), "Briefing", size: 18)) campaignPhase = CampaignPhase.Briefing;
+                    DrawCampaignTopBar(MissionHeader(), T("deploy.subtitle", campaignMission.TowerBudget));
+                    if (KsGui.Button(new Rect(W - 24 - 150 - 16 - 170, 24, 170, 48), T("deploy.briefing"))) campaignPhase = CampaignPhase.Briefing;
                     DrawDeployment();
                     break;
                 case CampaignPhase.Playing: DrawStageHud(); break;
@@ -224,15 +234,14 @@ namespace KernelSiege
             }
         }
 
-        string MissionTitle() { return "MISSION 1  ·  " + campaignMission.Name.ToUpperInvariant(); }
-
-        void DrawCampaignTopBar(string title, string subtitle)
+        // The mission or theme file could not be read: plain look (the theme may be what is broken).
+        void DrawPlainErrorBar()
         {
             float W = KsGui.W;
             KsGui.Fill(new Rect(0, 0, W, TopBar - 2), KsColors.Panel);
             KsGui.Fill(new Rect(0, TopBar - 2, W, 2), KsColors.Accent);
-            KsGui.Text(new Rect(28, 14, 900, 40), title, 28, KsColors.Text, true);
-            KsGui.Text(new Rect(28, 54, W - 400, 30), subtitle, 18, KsColors.Muted);
+            KsGui.Text(new Rect(28, 14, 900, 40), "DEFENSE CAMPAIGN", 28, KsColors.Text, true);
+            KsGui.Text(new Rect(28, 54, W - 400, 30), "The mission could not be opened.", 18, KsColors.Muted);
             if (KsGui.Button(new Rect(W - 170, 24, 140, 44), "< Menu", size: 18)) LeaveCampaign();
         }
 
@@ -247,7 +256,7 @@ namespace KernelSiege
 
         void DrawIntro()
         {
-            var p = campaignMission.Presentation;
+            var p = campaignMission.Presentation; var th = campaignTheme;
             float W = KsGui.W, H = KsGui.H, t = Time.unscaledTime - introStart;
             // dark until the first clouds move, so no gap between them shows
             float dark = 1 - Mathf.Clamp01(t / (p.CloudsOpenSeconds * 0.3f));
@@ -255,113 +264,44 @@ namespace KernelSiege
             float a = p.TitleFadeSeconds > 0 ? Mathf.Clamp01((t - p.TitleStart) / p.TitleFadeSeconds) : (t >= p.TitleStart ? 1 : 0);
             if (a > 0)
             {
-                var band = new Rect(0, H * 0.14f, W, 150);
-                KsGui.Fill(band, new Color(0.02f, 0.03f, 0.06f, 0.75f * a));
-                KsGui.Fill(new Rect(W / 2 - 360, band.y + 20, 720, 2), new Color(KsColors.Accent.r, KsColors.Accent.g, KsColors.Accent.b, a));
-                KsGui.Text(new Rect(0, band.y + 30, W, 70), "MISSION " + MissionNumber() + ": " + campaignMission.Name.ToUpperInvariant(), 56, new Color(1, 1, 1, a), true, TextAnchor.MiddleCenter);
-                KsGui.Text(new Rect(0, band.y + 98, W, 32), campaignMission.Campaign, 20, new Color(KsColors.Accent.r, KsColors.Accent.g, KsColors.Accent.b, a), false, TextAnchor.MiddleCenter);
+                var band = new Rect(0, H * 0.14f, W, 170);
+                KsGui.Fill(band, new Color(th.Glass.r, th.Glass.g, th.Glass.b, 0.8f * a));
+                KsGui.Fill(new Rect(0, band.y, W, 2), new Color(th.Accent.r, th.Accent.g, th.Accent.b, 0.8f * a));
+                KsGui.Fill(new Rect(0, band.yMax - 2, W, 2), new Color(th.Accent.r, th.Accent.g, th.Accent.b, 0.8f * a));
+                KsTheme.Title(new Rect(0, band.y + 22, W, 80), MissionHeader(), th.Sizes.bigTitle + 12, new Color(th.Accent.r, th.Accent.g, th.Accent.b, a), TextAnchor.MiddleCenter);
+                KsTheme.Text(new Rect(0, band.y + 108, W, 40), campaignMission.Campaign, th.Sizes.body, new Color(th.Text.r, th.Text.g, th.Text.b, a), false, TextAnchor.MiddleCenter);
             }
-            KsGui.Text(new Rect(0, H - 50, W - 30, 30), "Press any key or click to skip", 16, new Color(KsColors.Muted.r, KsColors.Muted.g, KsColors.Muted.b, 0.85f), false, TextAnchor.MiddleRight);
+            KsTheme.Text(new Rect(0, H - 56, W - 30, 36), T("intro.skip"), th.Sizes.small, new Color(th.Muted.r, th.Muted.g, th.Muted.b, 0.85f), false, TextAnchor.MiddleRight);
         }
 
         string MissionNumber() { return "1"; }
 
-        // ------------------------------------------------------------------ briefing
-        void DrawBriefing()
-        {
-            var m = campaignMission;
-            float W = KsGui.W, H = KsGui.H;
-            var r = new Rect(W / 2 - 560, Mathf.Max(TopBar + 20, H / 2 - 330), 1120, 640);
-            KsGui.Dim(0.35f);
-            KsGui.Panel(r, KsColors.Accent);
-            float x = r.x + 32, y = r.y + 22, col = (r.width - 96) / 2;
-            KsGui.Text(new Rect(x, y, r.width - 64, 36), "BRIEFING", 30, KsColors.Accent, true);
-            y += 42;
-            float gh = KsGui.TextHeight(m.Goal, r.width - 64, 18);
-            KsGui.Text(new Rect(x, y, r.width - 64, gh + 4), m.Goal, 18, KsColors.Text, false, TextAnchor.UpperLeft, true);
-            y += gh + 22;
-
-            // left: the Stage 1 workload
-            var stage = m.Stages[0];
-            float ly = y;
-            KsGui.Text(new Rect(x, ly, col, 28), stage.Name.ToUpperInvariant() + "  ·  " + stage.Enemies.Count + " INCOMING PROCESSES", 19, KsColors.Muted, true);
-            ly += 34;
-            KsGui.Text(new Rect(x + 150, ly, 120, 22), "COUNT", 14, KsColors.Muted, true);
-            KsGui.Text(new Rect(x + 240, ly, 120, 22), "HP (burst)", 14, KsColors.Muted, true);
-            KsGui.Text(new Rect(x + 350, ly, 160, 22), "SPEED (tiles/turn)", 14, KsColors.Muted, true);
-            ly += 24;
-            foreach (var kv in stage.CountByType())
-            {
-                var et = m.EnemyTypes[kv.Key];
-                KsGui.Fill(new Rect(x, ly, col, 36), new Color(0.06f, 0.09f, 0.14f, 0.9f));
-                KsGui.Text(new Rect(x + 12, ly, 140, 36), kv.Key.ToString(), 19, KsColors.Text, true, TextAnchor.MiddleLeft);
-                KsGui.Text(new Rect(x + 150, ly, 80, 36), "× " + kv.Value, 19, KsColors.Accent, true, TextAnchor.MiddleLeft);
-                KsGui.Text(new Rect(x + 240, ly, 100, 36), et.HP.ToString(), 18, KsColors.Text, false, TextAnchor.MiddleLeft);
-                KsGui.Text(new Rect(x + 350, ly, 100, 36), et.Speed.ToString(), 18, KsColors.Text, false, TextAnchor.MiddleLeft);
-                ly += 40;
-            }
-            KsGui.Text(new Rect(x, ly + 4, col, 50), "Each tower damages 1 HP per turn. A destroyed enemy is a completed process.", 16, KsColors.Muted, false, TextAnchor.UpperLeft, true);
-
-            // right: crystals, stars, towers
-            float rx = x + col + 32, ry = y;
-            KsGui.Text(new Rect(rx, ry, col, 28), "CRYSTAL TOWER", 19, KsColors.Muted, true);
-            ry += 34;
-            KsGui.Text(new Rect(rx, ry, 70, 34), m.Crystals.ToString(), 30, KsColors.Crystal, true, TextAnchor.MiddleLeft);
-            KsGui.Crystals(new Rect(rx + 60, ry + 8, col - 60, 20), m.Crystals, m.Crystals, 16, 5);
-            ry += 40;
-            KsGui.Text(new Rect(rx, ry, col, 26), "Each enemy that reaches it steals " + m.CrystalsPerMiss + " crystal (a missed deadline).", 16, KsColors.Text, false, TextAnchor.UpperLeft, true);
-            ry += 34;
-            foreach (var line in StarRules(m))
-            {
-                KsGui.Fill(new Rect(rx, ry, col, 30), new Color(0.06f, 0.09f, 0.14f, 0.9f));
-                KsGui.Text(new Rect(rx + 12, ry, col * 0.55f, 30), line.Key, 17, KsColors.Text, false, TextAnchor.MiddleLeft);
-                if (line.Value < 0) KsGui.Text(new Rect(rx + col * 0.5f, ry, col * 0.5f - 12, 30), "Defeat", 17, KsColors.Bad, true, TextAnchor.MiddleRight);
-                else KsGui.Stars(new Rect(rx + col - 12 - (3 * 22 + 2 * 5), ry, 3 * 22 + 2 * 5, 30), line.Value, 3, 22, 5);
-                ry += 34;
-            }
-            ry += 10;
-            KsGui.Text(new Rect(rx, ry, col, 28), "YOUR CPUs  ·  up to " + m.TowerBudget + " towers", 19, KsColors.Muted, true);
-            ry += 32;
-            foreach (var tt in m.TowerTypes)
-            {
-                bool open = m.Allows(tt.Algorithm, 0);
-                KsGui.Text(new Rect(rx, ry, col * 0.6f, 26), tt.Name + " (" + tt.Algorithm + ")", 18, open ? KsColors.Tower(tt.Algorithm) : KsColors.Muted, true);
-                KsGui.Text(new Rect(rx + col * 0.45f, ry, col * 0.55f, 26), open ? "Available now" : LockLabel(tt.Algorithm), 16, open ? KsColors.Good : KsColors.Warn, false, TextAnchor.MiddleRight);
-                ry += 28;
-            }
-
-            if (KsGui.Button(new Rect(r.xMax - 300, r.yMax - 70, 270, 50), "Deploy towers  >", KsColors.Accent, true, size: 20))
-            {
-                campaignPhase = CampaignPhase.Deploy; campaignNotice = null;
-            }
-        }
-
         // "0-1 crystals stolen" -> 3 stars ... "10 stolen" -> -1 (Defeat), from the mission's star table.
-        static List<KeyValuePair<string, int>> StarRules(MissionDefinition m)
+        List<KeyValuePair<string, int>> StarRules(MissionDefinition m)
         {
             var rows = new List<KeyValuePair<string, int>>();
             int low = 0;
             foreach (var band in m.Stars)
             {
-                string range = band.MaxStolen == low ? low.ToString() : low + "-" + band.MaxStolen;
-                rows.Add(new KeyValuePair<string, int>(range + " crystals stolen", band.Stars));
+                string range = band.MaxStolen == low ? low.ToString() : low + " - " + band.MaxStolen;
+                rows.Add(new KeyValuePair<string, int>(T("briefing.stolen", range), band.Stars));
                 low = band.MaxStolen + 1;
             }
-            if (low < m.Crystals) rows.Add(new KeyValuePair<string, int>(low + "-" + (m.Crystals - 1) + " crystals stolen", 0));
-            rows.Add(new KeyValuePair<string, int>(m.Crystals + " crystals stolen", -1));
+            if (low < m.Crystals) rows.Add(new KeyValuePair<string, int>(T("briefing.stolen", low + " - " + (m.Crystals - 1)), 0));
+            rows.Add(new KeyValuePair<string, int>(T("briefing.stolen", m.Crystals), -1));
             return rows;
         }
 
         string LockLabel(SchedulingAlgorithm a)
         {
             int unlock = campaignMission.UnlockStage(a);
-            return unlock > 0 ? "Unlocks after Stage " + unlock : "Not available";
+            return unlock > 0 ? T("tower.unlocksAfter", unlock) : T("tower.notAvailable");
         }
 
         // ------------------------------------------------------------------ deployment
         void DrawDeployment()
         {
-            var m = campaignMission;
+            var m = campaignMission; var th = campaignTheme; var S = th.Sizes;
             float W = KsGui.W, H = KsGui.H;
             bool deploy = campaignPhase == CampaignPhase.Deploy;
 
@@ -380,72 +320,83 @@ namespace KernelSiege
             if (deploy && deployHover > 0) DrawPadTip(deployHover);
 
             // bottom bar: tower cards, budget, start
-            KsGui.Fill(new Rect(0, H - CardBar, W, CardBar), KsColors.Panel);
-            KsGui.Fill(new Rect(0, H - CardBar, W, 2), KsColors.Border);
-            for (int i = 0; i < m.TowerTypes.Count; i++) DrawTowerCard(m.TowerTypes[i], new Rect(24 + i * 356, H - CardBar + 16, 340, CardBar - 32), deploy);
+            var bar = new Rect(0, H - CardBar, W, CardBar);
+            if (ev.type == EventType.Repaint)
+            {
+                KsGui.Fill(bar, new Color(th.Glass.r, th.Glass.g, th.Glass.b, 0.94f));
+                KsGui.Fill(new Rect(0, bar.y, W, 2), th.Accent);
+                KsGui.Fill(new Rect(0, bar.y - 6, W, 6), new Color(th.Accent.r, th.Accent.g, th.Accent.b, 0.12f));
+            }
+            for (int i = 0; i < m.TowerTypes.Count; i++) DrawTowerCard(m.TowerTypes[i], new Rect(24 + i * 496, H - CardBar + 16, 480, CardBar - 32), deploy);
 
-            float bx = W - 560;
-            KsGui.Text(new Rect(bx, H - CardBar + 16, 250, 26), "TOWERS", 16, KsColors.Muted, true);
-            KsGui.Text(new Rect(bx, H - CardBar + 40, 250, 50), deployment.Count + " / " + m.TowerBudget, 40, deployment.Count == m.TowerBudget ? KsColors.Warn : KsColors.Text, true);
-            KsGui.Text(new Rect(bx, H - CardBar + 96, 250, 26), "CRYSTALS", 16, KsColors.Muted, true);
-            KsGui.Crystals(new Rect(bx, H - CardBar + 124, 250, 18), m.Crystals, m.Crystals, 14, 4);
+            float bx = W - 600;
+            KsTheme.Text(new Rect(bx, H - CardBar + 14, 260, 30), T("deploy.towers"), S.label, th.Dim, true, TextAnchor.MiddleLeft);
+            KsTheme.Title(new Rect(bx, H - CardBar + 44, 260, 56), deployment.Count + " / " + m.TowerBudget, S.bigTitle, deployment.Count == m.TowerBudget ? th.Warning : th.Text, TextAnchor.MiddleLeft);
+            KsTheme.Text(new Rect(bx, H - CardBar + 104, 260, 30), T("deploy.crystals"), S.label, th.Dim, true, TextAnchor.MiddleLeft);
+            KsGui.Crystals(new Rect(bx, H - CardBar + 138, 260, 24), m.Crystals, m.Crystals, 18, 5);
 
             if (deploy)
             {
-                if (KsGui.Button(new Rect(W - 290, H - CardBar + 18, 260, 40), "Clear all", enabled: deployment.Count > 0, size: 17))
+                if (KsGui.Button(new Rect(W - 310, H - CardBar + 16, 280, 46), T("deploy.clear"), enabled: deployment.Count > 0))
                 {
                     deployment.Clear(); campaignMap.ClearTowers(); campaignNotice = null;
                 }
-                if (KsGui.Button(new Rect(W - 290, H - CardBar + 70, 260, 64), "Start Stage 1  >", KsColors.Good, deployment.Count > 0, deployment.Count > 0, 22))
+                if (KsGui.Button(new Rect(W - 310, H - CardBar + 74, 280, 64), T("deploy.start"), th.Success, deployment.Count > 0, deployment.Count > 0, 24))
                     StartStage();
                 if (deployment.Count == 0)
-                    KsGui.Text(new Rect(W - 290, H - CardBar + 140, 260, 24), "Deploy at least one tower", 15, KsColors.Muted, false, TextAnchor.MiddleCenter);
+                    KsTheme.Text(new Rect(W - 310, H - CardBar + 140, 280, 30), T("deploy.needOne"), S.small, th.Muted, false, TextAnchor.MiddleCenter);
             }
             if (campaignNotice != null)
-                KsGui.Text(new Rect(0, H - CardBar - 40, W, 30), campaignNotice, 18, KsColors.Warn, true, TextAnchor.MiddleCenter);
+            {
+                var nr = new Rect(W / 2 - 520, H - CardBar - 64, 1040, 48);
+                KsTheme.Panel(nr, th.Warning, 0.4f, null, null, true);
+                KsTheme.Text(nr, campaignNotice, S.label, th.Warning, true, TextAnchor.MiddleCenter);
+            }
         }
 
         void DrawTowerCard(MissionTowerType tt, Rect r, bool interactive)
         {
+            var th = campaignTheme; var S = th.Sizes;
             bool open = campaignMission.Allows(tt.Algorithm, 0);
             bool selected = open && deploySelected == tt.Algorithm;
             Color c = KsColors.Tower(tt.Algorithm);
             bool hover = interactive && open && r.Contains(Event.current.mousePosition);
-            if (Event.current.type == EventType.Repaint)
-            {
-                KsGui.Fill(r, open ? (selected ? new Color(c.r * 0.22f, c.g * 0.22f, c.b * 0.22f, 0.98f) : hover ? new Color(0.1f, 0.16f, 0.24f, 0.98f) : KsColors.PanelLight) : new Color(0.05f, 0.06f, 0.08f, 0.95f));
-                KsGui.Outline(r, open ? (selected ? c : KsColors.Border) : new Color(0.2f, 0.22f, 0.26f), selected ? 3 : 1);
-                KsGui.Fill(new Rect(r.x, r.y, 6, r.height), open ? c : new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f));
-            }
-            KsGui.Text(new Rect(r.x + 18, r.y + 8, r.width - 30, 30), tt.Name, 22, open ? c : KsColors.Muted, true);
-            KsGui.Text(new Rect(r.x + 18, r.y + 38, r.width - 30, 22), tt.Algorithm + "  ·  " + TowerInfo.Kind(tt.Algorithm), 15, open ? KsColors.Text : KsColors.Muted, true);
-            KsGui.Text(new Rect(r.x + 18, r.y + 62, r.width - 30, r.height - 66), tt.Line, 14, open ? KsColors.Muted : new Color(0.4f, 0.44f, 0.5f), false, TextAnchor.UpperLeft, true);
+            KsTheme.Panel(r, open ? (selected || hover ? c : th.Border) : th.Locked, selected ? 0.8f : hover ? 0.5f : 0, null,
+                open ? (selected ? new Color(c.r * 0.2f, c.g * 0.2f, c.b * 0.2f, 0.95f) : th.GlassLight) : th.Glass, true);
+            float isz = Mathf.Min(r.height - 16, 104);
+            var icon = new Rect(r.x + 10, r.center.y - isz / 2, isz, isz);
+            DrawIcon(icon, TowerIconTex(tt.Algorithm), open ? Color.white : new Color(0.32f, 0.34f, 0.4f, 0.85f));
+            float x = icon.xMax + 12, w = r.xMax - 16 - x;
+            KsTheme.Title(new Rect(x, r.y + 10, w - 100, 40), tt.Name.ToUpperInvariant(), S.title, open ? th.Text : th.Muted, TextAnchor.MiddleLeft, false);
+            KsTheme.Tag(new Rect(r.xMax - 16 - 92, r.y + 14, 92, 32), tt.Algorithm.ToString(), open ? c : th.Locked, S.label);
+            KsTheme.Text(new Rect(x, r.y + 54, w, 30), T("tower." + tt.Algorithm + ".short"), S.label, open ? c : th.Dim, true, TextAnchor.MiddleLeft);
+            KsTheme.Text(new Rect(x, r.y + 86, w, 30), TowerKind(tt.Algorithm), S.small, open ? th.Muted : th.Dim, false, TextAnchor.MiddleLeft);
             if (!open)
             {
-                var lockRect = new Rect(r.xMax - 190, r.y + 10, 178, 26);
-                KsGui.Fill(lockRect, new Color(0.25f, 0.18f, 0.04f, 0.95f));
-                KsGui.Outline(lockRect, KsColors.Warn, 1);
-                KsGui.Text(lockRect, "LOCKED · " + LockLabel(tt.Algorithm), 12, KsColors.Warn, true, TextAnchor.MiddleCenter);
+                KsGui.Icon(new Rect(icon.center.x - 22, icon.center.y - 22, 44, 44), KsIcon.Lock, new Color(0.86f, 0.9f, 0.96f));
+                KsTheme.Text(new Rect(x, r.y + 116, w, 30), LockLabel(tt.Algorithm), S.small, th.Warning, true, TextAnchor.MiddleLeft);
             }
             else if (interactive && GUI.Button(r, GUIContent.none, GUIStyle.none)) deploySelected = tt.Algorithm;
         }
+
+        string TowerKind(SchedulingAlgorithm a) { return T(TowerInfo.Preemptive(a) ? "tower.preemptive" : "tower.nonPreemptive"); }
 
         void DrawPadTip(int spot)
         {
             Vector2 sp;
             if (!campaignMap.ScreenPoint(campaignMap.PadAnchor(spot), out sp)) return;
+            var th = campaignTheme;
             var p = KsGui.FromScreen(sp);
             var on = campaignMap.TowerOn(spot);
             var pad = campaignMission.Pad(spot);
-            string action = on.HasValue ? "Click to remove the " + campaignMission.TowerType(on.Value).Name
-                : deployment.Count >= campaignMission.TowerBudget ? "Budget full: remove a tower first"
-                : "Click to deploy a " + campaignMission.TowerType(deploySelected).Name;
-            string text = "Platform " + spot + "  ·  covers " + (pad != null ? pad.RangeTiles.Count : 0) + " road tiles\n" + action;
-            var r = new Rect(p.x + 34, p.y - 70, 330, 56);
+            string action = on.HasValue ? T("deploy.tipRemove", campaignMission.TowerType(on.Value).Name)
+                : deployment.Count >= campaignMission.TowerBudget ? T("deploy.tipFull")
+                : T("deploy.tipPlace", campaignMission.TowerType(deploySelected).Name);
+            var r = new Rect(p.x + 34, p.y - 84, 420, 76);
             if (r.xMax > KsGui.W - 10) r.x = p.x - 34 - r.width;
-            KsGui.Fill(r, new Color(0.02f, 0.03f, 0.05f, 0.92f));
-            KsGui.Outline(r, KsColors.Tower(on ?? deploySelected), 1);
-            KsGui.Text(new Rect(r.x + 10, r.y + 4, r.width - 20, r.height - 8), text, 15, KsColors.Text, false, TextAnchor.MiddleLeft, true);
+            KsTheme.Panel(r, KsColors.Tower(on ?? deploySelected), 0.5f, null, null, true);
+            KsTheme.Text(new Rect(r.x + 16, r.y + 6, r.width - 32, 32), T("deploy.tipPad", spot, pad != null ? pad.RangeTiles.Count : 0), th.Sizes.label, th.Text, true, TextAnchor.MiddleLeft);
+            KsTheme.Text(new Rect(r.x + 16, r.y + 38, r.width - 32, 32), action, th.Sizes.small, th.Muted, false, TextAnchor.MiddleLeft);
         }
 
         // The platform under a GUI point: nearest pad centre within its (projected) radius.
@@ -469,8 +420,8 @@ namespace KernelSiege
         {
             campaignNotice = null;
             if (deployment.ContainsKey(spot)) { deployment.Remove(spot); campaignMap.SetTower(spot, null); return; }
-            if (!campaignMission.Allows(deploySelected, 0)) { campaignNotice = campaignMission.TowerType(deploySelected).Name + " is locked: " + LockLabel(deploySelected) + "."; return; }
-            if (deployment.Count >= campaignMission.TowerBudget) { campaignNotice = "Tower budget is " + campaignMission.TowerBudget + ": remove a tower before deploying another."; return; }
+            if (!campaignMission.Allows(deploySelected, 0)) { campaignNotice = T("deploy.lockedNotice", campaignMission.TowerType(deploySelected).Name, LockLabel(deploySelected)); return; }
+            if (deployment.Count >= campaignMission.TowerBudget) { campaignNotice = T("deploy.budgetNotice", campaignMission.TowerBudget); return; }
             deployment[spot] = deploySelected;
             campaignMap.SetTower(spot, deploySelected);
         }
@@ -518,28 +469,28 @@ namespace KernelSiege
         void DrawDefeat()
         {
             float W = KsGui.W, H = KsGui.H;
+            var th = campaignTheme; var S = th.Sizes;
             var c = defeat;
             if (c.Fade > 0.001f) KsGui.Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, c.Fade));
-            if (!c.Done) KsGui.Text(new Rect(0, H - 64, W - 36, 40), "Click to skip", 16, new Color(1, 1, 1, 0.6f), false, TextAnchor.MiddleRight);
-            float y = H * 0.18f;
+            if (!c.Done) KsTheme.Text(new Rect(0, H - 64, W - 36, 40), T("defeat.skip"), S.small, new Color(1, 1, 1, 0.6f), false, TextAnchor.MiddleRight);
+            float y = H * 0.16f;
             if (c.TextAlpha > 0)
             {
-                float a = c.TextAlpha;
-                KsGui.Text(new Rect(0, y, W, 96), "KERNEL PANIC", 76, new Color(1f, 0.24f, 0.3f, a), true, TextAnchor.MiddleCenter);
-                KsGui.Fill(new Rect(W / 2 - 260, y + 100, 520, 2), new Color(1f, 0.24f, 0.3f, 0.7f * a));
-                KsGui.Text(new Rect(0, y + 106, W, 46), "System Failure", 30, new Color(0.88f, 0.9f, 0.95f, 0.92f * a), false, TextAnchor.MiddleCenter);
+                float a = c.TextAlpha; var red = th.Danger;
+                KsTheme.Title(new Rect(0, y, W, 110), T("defeat.title"), 84, new Color(red.r, red.g, red.b, a), TextAnchor.MiddleCenter);
+                KsGui.Fill(new Rect(W / 2 - 300, y + 116, 600, 2), new Color(red.r, red.g, red.b, 0.7f * a));
+                KsTheme.Title(new Rect(0, y + 124, W, 50), T("defeat.subtitle"), S.title, new Color(th.Text.r, th.Text.g, th.Text.b, 0.92f * a), TextAnchor.MiddleCenter, false);
             }
             if (!c.Done) return;
-            var r = new Rect(W / 2 - 320, y + 190, 640, 210);
-            KsGui.Panel(r, KsColors.Bad);
+            var r = new Rect(W / 2 - 380, y + 210, 760, 280);
+            KsTheme.Panel(r, th.Danger, 0.6f, T("defeat.panel"));
             var s = stageResult;
-            KsGui.Text(new Rect(r.x + 28, r.y + 22, r.width - 56, 30), "Every crystal was stolen.", 22, KsColors.Bad, true, TextAnchor.MiddleCenter);
-            KsGui.Text(new Rect(r.x + 28, r.y + 56, r.width - 56, 50), "Stage " + (s.StageIndex + 1) + " (" + s.StageName + ") fell after " + s.Turns.Count + " turns." + "\n" + "Change your towers and try again.",
-                16, KsColors.Muted, false, TextAnchor.MiddleCenter, true);
+            KsTheme.Text(new Rect(r.x + 32, r.y + S.headerHeight + 16, r.width - 64, 36), T("defeat.allStolen"), S.title, th.Danger, true, TextAnchor.MiddleCenter);
+            KsTheme.Text(new Rect(r.x + 32, r.y + S.headerHeight + 56, r.width - 64, 70), T("defeat.line", s.StageIndex + 1, s.StageName, s.Turns.Count), S.body, th.Muted, false, TextAnchor.UpperCenter, true);
             bool ready = defeatDoneAt >= 0 && Time.unscaledTime - defeatDoneAt > 0.3f;
-            if (KsGui.Button(new Rect(r.x + 28, r.yMax - 78, 280, 54), "Retry", KsColors.Accent, true, ready, 22)) { RetryMission(); return; }
-            if (KsGui.Button(new Rect(r.xMax - 308, r.yMax - 78, 280, 54), "Back to menu", enabled: ready, size: 20)) { LeaveCampaign(); return; }
-            if (KsGui.Button(new Rect(W / 2 - 120, r.yMax + 16, 240, 40), "See the results  >", enabled: ready, size: 15))
+            if (KsGui.Button(new Rect(r.x + 32, r.yMax - 84, 300, 60), T("defeat.retry"), th.Accent, true, ready, 24)) { RetryMission(); return; }
+            if (KsGui.Button(new Rect(r.xMax - 332, r.yMax - 84, 300, 60), T("defeat.menu"), enabled: ready, size: 22)) { LeaveCampaign(); return; }
+            if (KsGui.Button(new Rect(W / 2 - 160, r.yMax + 20, 320, 50), T("defeat.results"), enabled: ready, size: 20))
             {
                 StopDefeat();
                 if (missionResult == null) missionResult = MissionSimulator.RunMission(campaignMission, firstPlacements);
@@ -552,29 +503,31 @@ namespace KernelSiege
         void DrawStageComplete()
         {
             var r = StagePanelRect();
+            var th = campaignTheme; var S = th.Sizes;
             var s = stageResult;
             int destroyed = s.Enemies.Count(e => e.Completed), missed = s.Enemies.Count(e => e.Missed);
-            KsGui.Panel(r, missed == 0 ? KsColors.Good : KsColors.Warn);
-            KsGui.Text(new Rect(r.x + 28, r.y + 20, r.width - 56, 40), s.StageName.ToUpperInvariant() + " COMPLETE", 30, missed == 0 ? KsColors.Good : KsColors.Warn, true);
+            Color col = missed == 0 ? th.Success : th.Warning;
+            KsTheme.Panel(r, col, 0.6f, T("stage.complete", s.StageName.ToUpperInvariant()));
             string[] rows =
             {
-                "Processes completed (destroyed)", destroyed + " / " + s.Enemies.Count,
-                "Missed deadlines (reached the Crystal Tower)", missed.ToString(),
-                "Crystals left", playback.CrystalsShown + " / " + campaignMission.Crystals,
-                "Turns played", s.Turns.Count.ToString(),
+                T("stage.completed"), destroyed + " / " + s.Enemies.Count,
+                T("stage.missed"), missed.ToString(),
+                T("stage.crystalsLeft"), playback.CrystalsShown + " / " + campaignMission.Crystals,
+                T("stage.turns"), s.Turns.Count.ToString(),
             };
             for (int i = 0; i < rows.Length; i += 2)
             {
-                float y = r.y + 80 + i / 2 * 40;
-                KsGui.Fill(new Rect(r.x + 28, y, r.width - 56, 34), new Color(0.06f, 0.09f, 0.14f, 0.9f));
-                KsGui.Text(new Rect(r.x + 42, y, r.width - 220, 34), rows[i], 18, KsColors.Text, false, TextAnchor.MiddleLeft);
-                KsGui.Text(new Rect(r.xMax - 220, y, 178, 34), rows[i + 1], 20, i == 2 && missed > 0 ? KsColors.Warn : KsColors.Accent, true, TextAnchor.MiddleRight);
+                float y = r.y + S.headerHeight + 16 + i / 2 * 46;
+                if (Event.current.type == EventType.Repaint) KsGui.Fill(new Rect(r.x + 24, y, r.width - 48, 40), th.Row);
+                KsTheme.Text(new Rect(r.x + 38, y, r.width - 220, 40), rows[i], S.label, th.Text, false, TextAnchor.MiddleLeft);
+                KsTheme.Text(new Rect(r.xMax - 220, y, 182, 40), rows[i + 1], S.label + 2, i == 2 && missed > 0 ? th.Warning : th.Accent, true, TextAnchor.MiddleRight);
             }
             bool last = s.StageIndex >= campaignMission.Stages.Count - 1 || s.Defeated;
-            if (s.Defeated) KsGui.Text(new Rect(r.x + 28, r.yMax - 110, r.width - 56, 26), "Defeat: every crystal was stolen.", 16, KsColors.Bad, true);
-            if (KsGui.Button(new Rect(r.x + 28, r.yMax - 70, 200, 48), "Watch again", size: 18)) ReplayStage();
-            if (s.StageIndex == 0 && KsGui.Button(new Rect(r.x + 240, r.yMax - 70, 200, 48), "< Deployment", size: 17)) BackToDeployment();
-            if (KsGui.Button(new Rect(r.xMax - 260, r.yMax - 70, 232, 48), last ? "See the results  >" : "See the analysis  >", KsColors.Accent, true, size: 18))
+            if (s.Defeated) KsTheme.Text(new Rect(r.x + 24, r.yMax - 116, r.width - 48, 30), T("stage.defeat"), S.small, th.Danger, true);
+            float bw = (r.width - 48 - 24 - 260) / 2;
+            if (KsGui.Button(new Rect(r.x + 24, r.yMax - 76, bw, 54), T("stage.watchAgain"))) ReplayStage();
+            if (s.StageIndex == 0 && KsGui.Button(new Rect(r.x + 36 + bw, r.yMax - 76, bw, 54), T("stage.toDeployment"))) BackToDeployment();
+            if (KsGui.Button(new Rect(r.xMax - 284, r.yMax - 76, 260, 54), last ? T("stage.toResults") : T("stage.toAnalysis"), th.Accent, true))
             {
                 if (last) { if (missionResult == null) missionResult = MissionSimulator.RunMission(campaignMission, firstPlacements); ShowResults(); }
                 else ShowAnalysis();
@@ -583,16 +536,17 @@ namespace KernelSiege
 
         void DrawPadNumbers()
         {
+            var th = campaignTheme;
             foreach (int spot in campaignMap.PadNumbers)
             {
                 Vector2 sp;
                 var tower = campaignMap.TowerOn(spot);
                 if (!campaignMap.ScreenPoint(campaignMap.PadAnchor(spot) + campaignMap.Camera.transform.up * (campaignMap.PadRadius(spot) + 0.15f), out sp)) continue;
                 var p = KsGui.FromScreen(sp);
-                var r = new Rect(p.x - 17, p.y - 30, 34, 28);
-                Color c = tower.HasValue ? KsColors.Tower(tower.Value) : KsColors.Muted;
-                KsGui.Fill(r, new Color(0.02f, 0.03f, 0.05f, 0.85f)); KsGui.Outline(r, c, 2);
-                KsGui.Text(r, spot.ToString(), 17, KsColors.Text, true, TextAnchor.MiddleCenter);
+                var r = new Rect(p.x - 20, p.y - 36, 40, 34);
+                Color c = tower.HasValue ? KsColors.Tower(tower.Value) : th.Muted;
+                KsTheme.Tag(r, spot.ToString(), new Color(0.02f, 0.04f, 0.07f, 0.88f), th.Sizes.label);
+                if (Event.current.type == EventType.Repaint) KsGui.Outline(r, c, 2);
             }
         }
     }

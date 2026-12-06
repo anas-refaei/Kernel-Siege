@@ -10,8 +10,8 @@ namespace KernelSiege
     public sealed class CampaignHudLayout
     {
         public const float TopBar = 94, Margin = 12, Gap = 10;
-        public const float SideWidth = 262, QueueWidth = 420, CardHeight = 72, CardMaxWidth = 300;
-        public const float GanttHeader = 34, GanttRow = 24, GanttAxis = 20, GanttLabel = 176, CellWidth = 26;
+        public const float SideWidth = 270, QueueWidth = 520, CardHeight = 76, CardMaxWidth = 300;
+        public const float GanttHeader = 40, GanttRow = 28, GanttAxis = 26, GanttLabel = 176, CellWidth = 26;
 
         public float W, H;
         public bool Hidden, GanttOpen, QueueOpen;
@@ -29,16 +29,16 @@ namespace KernelSiege
             var L = new CampaignHudLayout { W = W, H = H, Hidden = hidden, GanttOpen = ganttOpen, QueueOpen = queueOpen && !hidden };
             L.Bar = new Rect(0, 0, W, TopBar);
             // top bar, right to left: menu, animation, speeds, step, play | clock, crystals, enemies left | title
-            float y = 24, bh = 46, x = W - 24 - 110;
-            L.Menu = new Rect(x, y, 110, bh);
-            x -= 12 + 214; L.Anim = new Rect(x, y, 214, bh);
-            x -= 12 + 3 * 58 + 2 * 6;
-            for (int i = 0; i < 3; i++) L.Speeds[i] = new Rect(x + i * 64, y, 58, bh);
-            x -= 10 + 96; L.Step = new Rect(x, y, 96, bh);
+            float y = 24, bh = 48, x = W - 24 - 130;
+            L.Menu = new Rect(x, y, 130, bh);
+            x -= 12 + 230; L.Anim = new Rect(x, y, 230, bh);
+            x -= 12 + 3 * 60 + 2 * 6;
+            for (int i = 0; i < 3; i++) L.Speeds[i] = new Rect(x + i * 66, y, 60, bh);
+            x -= 10 + 100; L.Step = new Rect(x, y, 100, bh);
             x -= 8 + 112; L.Play = new Rect(x, y, 112, bh);
-            x -= 26 + 132; L.Clock = new Rect(x, 10, 132, 74);
-            x -= 20 + 276; L.Crystals = new Rect(x, 10, 276, 74);
-            x -= 20 + 150; L.EnemiesLeft = new Rect(x, 10, 150, 74);
+            x -= 24 + 120; L.Clock = new Rect(x, 6, 120, 80);
+            x -= 18 + 280; L.Crystals = new Rect(x, 6, 280, 80);
+            x -= 18 + 150; L.EnemiesLeft = new Rect(x, 6, 150, 80);
             L.Title = new Rect(24, 10, Mathf.Max(120, x - 20 - 24), 74);
 
             float top = TopBar + Gap;

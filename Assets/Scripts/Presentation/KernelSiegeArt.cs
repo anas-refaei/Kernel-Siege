@@ -19,6 +19,7 @@ namespace KernelSiege
         public TextAsset Mission1, Level1;
         public TextAsset CampaignAnimationJson;   // GameData/Animation/campaign_animation.json
         public TextAsset MenuJson;                // GameData/Menu/menu.json
+        public TextAsset CampaignUiJson;          // GameData/UI/campaign_ui.json (the campaign screens' look and texts)
         public Font LogoFont, BodyFont, BodyBoldFont;   // Orbitron (logo, titles), Rajdhani SemiBold / Bold (menu text)
         public Shader UnlitShader;                // URP Unlit: referenced here so player builds include it (map sky/fog, campaign fx use Shader.Find)
 
@@ -78,7 +79,7 @@ namespace KernelSiege
             var art = Resources.Load<KernelSiegeArt>(ResourceName);
 #if UNITY_EDITOR
             // missing or older than the campaign fields: fill a fresh copy from the Assets folder
-            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.CampaignAnimationJson == null || art.MenuJson == null || art.LogoFont == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
+            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.CampaignAnimationJson == null || art.MenuJson == null || art.LogoFont == null || art.CampaignUiJson == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
 #endif
             return art;
         }
@@ -110,6 +111,7 @@ namespace KernelSiege
             art.Level1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Levels/level1_power_on_v2.json");
             art.CampaignAnimationJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Animation/campaign_animation.json");
             art.MenuJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Menu/menu.json");
+            art.CampaignUiJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/UI/campaign_ui.json");
             art.UnlitShader = Shader.Find("Universal Render Pipeline/Unlit");
             art.LogoFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/Fonts/Orbitron/Orbitron[wght].ttf");
             art.BodyFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/Art/Fonts/Rajdhani/Rajdhani-SemiBold.ttf");

@@ -102,12 +102,14 @@ namespace KernelSiege
         public static string Label(SchedulingAlgorithm a) { return Name(a) + " (" + a + ")"; }
     }
 
-    public enum KsIcon { Star, Gem, Circle, Triangle, Diamond, Square, Hexagon, Burst }
+    public enum KsIcon { Star, Gem, Circle, Triangle, Diamond, Square, Hexagon, Burst, Lock, Clock, Tower }
 
     // Small immediate-mode UI kit on a virtual canvas: height 1080, width follows the screen aspect.
     public static class KsGui
     {
         public static float Scale { get; private set; }
+        // The campaign theme while the campaign draws (null elsewhere: Trials and the Lab keep the plain look).
+        public static CampaignTheme Theme;
         public static float W { get; private set; }
         public static float H { get; private set; }
         static readonly Dictionary<int, Texture2D> textures = new Dictionary<int, Texture2D>();
@@ -150,6 +152,7 @@ namespace KernelSiege
 
         public static void Panel(Rect r, Color? accent = null)
         {
+            if (Theme != null) { KsTheme.Panel(r, accent); return; }
             Fill(r, KsColors.Panel);
             Outline(r, KsColors.Border);
             if (accent.HasValue) Fill(new Rect(r.x, r.y, r.width, 3), accent.Value);
@@ -157,10 +160,13 @@ namespace KernelSiege
 
         public static GUIStyle Style(int size, Color color, bool bold = false, TextAnchor anchor = TextAnchor.UpperLeft, bool wrap = false)
         {
-            string key = size + "|" + color + "|" + bold + "|" + anchor + "|" + wrap;
+            Font font = null;
+            if (Theme != null) { size = Theme.TextSize(size); font = bold ? Theme.BoldFont : Theme.BodyFont; }
+            string key = size + "|" + color + "|" + bold + "|" + anchor + "|" + wrap + "|" + (font != null ? font.name : "-");
             GUIStyle s;
             if (styles.TryGetValue(key, out s)) return s;
             s = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, wordWrap = wrap, richText = true, clipping = TextClipping.Clip };
+            if (font != null) { s.font = font; bold = false; }   // Rajdhani Bold is its own font file
             s.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             s.normal.textColor = color; s.padding = new RectOffset(0, 0, 0, 0); s.margin = new RectOffset(0, 0, 0, 0);
             styles[key] = s;
@@ -179,6 +185,7 @@ namespace KernelSiege
 
         public static bool Button(Rect r, string text, Color? accent = null, bool selected = false, bool enabled = true, int size = 20)
         {
+            if (Theme != null) return KsTheme.Button(r, text, accent, selected, enabled, size);
             Color a = accent ?? KsColors.Accent;
             bool hover = enabled && r.Contains(Event.current.mousePosition);
             Color bg = selected ? new Color(a.r * 0.35f, a.g * 0.35f, a.b * 0.35f, 0.98f) : hover ? new Color(0.1f, 0.16f, 0.24f, 0.98f) : KsColors.PanelLight;
@@ -208,6 +215,7 @@ namespace KernelSiege
 
         public static void Chip(Rect r, Color c, string text, int size = 16)
         {
+            if (Theme != null) { KsTheme.Tag(r, text, c, Theme.TextSize(size)); return; }
             Fill(r, c);
             Text(r, text, size, Luma(c) > 0.55f ? new Color(0.05f, 0.06f, 0.08f) : Color.white, true, TextAnchor.MiddleCenter);
         }
@@ -251,7 +259,7 @@ namespace KernelSiege
             int n = IconSize;
             t = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color[n * n];
-            var shape = IconShape(icon);
+            var parts = IconParts(icon);
             var facet = icon == KsIcon.Gem ? new[] { new Vector2(0.24f, 0.12f), new Vector2(0.76f, 0.12f), new Vector2(0.9f, 0.34f), new Vector2(0.1f, 0.34f) } : null;
             const int ss = 4;   // 4x4 samples per pixel for smooth edges
             for (int y = 0; y < n; y++)
@@ -263,7 +271,9 @@ namespace KernelSiege
                         {
                             // shape space: (0,0) top-left, (1,1) bottom-right; texture rows go bottom-up
                             var p = new Vector2((x + (sx + 0.5f) / ss) / n, 1 - (y + (sy + 0.5f) / ss) / n);
-                            if (Inside(shape, p)) { inside++; if (facet != null && Inside(facet, p)) top++; }
+                            bool on = false;
+                            foreach (var part in parts) if (Inside(part.Key, p)) on = part.Value;
+                            if (on) { inside++; if (facet != null && Inside(facet, p)) top++; }
                         }
                     float a = inside / (float)(ss * ss);
                     float shade = facet == null ? 1 : Mathf.Lerp(0.78f, 1f, inside > 0 ? top / (float)inside : 0);
@@ -272,6 +282,37 @@ namespace KernelSiege
             t.SetPixels(px); t.Apply();
             icons[icon] = t;
             return t;
+        }
+
+        // An icon as parts in order: true = add the polygon, false = cut it out (the last part a point is in wins).
+        public static List<KeyValuePair<Vector2[], bool>> IconParts(KsIcon icon)
+        {
+            var list = new List<KeyValuePair<Vector2[], bool>>();
+            System.Action<Vector2[], bool> add = (p, on) => list.Add(new KeyValuePair<Vector2[], bool>(p, on));
+            System.Func<float, float, float, float, Vector2[]> box = (x0, y0, x1, y1) => new[] { new Vector2(x0, y0), new Vector2(x1, y0), new Vector2(x1, y1), new Vector2(x0, y1) };
+            switch (icon)
+            {
+                case KsIcon.Lock:
+                    add(Regular(40, 0.27f, 0, new Vector2(0.5f, 0.38f)), true);       // shackle
+                    add(Regular(40, 0.17f, 0, new Vector2(0.5f, 0.38f)), false);
+                    add(box(0.15f, 0.44f, 0.85f, 0.93f), true);                         // body
+                    add(box(0.46f, 0.58f, 0.54f, 0.78f), false);                        // keyhole
+                    break;
+                case KsIcon.Clock:
+                    add(Regular(40, 0.46f, 0, new Vector2(0.5f, 0.5f)), true);
+                    add(Regular(40, 0.36f, 0, new Vector2(0.5f, 0.5f)), false);
+                    add(box(0.46f, 0.2f, 0.54f, 0.54f), true);                          // hands
+                    add(box(0.46f, 0.46f, 0.74f, 0.54f), true);
+                    break;
+                case KsIcon.Tower:
+                    add(new[] { new Vector2(0.14f, 0.92f), new Vector2(0.86f, 0.92f), new Vector2(0.74f, 0.7f), new Vector2(0.26f, 0.7f) }, true);   // base
+                    add(box(0.3f, 0.38f, 0.7f, 0.72f), true);                           // body
+                    add(box(0.5f, 0.44f, 0.94f, 0.54f), true);                          // barrel
+                    add(Regular(30, 0.17f, 0, new Vector2(0.5f, 0.36f)), true);         // turret
+                    break;
+                default: add(IconShape(icon), true); break;
+            }
+            return list;
         }
 
         // Outline of an icon in shape space (0..1, y down).
@@ -302,10 +343,12 @@ namespace KernelSiege
             return p;
         }
 
-        static Vector2[] Regular(int sides, float r, float turn)
+        static Vector2[] Regular(int sides, float r, float turn) { return Regular(sides, r, turn, new Vector2(0.5f, 0.5f)); }
+
+        static Vector2[] Regular(int sides, float r, float turn, Vector2 c)
         {
             var p = new Vector2[sides];
-            for (int i = 0; i < sides; i++) { float a = 2 * Mathf.PI * (i + turn) / sides; p[i] = new Vector2(0.5f + Mathf.Cos(a) * r, 0.5f + Mathf.Sin(a) * r); }
+            for (int i = 0; i < sides; i++) { float a = 2 * Mathf.PI * (i + turn) / sides; p[i] = new Vector2(c.x + Mathf.Cos(a) * r, c.y + Mathf.Sin(a) * r); }
             return p;
         }
 
@@ -323,6 +366,10 @@ namespace KernelSiege
             Fill(new Rect(r.x, r.y, r.width * Mathf.Clamp01(fraction), r.height), c);
         }
 
-        public static void Dim(float alpha) { Fill(new Rect(0, 0, W, H), new Color(0.01f, 0.015f, 0.03f, alpha)); }
+        public static void Dim(float alpha)
+        {
+            var c = Theme != null ? Theme.BackdropDim : new Color(0.01f, 0.015f, 0.03f, 1);
+            Fill(new Rect(0, 0, W, H), new Color(c.r, c.g, c.b, alpha * (Theme != null ? c.a / 0.6f : 1)));
+        }
     }
 }

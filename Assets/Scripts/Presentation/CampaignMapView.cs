@@ -31,7 +31,7 @@ namespace KernelSiege
             public Renderer[] Glow; public TowerView Tower; public SchedulingAlgorithm? Algorithm; public float Radius = 1; public int Tier = 1;
         }
         sealed class Drifter { public Transform T; public float Speed; }
-        sealed class CoverCloud { public Transform T; public Vector2 Start, Dir; public float Delay, Size, Depth; }
+        sealed class CoverCloud { public Transform T; public Vector2 Start, Dir; public float Delay, Size, Depth, Radius; }
 
         KernelSiegeArt art;
         Camera background;
@@ -497,13 +497,43 @@ namespace KernelSiege
                 go.transform.SetParent(Camera.transform, false);
                 go.transform.localRotation = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, (i * 137.5f) % 360, 0);
                 // sunflower spiral over the screen, in half-screen units
-                float r = 1.3f * Mathf.Sqrt((i + 0.5f) / count), a = i * 2.39996f;
-                var start = new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+                var start = CloudStart(i, count); float r = start.magnitude;
                 maxR = Mathf.Max(maxR, r);
-                cover.Add(new CoverCloud { T = go.transform, Start = start, Dir = start.sqrMagnitude > 0.0001f ? start.normalized : Vector2.right, Delay = r, Size = (1.15f + 0.25f * ((i * 7) % 5) / 4f) / foot, Depth = 10 + i * 0.4f });
+                float k = CloudSpan(i);
+                // on screen the cloud spans k half-heights across its footprint; turned by its spin it reaches at most k/sqrt(2) from its centre
+                cover.Add(new CoverCloud { T = go.transform, Start = start, Dir = start.sqrMagnitude > 0.0001f ? start.normalized : Vector2.right, Delay = r, Size = k / foot, Depth = 10 + i * 0.4f, Radius = CloudReach(k) });
             }
             foreach (var c in cover) c.Delay = maxR > 0 ? 0.5f * c.Delay / maxR : 0;
             coverOpen = 0;
+        }
+
+        // the part of the opening by which every cloud is fully off screen (campaign_ui.json timings.cloudClearFraction)
+        public float CloudClearFraction = 0.8f;
+
+        // Sunflower spiral over the screen in half-screen units, and each cloud's width in half-heights.
+        public static Vector2 CloudStart(int i, int count)
+        {
+            float r = 1.3f * Mathf.Sqrt((i + 0.5f) / Mathf.Max(1, count)), a = i * 2.39996f;
+            return new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+        }
+        public static float CloudSpan(int i) { return 1.15f + 0.25f * ((i * 7) % 5) / 4f; }
+
+        public static float CloudReach(float span) { return span * 0.7072f + 0.02f; }
+
+        // Where a cover cloud is (x in half-widths, y in half-heights from the screen centre) at an opening progress.
+        // Each cloud starts moving at delay * clearAt and is fully past the screen edge, its whole size included,
+        // at clearAt: from then on nothing covers the map. radius is in half-heights.
+        public static Vector2 CloudPosition(Vector2 start, Vector2 dir, float delay, float radius, float progress, float clearAt, float aspect)
+        {
+            aspect = Mathf.Max(0.1f, aspect); clearAt = Mathf.Clamp(clearAt, 0.05f, 1);
+            float begin = Mathf.Clamp01(delay) * clearAt;
+            float t = Mathf.Clamp01((progress - begin) / Mathf.Max(0.01f, clearAt - begin));
+            t = t * t * (3 - 2 * t);
+            float need = float.MaxValue;
+            if (Mathf.Abs(dir.x) > 0.001f) need = Mathf.Min(need, (1 + radius / aspect + 0.04f - start.x * Mathf.Sign(dir.x)) / Mathf.Abs(dir.x));
+            if (Mathf.Abs(dir.y) > 0.001f) need = Mathf.Min(need, (1 + radius + 0.04f - start.y * Mathf.Sign(dir.y)) / Mathf.Abs(dir.y));
+            if (need == float.MaxValue) need = 0;
+            return start + dir * Mathf.Max(0, need) * t;
         }
 
         public void SetCloudCover(float progress) { coverOpen = Mathf.Clamp01(progress); if (coverOpen >= 1) ClearCloudCover(); }
@@ -516,9 +546,7 @@ namespace KernelSiege
             foreach (var c in cover)
             {
                 if (c.T == null) continue;
-                float t = Mathf.Clamp01((coverOpen - c.Delay) / Mathf.Max(0.01f, 1 - c.Delay));
-                t = t * t * (3 - 2 * t);
-                var p = c.Start + c.Dir * 2.6f * t;
+                var p = CloudPosition(c.Start, c.Dir, c.Delay, c.Radius, coverOpen, CloudClearFraction, halfW / halfH);
                 c.T.localPosition = new Vector3(p.x * halfW, p.y * halfH, c.Depth);
                 c.T.localScale = Vector3.one * c.Size * halfH;
             }
