@@ -184,8 +184,10 @@ namespace KernelSiege
             if (t.Target.HasValue) rows.Add(new QueueRow { Section = Section.Running, Enemy = Enemy(t.Target.Value, k) });
             foreach (int id in t.ReadyQueue) rows.Add(new QueueRow { Section = Section.Ready, Enemy = Enemy(id, k) });
             var range = Mission.Pad(pad);
-            int first = range != null && range.RangeTiles.Count > 0 ? range.RangeTiles[0] : 0;
-            foreach (var e in enemyAt[k].Values.Where(e => e.State == ProcessState.New && e.Tile < first).OrderByDescending(e => e.Tile).ThenBy(e => e.Id).Take(coming))
+            // on the pad's own road(s) only (Mission 2 has two), before its first range tile there
+            System.Func<int, int> firstOn = road => { var tiles = range != null ? range.TilesOn(road) : null; return tiles != null && tiles.Count > 0 ? tiles[0] : -1; };
+            System.Func<int, int> roadOf = id => { EnemyMetrics em; return metrics.TryGetValue(id, out em) ? em.Road : 0; };
+            foreach (var e in enemyAt[k].Values.Where(e => e.State == ProcessState.New && firstOn(roadOf(e.Id)) >= 0 && e.Tile < firstOn(roadOf(e.Id))).OrderByDescending(e => e.Tile).ThenBy(e => e.Id).Take(coming))
                 rows.Add(new QueueRow { Section = Section.Coming, Enemy = Enemy(e.Id, k) });
             // finished in an earlier turn after being in this tower's queue (destroyed here, or missed)
             var seen = new HashSet<int>();
@@ -216,6 +218,8 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return "earliest arrival first";
                 case SchedulingAlgorithm.SJF: return "shortest burst (total HP) first";
                 case SchedulingAlgorithm.SRTF: return "least HP left first";
+                case SchedulingAlgorithm.RoundRobin: return "first come, first served in turns of " + GameRules.RoundRobinQuantum;
+                case SchedulingAlgorithm.PriorityPreemptive: return "most crystals first, switches at once";
                 default: return "most crystals (priority) first";
             }
         }
@@ -228,6 +232,7 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return "arrived t=" + e.Arrival;
                 case SchedulingAlgorithm.SJF: return "burst " + e.Burst;
                 case SchedulingAlgorithm.SRTF: return "left " + e.Hp;
+                case SchedulingAlgorithm.RoundRobin: return "arrived t=" + e.Arrival;
                 default: return "priority " + e.Priority;
             }
         }

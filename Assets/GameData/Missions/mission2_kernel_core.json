@@ -1,0 +1,765 @@
+{
+  "format": "kernel-siege-mission/2",
+  "id": "mission2_kernel_core",
+  "name": "Kernel Core",
+  "campaign": "Boot Sequence",
+  "level": "level2_kernel_core",
+  "goal": "Hold the Core: two roads, five towers, four waves.",
+  "roads": [
+    {
+      "id": "A",
+      "length": 24
+    },
+    {
+      "id": "B",
+      "length": 23
+    }
+  ],
+  "crystals": 20,
+  "crystalsPerMiss": 1,
+  "stealCarried": true,
+  "changesPerStage": 2,
+  "allowMoves": true,
+  "bestStolen": 7,
+  "towerBudget": 5,
+  "promotionThreshold": 10,
+  "towerTypes": [
+    {
+      "name": "Sentinel",
+      "algorithm": "FCFS",
+      "line": "First come, first served: locks on the earliest arrival."
+    },
+    {
+      "name": "Sniper",
+      "algorithm": "SJF",
+      "line": "Shortest job first: locks on the smallest total HP."
+    },
+    {
+      "name": "Finisher",
+      "algorithm": "SRTF",
+      "line": "Preemptive: every turn it switches to the enemy with the least HP left."
+    },
+    {
+      "name": "Guardian",
+      "algorithm": "Priority",
+      "line": "Priority: locks on the enemy carrying the most crystals."
+    }
+  ],
+  "enemyTypes": [
+    {
+      "type": "Scout",
+      "hp": 2,
+      "crystals": 0,
+      "speed": 2,
+      "scale": 1.35
+    },
+    {
+      "type": "Swarm",
+      "hp": 1,
+      "crystals": 0,
+      "speed": 2,
+      "scale": 1.35
+    },
+    {
+      "type": "Carrier",
+      "hp": 4,
+      "crystals": 3,
+      "speed": 1,
+      "scale": 1.35
+    },
+    {
+      "type": "Tank",
+      "hp": 8,
+      "crystals": 1,
+      "speed": 1,
+      "scale": 1.5
+    },
+    {
+      "type": "Boss",
+      "hp": 14,
+      "crystals": 3,
+      "speed": 1,
+      "scale": 1.7
+    }
+  ],
+  "stars": [
+    {
+      "maxStolen": 8,
+      "stars": 3
+    },
+    {
+      "maxStolen": 13,
+      "stars": 2
+    },
+    {
+      "maxStolen": 19,
+      "stars": 1
+    }
+  ],
+  "pads": [
+    {
+      "pad": 1,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 2,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            8,
+            9,
+            18,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 3,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 4,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            7,
+            8,
+            19,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 5,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            20,
+            21,
+            22,
+            23
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 6,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            16,
+            17,
+            18,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 7,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            16,
+            17,
+            18,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 8,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            19,
+            20,
+            21,
+            22
+          ]
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "name": "Wave 1 - Boot",
+      "workload": "Boot: Tanks on road B, Scout streams on both roads",
+      "hint": "Split your five towers between the two roads",
+      "allowedTowers": [
+        "FCFS",
+        "SJF"
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "Tank",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 2,
+          "type": "Scout",
+          "spawn": 4,
+          "road": "A"
+        },
+        {
+          "id": 3,
+          "type": "Tank",
+          "spawn": 4,
+          "road": "B"
+        },
+        {
+          "id": 4,
+          "type": "Scout",
+          "spawn": 5,
+          "road": "A"
+        },
+        {
+          "id": 5,
+          "type": "Scout",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 6,
+          "type": "Scout",
+          "spawn": 6,
+          "road": "B"
+        },
+        {
+          "id": 7,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "A"
+        },
+        {
+          "id": 8,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "A"
+        },
+        {
+          "id": 9,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 10,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "A"
+        },
+        {
+          "id": 11,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 12,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 13,
+          "type": "Scout",
+          "spawn": 9,
+          "road": "A"
+        },
+        {
+          "id": 14,
+          "type": "Scout",
+          "spawn": 10,
+          "road": "A"
+        },
+        {
+          "id": 15,
+          "type": "Scout",
+          "spawn": 10,
+          "road": "B"
+        },
+        {
+          "id": 16,
+          "type": "Scout",
+          "spawn": 10,
+          "road": "B"
+        },
+        {
+          "id": 17,
+          "type": "Scout",
+          "spawn": 11,
+          "road": "B"
+        },
+        {
+          "id": 18,
+          "type": "Scout",
+          "spawn": 12,
+          "road": "A"
+        },
+        {
+          "id": 19,
+          "type": "Scout",
+          "spawn": 12,
+          "road": "B"
+        },
+        {
+          "id": 20,
+          "type": "Scout",
+          "spawn": 14,
+          "road": "A"
+        }
+      ]
+    },
+    {
+      "name": "Wave 2 - Interrupts",
+      "workload": "Interrupts: Tanks under fire on road B while fast Swarm drones cut in",
+      "hint": "Finisher unlocked: it switches to the weakest enemy every turn",
+      "allowedTowers": [
+        "FCFS",
+        "SJF",
+        "SRTF"
+      ],
+      "enemies": [
+        {
+          "id": 21,
+          "type": "Swarm",
+          "spawn": 0,
+          "road": "B"
+        },
+        {
+          "id": 22,
+          "type": "Swarm",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 23,
+          "type": "Tank",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 24,
+          "type": "Swarm",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 25,
+          "type": "Scout",
+          "spawn": 3,
+          "road": "B"
+        },
+        {
+          "id": 26,
+          "type": "Tank",
+          "spawn": 4,
+          "road": "B"
+        },
+        {
+          "id": 27,
+          "type": "Swarm",
+          "spawn": 4,
+          "road": "B"
+        },
+        {
+          "id": 28,
+          "type": "Tank",
+          "spawn": 5,
+          "road": "B"
+        },
+        {
+          "id": 29,
+          "type": "Scout",
+          "spawn": 5,
+          "road": "B"
+        },
+        {
+          "id": 30,
+          "type": "Swarm",
+          "spawn": 6,
+          "road": "B"
+        },
+        {
+          "id": 31,
+          "type": "Tank",
+          "spawn": 6,
+          "road": "B"
+        },
+        {
+          "id": 32,
+          "type": "Swarm",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 33,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 34,
+          "type": "Swarm",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 35,
+          "type": "Swarm",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 36,
+          "type": "Scout",
+          "spawn": 9,
+          "road": "B"
+        },
+        {
+          "id": 37,
+          "type": "Swarm",
+          "spawn": 9,
+          "road": "B"
+        },
+        {
+          "id": 38,
+          "type": "Tank",
+          "spawn": 9,
+          "road": "B"
+        },
+        {
+          "id": 39,
+          "type": "Swarm",
+          "spawn": 11,
+          "road": "A"
+        },
+        {
+          "id": 40,
+          "type": "Scout",
+          "spawn": 11,
+          "road": "A"
+        },
+        {
+          "id": 41,
+          "type": "Swarm",
+          "spawn": 12,
+          "road": "A"
+        },
+        {
+          "id": 42,
+          "type": "Scout",
+          "spawn": 13,
+          "road": "A"
+        },
+        {
+          "id": 43,
+          "type": "Scout",
+          "spawn": 15,
+          "road": "A"
+        },
+        {
+          "id": 44,
+          "type": "Scout",
+          "spawn": 17,
+          "road": "A"
+        }
+      ]
+    },
+    {
+      "name": "Wave 3 - Hostage Data",
+      "workload": "Hostage data: Carriers (3 crystals each) hide among Scouts on road B",
+      "hint": "Guardian unlocked: it serves the enemy carrying the most crystals",
+      "allowedTowers": [
+        "FCFS",
+        "SJF",
+        "SRTF",
+        "Priority"
+      ],
+      "enemies": [
+        {
+          "id": 45,
+          "type": "Scout",
+          "spawn": 0,
+          "road": "A"
+        },
+        {
+          "id": 46,
+          "type": "Scout",
+          "spawn": 1,
+          "road": "A"
+        },
+        {
+          "id": 47,
+          "type": "Scout",
+          "spawn": 2,
+          "road": "A"
+        },
+        {
+          "id": 48,
+          "type": "Carrier",
+          "spawn": 5,
+          "road": "B"
+        },
+        {
+          "id": 49,
+          "type": "Scout",
+          "spawn": 5,
+          "road": "B"
+        },
+        {
+          "id": 50,
+          "type": "Scout",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 51,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "A"
+        },
+        {
+          "id": 52,
+          "type": "Carrier",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 53,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 54,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 55,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "A"
+        },
+        {
+          "id": 56,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "A"
+        },
+        {
+          "id": 57,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "A"
+        },
+        {
+          "id": 58,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 59,
+          "type": "Carrier",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 60,
+          "type": "Carrier",
+          "spawn": 9,
+          "road": "B"
+        },
+        {
+          "id": 61,
+          "type": "Scout",
+          "spawn": 9,
+          "road": "B"
+        },
+        {
+          "id": 62,
+          "type": "Carrier",
+          "spawn": 10,
+          "road": "B"
+        },
+        {
+          "id": 63,
+          "type": "Carrier",
+          "spawn": 10,
+          "road": "B"
+        },
+        {
+          "id": 64,
+          "type": "Scout",
+          "spawn": 11,
+          "road": "B"
+        },
+        {
+          "id": 65,
+          "type": "Scout",
+          "spawn": 12,
+          "road": "B"
+        },
+        {
+          "id": 66,
+          "type": "Carrier",
+          "spawn": 13,
+          "road": "A"
+        }
+      ]
+    },
+    {
+      "name": "Wave 4 - Kernel Panic",
+      "workload": "Kernel panic: the Boss leads a Tank column on road A, a Carrier opens road B",
+      "hint": "The Boss carries 3 crystals: who will stop it first?",
+      "allowedTowers": [
+        "FCFS",
+        "SJF",
+        "SRTF",
+        "Priority"
+      ],
+      "enemies": [
+        {
+          "id": 67,
+          "type": "Carrier",
+          "spawn": 0,
+          "road": "B"
+        },
+        {
+          "id": 68,
+          "type": "Boss",
+          "spawn": 1,
+          "road": "A"
+        },
+        {
+          "id": 69,
+          "type": "Scout",
+          "spawn": 3,
+          "road": "A"
+        },
+        {
+          "id": 70,
+          "type": "Scout",
+          "spawn": 4,
+          "road": "A"
+        },
+        {
+          "id": 71,
+          "type": "Tank",
+          "spawn": 4,
+          "road": "A"
+        },
+        {
+          "id": 72,
+          "type": "Tank",
+          "spawn": 5,
+          "road": "A"
+        },
+        {
+          "id": 73,
+          "type": "Scout",
+          "spawn": 5,
+          "road": "A"
+        },
+        {
+          "id": 74,
+          "type": "Scout",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 75,
+          "type": "Tank",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 76,
+          "type": "Swarm",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 77,
+          "type": "Swarm",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 78,
+          "type": "Scout",
+          "spawn": 10,
+          "road": "B"
+        },
+        {
+          "id": 79,
+          "type": "Scout",
+          "spawn": 12,
+          "road": "B"
+        },
+        {
+          "id": 80,
+          "type": "Scout",
+          "spawn": 14,
+          "road": "B"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "introCloudsOpenSeconds": 2.2,
+    "introCameraSeconds": 2.6,
+    "introStartZoom": 2.2,
+    "introStartYaw": 25,
+    "introCloudCount": 26,
+    "introTowerLightSeconds": 0.9,
+    "introTitleFadeSeconds": 0.6,
+    "introTitleHoldSeconds": 1.4,
+    "deployCameraRotation": [
+      90,
+      0,
+      0
+    ],
+    "playbackSecondsPerTurn": 0.5,
+    "playbackMinZoom": 0.35,
+    "hintConvoyMinHp": 4,
+    "hintConvoyMinWaiting": 2,
+    "hintStarveTurns": 5,
+    "hintIdleUtilization": 0.3
+  }
+}

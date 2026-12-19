@@ -23,6 +23,8 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return new Color(0.3f, 0.58f, 1f);
                 case SchedulingAlgorithm.SJF: return new Color(0.35f, 0.92f, 0.45f);
                 case SchedulingAlgorithm.SRTF: return new Color(1f, 0.4f, 0.3f);
+                case SchedulingAlgorithm.RoundRobin: return new Color(0.96f, 0.9f, 0.74f);   // Carousel: ivory
+                case SchedulingAlgorithm.PriorityPreemptive: return new Color(1f, 0.42f, 0.78f);   // Warden: magenta
                 default: return new Color(1f, 0.78f, 0.25f);
             }
         }
@@ -84,11 +86,19 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return "Sentinel";
                 case SchedulingAlgorithm.SJF: return "Sniper";
                 case SchedulingAlgorithm.SRTF: return "Finisher";
+                case SchedulingAlgorithm.RoundRobin: return "Carousel";
+                case SchedulingAlgorithm.PriorityPreemptive: return "Warden";
                 default: return "Guardian";
             }
         }
-        public static bool Preemptive(SchedulingAlgorithm a) { return a == SchedulingAlgorithm.SRTF; }
-        public static string Kind(SchedulingAlgorithm a) { return Preemptive(a) ? "Preemptive" : "Non-preemptive"; }
+        public static bool Preemptive(SchedulingAlgorithm a) { return a == SchedulingAlgorithm.SRTF || a == SchedulingAlgorithm.RoundRobin || a == SchedulingAlgorithm.PriorityPreemptive; }
+        // Short algorithm label for tags and tables ("PriorityPreemptive" is too long for a tag).
+        public static string Tag(SchedulingAlgorithm a) { return a == SchedulingAlgorithm.PriorityPreemptive ? "P-Prio" : a == SchedulingAlgorithm.RoundRobin ? "RR" : a.ToString(); }
+        public static string Kind(SchedulingAlgorithm a)
+        {
+            if (a == SchedulingAlgorithm.RoundRobin) return "Preemptive (quantum " + GameRules.RoundRobinQuantum + ")";
+            return Preemptive(a) ? "Preemptive" : "Non-preemptive";
+        }
         public static string Rule(SchedulingAlgorithm a)
         {
             switch (a)
@@ -96,6 +106,8 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return "Shoots the enemy that arrived first and stays locked until it is destroyed.";
                 case SchedulingAlgorithm.SJF: return "Picks the enemy with the smallest total HP (burst), then stays locked until it is destroyed.";
                 case SchedulingAlgorithm.SRTF: return "Every turn, shoots the enemy with the least HP left and switches at once when a weaker one arrives.";
+                case SchedulingAlgorithm.PriorityPreemptive: return "Always shoots the enemy carrying the most crystals and switches at once when a more urgent one arrives.";
+                case SchedulingAlgorithm.RoundRobin: return "Takes turns: shoots the front enemy for at most " + GameRules.RoundRobinQuantum + " turns, then sends it to the back of the queue.";
                 default: return "Picks the enemy carrying the most crystals (3 = most urgent), then stays locked until it is destroyed.";
             }
         }

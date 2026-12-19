@@ -152,7 +152,7 @@ namespace KernelSiege
             // the campaign has its own animated Boss (spider) and Tank; Trials and the Lab keep the original models
             string model = e.Type == EnemyPreset.Boss ? "Enemy_Boss_Spider" : e.Type == EnemyPreset.Tank ? "Enemy_Tank_Anim" : null;
             var prefab = model != null ? art.MapModel(model) : null;
-            var go = Instantiate(prefab != null ? prefab : art.Enemy(e.Type), map.RoadPoint(0), Quaternion.identity, map.Root);
+            var go = Instantiate(prefab != null ? prefab : art.Enemy(e.Type), map.RoadPoint(e.Road, 0), Quaternion.identity, map.Root);
             go.name = "E" + e.Id + "_" + e.Type;
             MissionEnemyType et;
             if (mission.EnemyTypes.TryGetValue(e.Type, out et)) go.transform.localScale *= et.Scale;   // before Bind: it records the base scale
@@ -210,13 +210,14 @@ namespace KernelSiege
                 if (f > MoveFrom && e.NextTile != e.Tile)
                 {
                     float u = Mathf.Clamp01((f - MoveFrom) / (1 - MoveFrom));
-                    tile = Mathf.Lerp(e.Tile, missed && mk == k ? Mathf.Max(e.NextTile, mission.RoadLength) : e.NextTile, u * u * (3 - 2 * u));
+                    tile = Mathf.Lerp(e.Tile, missed && mk == k ? Mathf.Max(e.NextTile, mission.RoadLengthOf(info[id].Road)) : e.NextTile, u * u * (3 - 2 * u));
                 }
+                int road = info[id].Road;
                 int prevHp = k > 0 && byTurn[k - 1].ContainsKey(id) && byTurn[k - 1][id].State != ProcessState.NotArrived ? byTurn[k - 1][id].HP : info[id].HP;
                 int hp = f < ShotAt ? prevHp : e.HP;
-                var dir = map.RoadDirection(tile);
+                var dir = map.RoadDirection(road, tile);
                 var side = Vector3.Cross(Vector3.up, dir).normalized * (((id % 3) - 1) * LaneWidth);
-                v.Place(map.RoadPoint(tile) + side, Quaternion.LookRotation(dir), hp, appear);
+                v.Place(map.RoadPoint(road, tile) + side, Quaternion.LookRotation(dir), hp, appear);
             }
             EnemiesLeft = EnemiesTotal - gone;
 
@@ -225,6 +226,7 @@ namespace KernelSiege
             {
                 var tv = map.TowerViewOn(tt.Pad);
                 if (tv == null) continue;
+                if (tt.Algorithm == SchedulingAlgorithm.RoundRobin) tv.SetPips(tt.QuantumLeft);   // Carousel: shots left in the quantum
                 EnemyView target;
                 if (tt.Target.HasValue && f < 1 && views.TryGetValue(tt.Target.Value, out target) && target != null && target.gameObject.activeSelf)
                 { tv.AimAt(target.AimPoint); tv.SetPowered(true); }
@@ -248,16 +250,19 @@ namespace KernelSiege
                 if (tv == null || !views.TryGetValue(tt.Target.Value, out target) || target == null) continue;
                 EnemyTurn e;
                 if (!byTurn[t].TryGetValue(tt.Target.Value, out e)) continue;
-                var aim = map.RoadPoint(e.Tile) + Vector3.up * 0.35f;
+                var aim = map.RoadPoint(info[tt.Target.Value].Road, e.Tile) + Vector3.up * 0.35f;
                 tv.AimAt(aim); tv.SetPowered(true); tv.Fire();
+                KsAudio.Shot(tt.Algorithm);
+                if (destroyedAt.TryGetValue(tt.Target.Value, out var dt0) && dt0 == t) KsAudio.Sfx("destroy", 0.6f);
                 bool sniper = tt.Algorithm == SchedulingAlgorithm.SJF;
-                var prefab = map.Art.MapModel(sniper ? "FX_Beam_Sniper" : "FX_Bolt_Sentinel");
-                if (prefab == null) prefab = map.Art.Bolt;
+                var prefab = Projectile(map.Art, tt.Algorithm);
                 if (prefab == null) continue;
                 var bolt = Instantiate(prefab, tv.MuzzlePosition, Quaternion.identity, map.Root);
                 foreach (var r in bolt.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; }
                 float spt = mission.Presentation != null ? mission.Presentation.SecondsPerTurn : 1;
-                bolt.AddComponent<BoltFx>().Launch(tv.MuzzlePosition, aim, (sniper ? 0.12f : 0.24f) * Mathf.Min(1, spt / Mathf.Max(0.25f, Speed)), target);
+                float boltSeconds = (sniper ? 0.12f : 0.24f) * Mathf.Min(1, spt / Mathf.Max(0.25f, Speed));
+                if (tv.IsThrower) bolt.AddComponent<BoltFx>().Lob(aim, Mathf.Max(0.3f, boltSeconds), target, 0.9f, TowerView.ThrowWindUp, tv.MuzzlePoint);   // the Carousel lobs its bomb
+                else bolt.AddComponent<BoltFx>().Launch(tv.MuzzlePosition, aim, boltSeconds, target);
             }
         }
 
@@ -351,7 +356,7 @@ namespace KernelSiege
                 if (dead)
                 {
                     gone++;
-                    if (a.DeathPlaying) a.Update(map.Motion, default(EnemyFrame), dt, extras);
+                    if (a.DeathPlaying) a.Update(map.MotionOf(info[id].Road), default(EnemyFrame), dt, extras);
                     else if (!a.Dead) a.Hide();
                     continue;
                 }
@@ -362,11 +367,11 @@ namespace KernelSiege
                 bool wasOn = before != null && before.State != ProcessState.NotArrived;
                 var fr = new EnemyFrame
                 {
-                    Clock = Clock, F = f, From = e.Tile, To = theft ? Mathf.Max(e.NextTile, mission.RoadLength) : e.NextTile,
+                    Clock = Clock, F = f, From = e.Tile, To = theft ? Mathf.Max(e.NextTile, mission.RoadLengthOf(info[id].Road)) : e.NextTile,
                     ArrivalTurn = !wasOn, MovedBefore = wasOn && before.NextTile != before.Tile, Theft = theft, Live = live,
                     Hp = f < d.turn.shotAt ? (wasOn ? before.HP : info[id].HP) : e.HP, Tower = Nearest(a.Position),
                 };
-                a.Update(map.Motion, fr, dt, extras);
+                a.Update(map.MotionOf(info[id].Road), fr, dt, extras);
             }
             EnemiesLeft = EnemiesTotal - gone;
 
@@ -375,6 +380,7 @@ namespace KernelSiege
             {
                 var tv = map.TowerViewOn(tt.Pad);
                 if (tv == null) continue;
+                if (tt.Algorithm == SchedulingAlgorithm.RoundRobin) tv.SetPips(tt.QuantumLeft);
                 CampaignEnemyAnimator target;
                 Vector3? aim = null;
                 if (tt.Target.HasValue && f < 1 && animators.TryGetValue(tt.Target.Value, out target) && !target.Dead && target.View.gameObject.activeSelf) aim = target.AimPoint;
@@ -401,15 +407,16 @@ namespace KernelSiege
                 int id = tt.Target.Value;
                 CampaignEnemyAnimator a;
                 if (!animators.TryGetValue(id, out a)) continue;
-                if (Crossed(t + d.turn.shotAt - proj)) Launch(tt.Pad, a, sniper, proj, spt, extras);
+                if (Crossed(t + d.turn.shotAt - proj)) { Launch(tt.Pad, a, sniper, proj, spt, extras); KsAudio.Shot(tt.Algorithm); }
                 if (Crossed(t + d.turn.shotAt))
                 {
                     int dk;
-                    if (destroyedAt.TryGetValue(id, out dk) && dk == t) a.Die(true, extras); else a.Hit(extras);
+                    if (destroyedAt.TryGetValue(id, out dk) && dk == t) { a.Die(true, extras); KsAudio.Sfx("destroy", 0.7f); } else a.Hit(extras);
                 }
             }
             if (Crossed(t + d.theft.startTurns))
             {
+                if (missedAt.ContainsValue(t)) KsAudio.Sfx("steal", 0.9f);
                 int before = t > 0 ? Stage.Turns[t - 1].CrystalsLeft : crystalsAtStart, slot = before, after = Stage.Turns[t].CrystalsLeft;
                 var thieves = new List<int>();
                 foreach (var kv in missedAt) if (kv.Value == t) thieves.Add(kv.Key);
@@ -418,7 +425,7 @@ namespace KernelSiege
                 {
                     CampaignEnemyAnimator a;
                     if (!animators.TryGetValue(id, out a)) continue;
-                    int take = Mathf.Min(info[id].Crystals, slot - after);
+                    int take = Mathf.Min(mission.StealOf(info[id]), slot - after);
                     for (int i = 0; i < take; i++) { slot--; a.Steal(map.Art.Crystal, map.CrystalSlot(slot), map.Root); }
                 }
             }
@@ -436,12 +443,21 @@ namespace KernelSiege
                 fx.FlashBall(tv.MuzzlePosition, c, Animation.Data.tower.muzzleFlashSize, 0.12f);
                 if (extras) fx.Glow(tv.MuzzlePosition, c, 3, 2.5f, 0.15f);
             }
-            var prefab = map.Art.MapModel(sniper ? "FX_Beam_Sniper" : "FX_Bolt_Sentinel");
-            if (prefab == null) prefab = map.Art.Bolt;
+            var prefab = Projectile(map.Art, map.TowerOn(pad) ?? (sniper ? SchedulingAlgorithm.SJF : SchedulingAlgorithm.FCFS));
             if (prefab == null) return;
             var bolt = Instantiate(prefab, tv.MuzzlePosition, Quaternion.identity, map.Root);
             foreach (var r in bolt.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; }
-            bolt.AddComponent<BoltFx>().Launch(tv.MuzzlePosition, aim, CampaignAnimation.Seconds(projectileTurns, spt, Speed), null);
+            float seconds = CampaignAnimation.Seconds(projectileTurns, spt, Speed);
+            if (tv.IsThrower) bolt.AddComponent<BoltFx>().Lob(aim, Mathf.Max(0.3f, seconds), null, 0.9f, TowerView.ThrowWindUp, tv.MuzzlePoint);   // the Carousel lobs its bomb
+            else bolt.AddComponent<BoltFx>().Launch(tv.MuzzlePosition, aim, seconds, null);
+        }
+
+        // Each tower type fires its own projectile model (FX_*); the plain bolt when a model is missing.
+        public static GameObject Projectile(KernelSiegeArt art, SchedulingAlgorithm a)
+        {
+            var m = art.AnyModel(KernelSiegeArt.ProjectileName(a));
+            if (m == null) m = art.MapModel("FX_Bolt_Sentinel");
+            return m != null ? m : art.Bolt;
         }
 
         CampaignTowerAnimator NewTowerAnimator(int pad)

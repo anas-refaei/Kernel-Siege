@@ -8,7 +8,18 @@ namespace KernelSiege
     public sealed class MissionDefinition
     {
         public string Id, Name, Campaign, Level, Goal;
-        public int RoadLength;
+        public int RoadLength;                                          // length of the first road (Mission 1: the only road)
+        IReadOnlyList<MissionRoad> roads;
+        // At least one; index = MissionEnemy.Road. Not set (hand-made definitions) = one road of RoadLength tiles.
+        public IReadOnlyList<MissionRoad> Roads
+        {
+            get { return roads ?? new List<MissionRoad> { new MissionRoad { Index = 0, Id = "A", Length = RoadLength } }.AsReadOnly(); }
+            set { roads = value; }
+        }
+        public bool StealCarried;                                       // a miss steals CrystalsPerMiss + carried crystals
+        public int ChangesPerStage = 1;                                 // towers that may change between stages
+        public bool AllowMoves;                                         // a change may move a tower to a free pad (Mission 2)
+        public int BestStolen = -1;                                     // display only: best run found by the balance search (-1 = unknown)
         public int Crystals;
         public int CrystalsPerMiss;
         public int TowerBudget;
@@ -21,6 +32,11 @@ namespace KernelSiege
         public MissionPresentation Presentation;                        // null = the file has no presentation block
 
         public MissionPad Pad(int number) { return Pads.FirstOrDefault(p => p.Number == number); }
+        public int RoadLengthOf(int road) { return road >= 0 && road < Roads.Count ? Roads[road].Length : RoadLength; }
+        public int MaxRoadLength { get { return Roads.Max(r => r.Length); } }
+        public bool MultiRoad { get { return Roads.Count > 1; } }
+        // Crystals a missed enemy takes from the Crystal Tower / Core.
+        public int StealOf(MissionEnemy e) { return CrystalsPerMiss + (StealCarried && e != null ? e.Crystals : 0); }
         public MissionTowerType TowerType(SchedulingAlgorithm a) { return TowerTypes.FirstOrDefault(t => t.Algorithm == a); }
         public bool Allows(SchedulingAlgorithm a) { return TowerType(a) != null; }
         public bool Allows(SchedulingAlgorithm a, int stageIndex) { return stageIndex >= 0 && stageIndex < Stages.Count && Stages[stageIndex].Allows(a); }
@@ -58,8 +74,25 @@ namespace KernelSiege
     public sealed class MissionPad
     {
         public int Number;
-        public IReadOnlyList<int> RangeTiles;   // sorted
-        public bool Covers(int tile) { foreach (int t in RangeTiles) if (t == tile) return true; return false; }
+        public IReadOnlyList<int> RangeTiles;   // sorted, first road (Mission 1: the only road)
+        public IReadOnlyList<IReadOnlyList<int>> Ranges;   // sorted tiles per road index (Ranges[0] == RangeTiles)
+        public bool Covers(int tile) { return Covers(0, tile); }
+        public bool Covers(int road, int tile)
+        {
+            if (Ranges == null) { if (road != 0) return false; foreach (int t in RangeTiles) if (t == tile) return true; return false; }
+            if (road < 0 || road >= Ranges.Count) return false;
+            foreach (int t in Ranges[road]) if (t == tile) return true;
+            return false;
+        }
+        public IReadOnlyList<int> TilesOn(int road) { return Ranges == null ? (road == 0 ? RangeTiles : new int[0]) : road >= 0 && road < Ranges.Count ? Ranges[road] : new int[0]; }
+        public int TileCount { get { return Ranges == null ? RangeTiles.Count : Ranges.Sum(r => r.Count); } }
+    }
+
+    public sealed class MissionRoad
+    {
+        public int Index;
+        public string Id;
+        public int Length;
     }
 
     public sealed class MissionPresentation
@@ -97,6 +130,7 @@ namespace KernelSiege
     public sealed class MissionEnemy
     {
         public int Id, Spawn, HP, Crystals, Speed;
+        public int Road;                         // road index (0 = first road)
         public EnemyPreset Type;
         // The process seen by the schedulers' Compare: arrival = spawn turn, burst = HP, priority = crystals.
         public ProcessData Process { get { return new ProcessData(Id, Spawn, HP, Crystals); } }
@@ -114,6 +148,7 @@ namespace KernelSiege
     public static class MissionValidator
     {
         public const string Format = "kernel-siege-mission/1";
+        public const string Format2 = "kernel-siege-mission/2";   // several roads, carried crystals stolen, N changes
         public const int MaxEnemiesPerStage = 99;
         public const int MaxSpawnTurn = 10000;
 
@@ -121,10 +156,32 @@ namespace KernelSiege
         {
             var errors = new List<string>();
             if (f == null) { errors.Add("the file is empty or is not JSON"); throw new MissionDataException(source, errors); }
-            if (f.format != Format) errors.Add("format must be \"" + Format + "\" (found \"" + f.format + "\")");
+            if (f.format != Format && f.format != Format2) errors.Add("format must be \"" + Format + "\" or \"" + Format2 + "\" (found \"" + f.format + "\")");
+            bool v2 = f.format == Format2;
+            if (!v2 && (f.roads != null && f.roads.Length > 0 || f.stealCarried || f.changesPerStage > 1 || f.allowMoves)) errors.Add("roads, stealCarried, changesPerStage and allowMoves need format \"" + Format2 + "\"");
             if (string.IsNullOrWhiteSpace(f.id)) errors.Add("id is missing");
             if (string.IsNullOrWhiteSpace(f.name)) errors.Add("name is missing");
-            if (f.roadLength < 2 || f.roadLength > 500) errors.Add("roadLength must be 2 to 500 (found " + f.roadLength + ")");
+            // roads: format 2 lists them; otherwise one road of roadLength tiles
+            var roads = new List<MissionRoad>();
+            if (f.roads != null && f.roads.Length > 0)
+            {
+                for (int i = 0; i < f.roads.Length; i++)
+                {
+                    var r = f.roads[i];
+                    if (r == null || string.IsNullOrWhiteSpace(r.id)) { errors.Add("roads[" + i + "]: id is missing"); continue; }
+                    if (roads.Any(x => x.Id == r.id)) { errors.Add("roads: road " + r.id + " is listed twice"); continue; }
+                    if (r.length < 2 || r.length > 500) { errors.Add("road " + r.id + ": length must be 2 to 500 (found " + r.length + ")"); continue; }
+                    roads.Add(new MissionRoad { Index = roads.Count, Id = r.id.Trim(), Length = r.length });
+                }
+                if (roads.Count > 0 && f.roadLength != 0 && f.roadLength != roads[0].Length) errors.Add("roadLength " + f.roadLength + " must match the first road's length " + roads[0].Length + " (or be left out)");
+                if (roads.Count > 0) f.roadLength = roads[0].Length;
+            }
+            else
+            {
+                if (f.roadLength < 2 || f.roadLength > 500) errors.Add("roadLength must be 2 to 500 (found " + f.roadLength + ")");
+                roads.Add(new MissionRoad { Index = 0, Id = "A", Length = f.roadLength });
+            }
+            if (f.changesPerStage < 0 || f.changesPerStage > 10) errors.Add("changesPerStage must be 0 to 10 (found " + f.changesPerStage + ")");
             if (f.crystals < 1 || f.crystals > 99) errors.Add("crystals must be 1 to 99 (found " + f.crystals + ")");
             if (f.crystalsPerMiss < 1 || f.crystalsPerMiss > Math.Max(1, f.crystals)) errors.Add("crystalsPerMiss must be 1 to crystals (found " + f.crystalsPerMiss + ")");
             if (f.promotionThreshold < 1) errors.Add("promotionThreshold must be 1 or more (found " + f.promotionThreshold + ")");
@@ -138,7 +195,7 @@ namespace KernelSiege
                     var t = f.towerTypes[i]; string at = "towerTypes[" + i + "]";
                     if (t == null) { errors.Add(at + " is empty"); continue; }
                     SchedulingAlgorithm a;
-                    if (!TryEnum(t.algorithm, out a)) { errors.Add(at + " (" + t.name + "): unknown algorithm \"" + t.algorithm + "\" (use FCFS, SJF, SRTF or Priority)"); continue; }
+                    if (!TryEnum(t.algorithm, out a)) { errors.Add(at + " (" + t.name + "): unknown algorithm \"" + t.algorithm + "\" (use FCFS, SJF, SRTF, Priority, PriorityPreemptive or RoundRobin)"); continue; }
                     if (string.IsNullOrWhiteSpace(t.name)) errors.Add(at + ": name is missing");
                     if (towers.Any(x => x.Algorithm == a)) { errors.Add(at + ": algorithm " + a + " is listed twice"); continue; }
                     towers.Add(new MissionTowerType { Name = t.name, Algorithm = a, Line = t.line ?? "" });
@@ -193,6 +250,32 @@ namespace KernelSiege
                     at = "pad " + p.pad;
                     if (p.pad < 1) { errors.Add("pads[" + i + "]: pad number must be 1 or more (found " + p.pad + ")"); continue; }
                     if (pads.Any(x => x.Number == p.pad)) { errors.Add(at + " is listed twice"); continue; }
+                    if (p.ranges != null && p.ranges.Length > 0)
+                    {
+                        // format 2: tiles per road
+                        if (p.rangeTiles != null && p.rangeTiles.Length > 0) { errors.Add(at + ": use either rangeTiles or ranges, not both"); continue; }
+                        var per = roads.Select(r => new List<int>()).ToList();
+                        bool okR = true;
+                        foreach (var rr in p.ranges)
+                        {
+                            if (rr == null) { errors.Add(at + ": a ranges row is empty"); okR = false; continue; }
+                            var road = roads.FirstOrDefault(r => r.Id == (rr.road ?? "").Trim());
+                            if (road == null) { errors.Add(at + ": ranges names unknown road \"" + rr.road + "\""); okR = false; continue; }
+                            foreach (int tile in rr.tiles ?? new int[0])
+                            {
+                                if (tile < 0 || tile >= road.Length) { errors.Add(at + ": range tile " + tile + " is off road " + road.Id + " (0-" + (road.Length - 1) + ")"); okR = false; }
+                                else if (per[road.Index].Contains(tile)) { errors.Add(at + ": range tile " + tile + " on road " + road.Id + " is listed twice"); okR = false; }
+                                else per[road.Index].Add(tile);
+                            }
+                        }
+                        if (okR && per.All(x => x.Count == 0)) { errors.Add(at + ": ranges cover no tile"); okR = false; }
+                        if (okR)
+                        {
+                            var sorted = per.Select(x => (IReadOnlyList<int>)x.OrderBy(t => t).ToList().AsReadOnly()).ToList();
+                            pads.Add(new MissionPad { Number = p.pad, RangeTiles = sorted[0], Ranges = sorted.AsReadOnly() });
+                        }
+                        continue;
+                    }
                     if (p.rangeTiles == null || p.rangeTiles.Length == 0) { errors.Add(at + ": rangeTiles is empty"); continue; }
                     bool ok = true;
                     foreach (int tile in p.rangeTiles)
@@ -246,7 +329,14 @@ namespace KernelSiege
                         MissionEnemyType et;
                         if (!types.TryGetValue(p, out et)) { errors.Add(at + ": type " + p + " is not in enemyTypes"); continue; }
                         if (e.spawn < 0 || e.spawn > MaxSpawnTurn) { errors.Add(at + ": spawn turn must be 0 to " + MaxSpawnTurn + " (found " + e.spawn + ")"); continue; }
-                        list.Add(new MissionEnemy { Id = e.id, Type = p, Spawn = e.spawn, HP = et.HP, Crystals = et.Crystals, Speed = et.Speed });
+                        int roadIndex = 0;
+                        if (!string.IsNullOrWhiteSpace(e.road))
+                        {
+                            var road = roads.FirstOrDefault(r => r.Id == e.road.Trim());
+                            if (road == null) { errors.Add(at + ": unknown road \"" + e.road + "\""); continue; }
+                            roadIndex = road.Index;
+                        }
+                        list.Add(new MissionEnemy { Id = e.id, Type = p, Spawn = e.spawn, HP = et.HP, Crystals = et.Crystals, Speed = et.Speed, Road = roadIndex });
                     }
                     list.Sort((a, b) => a.Id.CompareTo(b.Id));
                     stages.Add(new MissionStage { Index = s, Name = string.IsNullOrWhiteSpace(st.name) ? "Stage " + (s + 1) : st.name, Workload = st.workload ?? "", Hint = st.hint ?? "", AllowedTowers = allowed.AsReadOnly(), Enemies = list.AsReadOnly() });
@@ -294,7 +384,8 @@ namespace KernelSiege
             return new MissionDefinition
             {
                 Id = f.id, Name = f.name, Campaign = f.campaign ?? "", Level = f.level ?? "", Goal = f.goal ?? "",
-                RoadLength = f.roadLength, Crystals = f.crystals, CrystalsPerMiss = f.crystalsPerMiss,
+                RoadLength = f.roadLength, Roads = roads.AsReadOnly(), StealCarried = f.stealCarried, ChangesPerStage = f.changesPerStage > 0 ? f.changesPerStage : 1, AllowMoves = f.allowMoves, BestStolen = f.bestStolen > 0 ? f.bestStolen : -1,
+                Crystals = f.crystals, CrystalsPerMiss = f.crystalsPerMiss,
                 TowerBudget = f.towerBudget, PromotionThreshold = f.promotionThreshold,
                 TowerTypes = towers.AsReadOnly(), EnemyTypes = types, Stars = stars.AsReadOnly(),
                 Pads = pads.AsReadOnly(), Stages = stages.AsReadOnly(), Presentation = look

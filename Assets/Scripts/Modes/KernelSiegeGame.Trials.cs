@@ -10,7 +10,9 @@ namespace KernelSiege
         TrialDefinition setupTrial;
         SchedulingAlgorithm setupChoice = SchedulingAlgorithm.FCFS;
         readonly Dictionary<int, Dictionary<SchedulingAlgorithm, TrialAttempt>> attempts = new Dictionary<int, Dictionary<SchedulingAlgorithm, TrialAttempt>>();
-        static readonly SchedulingAlgorithm[] AllAlgorithms = { SchedulingAlgorithm.FCFS, SchedulingAlgorithm.SJF, SchedulingAlgorithm.SRTF, SchedulingAlgorithm.Priority };
+        // The four proposal algorithms plus the bonus Round Robin (Carousel). Every screen loops over this list.
+        static readonly SchedulingAlgorithm[] AllAlgorithms = { SchedulingAlgorithm.FCFS, SchedulingAlgorithm.SJF, SchedulingAlgorithm.SRTF, SchedulingAlgorithm.Priority, SchedulingAlgorithm.RoundRobin };
+        static string AlgorithmCountWord { get { return AllAlgorithms.Length == 5 ? "FIVE" : AllAlgorithms.Length.ToString(); } }
 
         void OpenTrialSelect()
         {
@@ -76,6 +78,9 @@ namespace KernelSiege
                 18, KsColors.Muted, false, TextAnchor.UpperLeft, true);
         }
 
+        // "RR" keeps the five setup cards readable; everywhere else the enum name is used.
+        static string ShortName(SchedulingAlgorithm a) { return a == SchedulingAlgorithm.RoundRobin ? "RR" : a.ToString(); }
+
         void OpenTrialSetup(TrialDefinition trial)
         {
             setupTrial = trial; view = View.TrialSetup; run = null;
@@ -133,9 +138,10 @@ namespace KernelSiege
             var area = new Rect(710, H - 400, W - 740, 370);
             KsGui.Panel(area);
             KsGui.Text(new Rect(area.x + 24, area.y + 16, area.width - 340, 34), t.PredictionTrial ? "PREDICT: WHICH TOWER GIVES THE LOWEST AVERAGE WAITING TIME?" : "CHOOSE YOUR TOWER (ALL TOWERS HAVE IDENTICAL STATS)", 21, KsColors.Text, true, TextAnchor.MiddleLeft);
-            float gap = 16, cw = (area.width - 48 - gap * 3) / 4, ch = 230, cy = area.y + 62;
+            int n = AllAlgorithms.Length;
+            float gap = 14, cw = (area.width - 48 - gap * (n - 1)) / n, ch = 230, cy = area.y + 62;
             var tried = Attempts(t);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < n; i++)
             {
                 var a = AllAlgorithms[i];
                 var r = new Rect(area.x + 24 + i * (cw + gap), cy, cw, ch);
@@ -144,19 +150,24 @@ namespace KernelSiege
                 KsGui.Fill(r, sel ? new Color(c.r * 0.22f, c.g * 0.22f, c.b * 0.22f, 0.98f) : hover ? new Color(0.09f, 0.13f, 0.19f, 0.98f) : KsColors.PanelLight);
                 KsGui.Outline(r, sel || hover ? c : KsColors.Border, sel ? 3 : 1);
                 KsGui.Fill(new Rect(r.x, r.y, r.width, 6), c);
-                KsGui.Text(new Rect(r.x + 18, r.y + 18, r.width - 36, 34), TowerInfo.Name(a), 28, c, true);
-                KsGui.Text(new Rect(r.x + 18, r.y + 54, r.width - 36, 24), a + "  ·  " + TowerInfo.Kind(a), 17, KsColors.Text, true);
-                KsGui.Text(new Rect(r.x + 18, r.y + 84, r.width - 36, 100), TowerInfo.Rule(a), 16, KsColors.Muted, false, TextAnchor.UpperLeft, true);
+                KsGui.Text(new Rect(r.x + 14, r.y + 18, r.width - 28, 34), TowerInfo.Name(a), 26, c, true);
+                KsGui.Text(new Rect(r.x + 14, r.y + 52, r.width - 28, 44), ShortName(a) + "  ·  " + TowerInfo.Kind(a), 15, KsColors.Text, true, TextAnchor.UpperLeft, true);
+                KsGui.Text(new Rect(r.x + 14, r.y + 96, r.width - 28, 100), TowerInfo.Rule(a), 15, KsColors.Muted, false, TextAnchor.UpperLeft, true);
                 TrialAttempt prev;
                 if (tried.TryGetValue(a, out prev))
-                    KsGui.Text(new Rect(r.x + 18, r.yMax - 34, r.width - 36, 24), prev.Won ? "Tried: won" : "Tried: lost", 16, prev.Won ? KsColors.Good : KsColors.Bad, true);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && a != setupChoice) { setupChoice = a; board.SetTower(a); }
+                    KsGui.Text(new Rect(r.x + 14, r.yMax - 30, r.width - 28, 24), prev.Won ? "Tried: won" : "Tried: lost", 16, prev.Won ? KsColors.Good : KsColors.Bad, true);
+                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && a != setupChoice) { setupChoice = a; board.SetTower(a); board.PlaceFx(); }
             }
             if (KsGui.Button(new Rect(area.xMax - 300, area.yMax - 70, 276, 52), "DEPLOY  " + TowerInfo.Name(setupChoice).ToUpperInvariant() + "  >", KsColors.Tower(setupChoice), selected: true, size: 21)) DeployTrial();
             KsGui.Text(new Rect(area.x + 24, area.yMax - 62, area.width - 360, 40), "Ties are broken by earlier arrival, then by lower enemy ID.", 16, KsColors.Muted, false, TextAnchor.MiddleLeft);
         }
 
-        void OpenTrialResult() { player.Pause(); view = View.TrialResult; EndGuiPass(); }
+        void OpenTrialResult()
+        {
+            player.Pause(); view = View.TrialResult;
+            if (run != null && run.Attempt != null) KsAudio.Sfx(run.Attempt.Won ? "victory" : "defeat", 0.8f);
+            EndGuiPass();
+        }
 
         void DrawTrialResult()
         {
@@ -193,7 +204,7 @@ namespace KernelSiege
             KsGui.Text(new Rect(rightX, ry, rightW, 24), "WHY?", 16, KsColors.Muted, true); ry += 28;
             float dh = KsGui.TextHeight(t.Debrief, rightW, 18);
             KsGui.Text(new Rect(rightX, ry, rightW, dh), t.Debrief, 18, KsColors.Text, false, TextAnchor.UpperLeft, true); ry += dh + 26;
-            KsGui.Text(new Rect(rightX, ry, rightW, 24), t.PredictionTrial ? "ALL FOUR ALGORITHMS (REVEALED)" : "YOUR ATTEMPTS ON THIS TRIAL", 16, KsColors.Muted, true); ry += 30;
+            KsGui.Text(new Rect(rightX, ry, rightW, 24), t.PredictionTrial ? "ALL " + AlgorithmCountWord + " ALGORITHMS (REVEALED)" : "YOUR ATTEMPTS ON THIS TRIAL", 16, KsColors.Muted, true); ry += 30;
             var rows = t.PredictionTrial ? AllAlgorithms.Select(alg => TrialCatalog.Run(t, alg)).ToList() : Attempts(t).Values.OrderBy(v => v.Algorithm).ToList();
             double bestWt = rows.Min(v => v.Result.AverageWaitingTime);
             foreach (var v in rows)
@@ -208,7 +219,7 @@ namespace KernelSiege
                 KsGui.Text(new Rect(rr.x, rr.y, rr.width - 14, 40), tail, 17, t.PredictionTrial ? KsColors.Muted : v.Won ? KsColors.Good : KsColors.Bad, true, TextAnchor.MiddleRight);
                 ry += 46;
             }
-            if (!t.PredictionTrial && Attempts(t).Count < 4)
+            if (!t.PredictionTrial && Attempts(t).Count < AllAlgorithms.Length)
                 KsGui.Text(new Rect(rightX, ry + 4, rightW, 50), "Try the other towers on the same wave to compare them.", 16, KsColors.Muted, false, TextAnchor.UpperLeft, true);
 
             // buttons

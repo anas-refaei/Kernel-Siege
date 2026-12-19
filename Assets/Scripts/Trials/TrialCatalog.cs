@@ -40,7 +40,8 @@ namespace KernelSiege
                            "Scouts are fast: they reach the vault after 7 turns, the Tank after 14. " +
                            "Every Scout that reaches the vault steals 1 crystal; the Tank would steal 2.",
                 Debrief = "FCFS (and Priority, because the Tank carries a crystal) locks onto the Tank for 8 turns while every Scout " +
-                          "slips into the vault: the convoy effect. SJF and SRTF clear the short jobs first and still finish the Tank in time.",
+                          "slips into the vault: the convoy effect. SJF and SRTF clear the short jobs first and still finish the Tank in time. " +
+                          "Round Robin (Carousel) also wins: after 2 turns on the Tank it moves on, so every Scout gets a turn before it escapes.",
                 Wave = new[] { new ProcessData(1, 0, 8, 1), new ProcessData(2, 0, 2, 0), new ProcessData(3, 0, 1, 0), new ProcessData(4, 0, 2, 0), new ProcessData(5, 0, 1, 0) },
                 PathLength = 14, TargetCrystals = 18
             },
@@ -62,7 +63,8 @@ namespace KernelSiege
                 Briefing = "A Tank (8 HP) is already under fire when a tiny Swarm drone carrying 2 crystals appears at turn 3. " +
                            "It is fast and needs only 1 hit, but if it reaches the vault it steals 3 crystals.",
                 Debrief = "Non-preemptive towers (FCFS, SJF, Priority) stay locked on the Tank, so the drone reaches the vault. " +
-                          "Only SRTF preempts: at turn 3 the drone has 1 HP left versus the Tank's 5, so the Finisher switches, kills it, then returns to the Tank.",
+                          "SRTF preempts: at turn 3 the drone has 1 HP left versus the Tank's 5, so the Finisher switches, kills it, then returns to the Tank. " +
+                          "Round Robin preempts too: the Tank's 2-turn quantum ends, the drone gets its turn and dies before reaching the vault.",
                 Wave = new[] { new ProcessData(1, 0, 8, 1), new ProcessData(2, 3, 1, 2) },
                 PathLength = 10, TargetCrystals = 18
             },
@@ -71,7 +73,7 @@ namespace KernelSiege
                 Number = 4, Title = "Mixed Wave",
                 Lesson = "Predict the algorithm with the lowest average waiting time.",
                 Briefing = "This is the worked example from our proposal. Build the tower you PREDICT will give the lowest " +
-                           "average waiting time. After the run, all four algorithms are revealed side by side.",
+                           "average waiting time. After the run, all five algorithms (the four from the proposal plus Round Robin) are revealed side by side.",
                 Debrief = "SRTF gives the lowest average waiting time (3.50): it preempts E1 at turn 1 for the shorter E2 and always runs the job " +
                           "closest to finishing. SRTF is provably optimal for average waiting time on one CPU.",
                 Wave = new[] { new ProcessData(1, 0, 6, 1), new ProcessData(2, 1, 2, 0), new ProcessData(3, 2, 8, 3), new ProcessData(4, 3, 3, 2) },

@@ -157,7 +157,7 @@ namespace KernelSiege
             KsGui.Dim(0.8f);
             KsGui.Text(new Rect(50, 26, 1200, 26), "MODE 2", 18, KsColors.Accent, true);
             KsGui.Text(new Rect(50, 50, 1200, 56), "CUSTOM WAVE LAB", 46, KsColors.Text, true);
-            KsGui.Text(new Rect(52, 104, 1400, 30), "Enter your own task set. It runs with a single tower under all four algorithms, then shows each Gantt chart, the metrics and a comparison.", 19, KsColors.Muted);
+            KsGui.Text(new Rect(52, 104, 1400, 30), "Enter your own task set. It runs with a single tower under all five algorithms (FCFS, SJF, SRTF, Priority and Round Robin), then shows each Gantt chart, the metrics and a comparison.", 19, KsColors.Muted);
             if (KsGui.Button(new Rect(W - 210, 40, 160, 46), "< Menu", size: 18)) OpenMenu();
 
             var valid = ValidateLab();
@@ -249,7 +249,7 @@ namespace KernelSiege
                 string msg = string.Join("\n", labErrors.Take(3).ToArray()) + (labErrors.Count > 3 ? "\n+" + (labErrors.Count - 3) + " more" : "");
                 KsGui.Text(new Rect(rx, vy - 30, rw, 110), msg, 16, KsColors.Bad, true, TextAnchor.UpperLeft, true);
             }
-            if (KsGui.Button(new Rect(rx, right.yMax - 90, rw, 66), "RUN ALL FOUR ALGORITHMS  >", KsColors.Accent, selected: valid != null, enabled: valid != null, size: 22)) RunLab();
+            if (KsGui.Button(new Rect(rx, right.yMax - 90, rw, 66), "RUN ALL FIVE ALGORITHMS  >", KsColors.Accent, selected: valid != null, enabled: valid != null, size: 22)) RunLab();
         }
 
         static class Styles
@@ -283,16 +283,17 @@ namespace KernelSiege
             if (KsGui.Button(new Rect(W - 230, 40, 180, 46), "< Edit wave", size: 18)) view = View.LabEditor;
             if (KsGui.Button(new Rect(W - 430, 40, 186, 46), "Export CSV", size: 18)) ExportCsv();
 
-            string[] tabs = { "FCFS  ·  Sentinel", "SJF  ·  Sniper", "SRTF  ·  Finisher", "Priority  ·  Guardian", "COMPARISON" };
-            float tw = 300;
+            int n = AllAlgorithms.Length;
+            var tabs = AllAlgorithms.Select(a => ShortName(a) + "  ·  " + TowerInfo.Name(a)).Concat(new[] { "COMPARISON" }).ToArray();
+            float tw = Mathf.Min(300, (W - 100 - 12 * n) / (n + 1));
             for (int i = 0; i < tabs.Length; i++)
             {
-                Color c = i < 4 ? KsColors.Tower((SchedulingAlgorithm)i) : KsColors.Accent;
+                Color c = i < n ? KsColors.Tower(AllAlgorithms[i]) : KsColors.Accent;
                 if (KsGui.Button(new Rect(50 + i * (tw + 12), 124, tw, 50), tabs[i], c, labTab == i, size: 19)) labTab = i;
             }
             var area = new Rect(40, 190, W - 80, H - 230);
-            KsGui.Panel(area, labTab < 4 ? KsColors.Tower((SchedulingAlgorithm)labTab) : KsColors.Accent);
-            if (labTab < 4) DrawLabAlgorithm(area, (SchedulingAlgorithm)labTab); else DrawLabComparison(area);
+            KsGui.Panel(area, labTab < n ? KsColors.Tower(AllAlgorithms[labTab]) : KsColors.Accent);
+            if (labTab < n) DrawLabAlgorithm(area, AllAlgorithms[labTab]); else DrawLabComparison(area);
             if (!string.IsNullOrEmpty(labMessage)) KsGui.Text(new Rect(50, H - 38, W - 100, 30), labMessage, 16, labMessageColor, false, TextAnchor.MiddleLeft);
         }
 
@@ -313,14 +314,14 @@ namespace KernelSiege
 
             float by = area.yMax - 80;
             if (KsGui.Button(new Rect(x, by, 300, 56), "Watch in 3D  >", KsColors.Tower(a), selected: true, size: 20)) WatchLab(a);
-            string next = labTab < 3 ? "Next: " + TowerInfo.Label((SchedulingAlgorithm)(labTab + 1)) + "  >" : "Comparison  >";
+            string next = labTab < AllAlgorithms.Length - 1 ? "Next: " + TowerInfo.Label(AllAlgorithms[labTab + 1]) + "  >" : "Comparison  >";
             if (KsGui.Button(new Rect(area.xMax - 360, by, 330, 56), next, KsColors.Accent, size: 19)) labTab++;
         }
 
         void DrawLabComparison(Rect area)
         {
             float x = area.x + 30, y = area.y + 24, w = area.width - 60;
-            KsGui.Text(new Rect(x, y, w, 40), "COMPARISON OF ALL FOUR ALGORITHMS", 30, KsColors.Accent, true); y += 54;
+            KsGui.Text(new Rect(x, y, w, 40), "COMPARISON OF ALL " + AlgorithmCountWord + " ALGORITHMS", 30, KsColors.Accent, true); y += 54;
             string[] heads = { "Tower / algorithm", "Execution order", "Avg WT", "Avg TAT", "Avg RT", "Crystals lost" };
             float[] widths = { 0.18f, 0.42f, 0.1f, 0.1f, 0.1f, 0.1f };
             KsGui.Fill(new Rect(x, y, w, 36), new Color(0.1f, 0.15f, 0.22f, 0.95f));
@@ -350,10 +351,10 @@ namespace KernelSiege
             KsGui.Text(new Rect(x, y, leftW, 24), "GANTT CHARTS ON THE SAME TIME AXIS", 16, KsColors.Muted, true);
             int total = labResults.Values.Max(r => End(r));
             float gy = y + 32;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < AllAlgorithms.Length; i++)
             {
                 var a = AllAlgorithms[i];
-                DrawGantt(new Rect(x + 90, gy, leftW - 90, 38), labResults[a].Timeline, total, total, 15, i == 3, a.ToString());
+                DrawGantt(new Rect(x + 90, gy, leftW - 90, 38), labResults[a].Timeline, total, total, 15, i == AllAlgorithms.Length - 1, ShortName(a));
                 gy += 50;
             }
             float bx = x + leftW + 50, bw = w - leftW - 50;
@@ -363,7 +364,7 @@ namespace KernelSiege
             foreach (var a in AllAlgorithms)
             {
                 double v = labResults[a].AverageWaitingTime;
-                KsGui.Text(new Rect(bx, barY, 110, 34), a.ToString(), 17, KsColors.Text, true, TextAnchor.MiddleLeft);
+                KsGui.Text(new Rect(bx, barY, 110, 34), ShortName(a), 17, KsColors.Text, true, TextAnchor.MiddleLeft);
                 float len = (float)(v / max) * (bw - 200);
                 KsGui.Fill(new Rect(bx + 110, barY + 4, Mathf.Max(2, len), 26), KsColors.Tower(a));
                 KsGui.Text(new Rect(bx + 120 + len, barY, 90, 34), v.ToString("0.00", Inv), 17, Math.Abs(v - bWt) < 1e-9 ? KsColors.Good : KsColors.Text, true, TextAnchor.MiddleLeft);
@@ -380,8 +381,9 @@ namespace KernelSiege
             KsGui.Text(new Rect(rec.x + 20, rec.y + 42, rec.width - 40, 74), text, 18, KsColors.Text, false, TextAnchor.UpperLeft, true);
 
             float by = area.yMax - 80;
-            for (int i = 0; i < 4; i++)
-                if (KsGui.Button(new Rect(x + i * 250, by, 236, 56), "Watch " + AllAlgorithms[i] + " in 3D", KsColors.Tower(AllAlgorithms[i]), size: 18)) WatchLab(AllAlgorithms[i]);
+            float bwid = Mathf.Min(236, (leftW - 14 * (AllAlgorithms.Length - 1)) / AllAlgorithms.Length);
+            for (int i = 0; i < AllAlgorithms.Length; i++)
+                if (KsGui.Button(new Rect(x + i * (bwid + 14), by, bwid, 56), "Watch " + ShortName(AllAlgorithms[i]) + " in 3D", KsColors.Tower(AllAlgorithms[i]), size: 18)) WatchLab(AllAlgorithms[i]);
         }
 
         float Cell(float x, float y, float w, double value, double best, string format = "0.00")

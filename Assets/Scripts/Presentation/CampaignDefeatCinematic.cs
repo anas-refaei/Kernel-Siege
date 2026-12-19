@@ -55,7 +55,7 @@ namespace KernelSiege
             zoom0 = map.Zoom; pan0 = map.Pan; snap0 = map.Snap; map.Snap = false;
             vault = map.Vault;
             var prefab = map.Art != null ? map.Art.MapModel("CrystalTower_Fractured") : null;
-            if (vault == null || prefab == null) { panTo = pan0; return; }   // no 3D: the fade, the text and the panel only
+            if (vault == null || prefab == null || !map.IsCrystalTower) { panTo = pan0; return; }   // no 3D: the fade, the text and the panel only
             int damage = map.TowerDamage;
             var go = Instantiate(prefab, vault.position, vault.rotation, map.Root);
             go.name = "CrystalTower_Breaking"; go.transform.localScale = vault.localScale;

@@ -92,9 +92,9 @@
   },
   "cards": [
     { "pid": "01", "title": "SCHEDULER TRIALS", "line": "Fixed wave, one tower: pick the algorithm and see why it wins.", "tag": "4 levels", "mode": "trials", "process": "scheduler_trials", "preview": "LIVE PREVIEW  ·  TRIALS BOARD (SRTF loop)" },
-    { "pid": "02", "title": "CUSTOM WAVE LAB", "line": "Your own task set under 4 algorithms, with Gantt charts.", "tag": "Sandbox", "mode": "lab", "process": "wave_lab", "preview": "LIVE PREVIEW  ·  LAB GANTT" },
-    { "pid": "03", "title": "DEFENSE CAMPAIGN", "line": "Mission 1: Power On. Up to 4 CPUs guard the Crystal Tower.", "tag": "Mission 1 / 1", "mode": "campaign", "process": "defense_campaign", "preview": "LIVE PREVIEW  ·  MISSION 1 ISLAND" },
-    { "pid": "04", "title": "MISSION 2", "line": "coming later", "tag": "", "mode": "locked", "process": "", "preview": "" }
+    { "pid": "02", "title": "CUSTOM WAVE LAB", "line": "Your own task set under 5 algorithms, with Gantt charts.", "tag": "Sandbox", "mode": "lab", "process": "wave_lab", "preview": "LIVE PREVIEW  ·  LAB GANTT" },
+    { "pid": "03", "title": "DEFENSE CAMPAIGN", "line": "Three missions: from FCFS to preemptive priority.", "tag": "3 missions", "mode": "campaign", "process": "defense_campaign", "preview": "LIVE PREVIEW  ·  MISSION 1 ISLAND" },
+    { "pid": "04", "title": "MISSION 4", "line": "coming later", "tag": "", "mode": "locked", "process": "", "preview": "" }
   ],
   "boot": [
     { "text": "KSBIOS v{0}  (c) Kernel Siege team", "ok": false, "dim": true },

@@ -14,6 +14,36 @@ namespace KernelSiege
         CampaignMapView campaignMap;
         MissionDefinition campaignMission;
         LevelFile campaignLevel;
+        // every playable mission that loaded, by id (Mission 1 always; Mission 2 when its files are valid)
+        readonly Dictionary<string, MissionDefinition> campaignMissions = new Dictionary<string, MissionDefinition>();
+        readonly Dictionary<string, LevelFile> campaignLevels = new Dictionary<string, LevelFile>();
+
+        // Switches the campaign to another loaded mission and rebuilds the map (mission select, before the fly-down).
+        bool UseMission(string id)
+        {
+            MissionDefinition m; LevelFile l;
+            if (!campaignMissions.TryGetValue(id, out m) || !campaignLevels.TryGetValue(id, out l)) return false;
+            if (campaignMission == m) return true;
+            campaignMission = m; campaignLevel = l;
+            deployment.Clear(); stageResult = null; missionResult = null; firstPlacements = null; stagePlacements.Clear(); pending.Clear(); pendingMove.Clear();
+            campaignMap.Build(campaignLevel, campaignMission);
+            campaignMap.SetVisible(false);
+            return true;
+        }
+
+        void LoadExtraMission(TextAsset mission, TextAsset level, string missionPath, string levelPath)
+        {
+            try
+            {
+                var m = mission != null ? MissionLoader.FromJson(mission.text, System.IO.Path.GetFileName(missionPath)) : MissionLoader.FromAssetsFile(missionPath);
+                var l = level != null ? LevelLoader.FromJson(level.text, System.IO.Path.GetFileName(levelPath)) : LevelLoader.FromAssetsFile(levelPath);
+                LevelLoader.CheckAgainst(l, m);
+                campaignMissions[m.Id] = m; campaignLevels[m.Id] = l;
+            }
+            catch (ArgumentException e) { Debug.LogWarning(System.IO.Path.GetFileName(missionPath) + " is not available: " + e.Message); }
+        }
+
+        MissionDefinition LoadedMission(string id) { MissionDefinition m; return id != null && campaignMissions.TryGetValue(id, out m) ? m : null; }
         string campaignError, campaignNotice;
         CampaignPhase campaignPhase;
         float introStart;
@@ -36,9 +66,15 @@ namespace KernelSiege
             try
             {
                 var art = KernelSiegeArt.Load();
-                campaignMission = art.Mission1 != null ? MissionLoader.FromJson(art.Mission1.text, "mission1_power_on.json") : MissionLoader.FromAssetsFile(MissionLoader.Mission1Path);
-                campaignLevel = art.Level1 != null ? LevelLoader.FromJson(art.Level1.text, "level1_power_on_v2.json") : LevelLoader.FromAssetsFile(LevelLoader.Level1Path);
-                LevelLoader.CheckAgainst(campaignLevel, campaignMission);
+                campaignMissions.Clear(); campaignLevels.Clear();
+                var m1 = art.Mission1 != null ? MissionLoader.FromJson(art.Mission1.text, "mission1_power_on.json") : MissionLoader.FromAssetsFile(MissionLoader.Mission1Path);
+                var l1 = art.Level1 != null ? LevelLoader.FromJson(art.Level1.text, "level1_power_on_v2.json") : LevelLoader.FromAssetsFile(LevelLoader.Level1Path);
+                LevelLoader.CheckAgainst(l1, m1);
+                campaignMissions[m1.Id] = m1; campaignLevels[m1.Id] = l1;
+                // Missions 2 and 3: a broken or missing file only disables that mission, Mission 1 still plays
+                LoadExtraMission(art.Mission2, art.Level2, MissionLoader.Mission2Path, LevelLoader.Level2Path);
+                LoadExtraMission(art.Mission3, art.Level3, MissionLoader.Mission3Path, LevelLoader.Level3Path);
+                campaignMission = m1; campaignLevel = l1;
                 campaignAnimation = art.CampaignAnimationJson != null ? CampaignAnimation.FromJson(art.CampaignAnimationJson.text) : CampaignAnimation.FromAssetsFile();
                 animationFull = MenuSettings.AnimationFull(campaignAnimation.FullByDefault);   // Settings > Default animation (unset = data file)
                 LoadCampaignTheme(art);
@@ -85,7 +121,7 @@ namespace KernelSiege
         {
             if (campaignPhase == CampaignPhase.Playing && campaignError == null && stageResult != null) return PlayingFocus(w, h);
             if (campaignPhase == CampaignPhase.Select || campaignPhase == CampaignPhase.FlyDown) return new Rect(0, 0, 1, 1);
-            float bottom = campaignPhase == CampaignPhase.Change ? 308 / h : (CardBar + 8) / h;
+            float bottom = campaignPhase == CampaignPhase.Change ? (MultiStage ? (ChangesPanelHeight + 28) : 308) / h : (CardBar + 8) / h;
             return Rect.MinMaxRect(0.02f, bottom, 0.98f, 1 - (TopBar + 16) / h);
         }
 
@@ -106,6 +142,7 @@ namespace KernelSiege
             }
             if (k != null && k.escapeKey.wasPressedThisFrame) { LeaveCampaign(); return; }
             if (campaignError == null && campaignPhase == CampaignPhase.Briefing && k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) { campaignPhase = CampaignPhase.Deploy; campaignNotice = null; return; }
+            if (campaignError == null && WeaponIntroOpen && k != null && Time.unscaledTime - weaponIntroStart > 0.3f && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) { NextWeaponIntro(); return; }
             if (campaignError == null && campaignPhase == CampaignPhase.Playing) PlaybackInput(k, mouse);
         }
 
@@ -280,7 +317,11 @@ namespace KernelSiege
             KsTheme.Text(new Rect(0, H - 56, W - 30, 36), T("intro.skip"), th.Sizes.small, new Color(th.Muted.r, th.Muted.g, th.Muted.b, 0.85f), false, TextAnchor.MiddleRight);
         }
 
-        string MissionNumber() { return "1"; }
+        string MissionNumber()
+        {
+            var e = campaignCatalog != null && campaignMission != null ? campaignCatalog.Get(campaignMission.Id) : null;
+            return e != null ? e.number.ToString() : "1";
+        }
 
         // "0-1 crystals stolen" -> 3 stars ... "10 stolen" -> -1 (Defeat), from the mission's star table.
         List<KeyValuePair<string, int>> StarRules(MissionDefinition m)
@@ -333,7 +374,11 @@ namespace KernelSiege
                 KsGui.Fill(new Rect(0, bar.y, W, 2), th.Accent);
                 KsGui.Fill(new Rect(0, bar.y - 6, W, 6), new Color(th.Accent.r, th.Accent.g, th.Accent.b, 0.12f));
             }
-            for (int i = 0; i < m.TowerTypes.Count; i++) DrawTowerCard(m.TowerTypes[i], new Rect(24 + i * 496, H - CardBar + 16, 480, CardBar - 32), deploy);
+            // up to 2 types: wide cards (Mission 1); more (Mission 2 has 4): narrower, compact cards left of the budget block
+            int nt = m.TowerTypes.Count;
+            float cardGap = nt >= 6 ? 10 : 16;   // 6 types (Mission 3): a little more room for each name
+            float cardW = Mathf.Min(480, (W - 600 - 24 - cardGap * (nt - 1)) / Mathf.Max(1, nt));
+            for (int i = 0; i < nt; i++) DrawTowerCard(m.TowerTypes[i], new Rect(24 + i * (cardW + cardGap), H - CardBar + 16, cardW, CardBar - 32), deploy);
 
             float bx = W - 600;
             KsTheme.Text(new Rect(bx, H - CardBar + 14, 260, 30), T("deploy.towers"), S.label, th.Dim, true, TextAnchor.MiddleLeft);
@@ -369,20 +414,44 @@ namespace KernelSiege
             bool hover = interactive && open && r.Contains(Event.current.mousePosition);
             KsTheme.Panel(r, open ? (selected || hover ? c : th.Border) : th.Locked, selected ? 0.8f : hover ? 0.5f : 0, null,
                 open ? (selected ? new Color(c.r * 0.2f, c.g * 0.2f, c.b * 0.2f, 0.95f) : th.GlassLight) : th.Glass, true);
-            float isz = Mathf.Min(r.height - 16, 104);
-            var icon = new Rect(r.x + 10, r.center.y - isz / 2, isz, isz);
+            bool compact = r.width < 420;
+            bool narrow = r.width < 280;   // 5 tower types (Mission 3): smaller icon, text shrinks to the card
+            bool tiny = r.width < 230;     // 6 tower types: small model top-left, the rows below it use the whole card width
+            float isz = Mathf.Min(r.height - 16, tiny ? 44 : narrow ? 52 : compact ? 72 : 104);
+            var icon = tiny ? new Rect(r.x + 8, r.y + 8, isz, isz) : new Rect(r.x + 10, r.center.y - isz / 2, isz, isz);
             DrawIcon(icon, TowerIconTex(tt.Algorithm), open ? Color.white : new Color(0.32f, 0.34f, 0.4f, 0.85f));
             float x = icon.xMax + 12, w = r.xMax - 16 - x;
-            KsTheme.Title(new Rect(x, r.y + 10, w - 100, 40), tt.Name.ToUpperInvariant(), S.title, open ? th.Text : th.Muted, TextAnchor.MiddleLeft, false);
-            KsTheme.Tag(new Rect(r.xMax - 16 - 92, r.y + 14, 92, 32), tt.Algorithm.ToString(), open ? c : th.Locked, S.label);
-            KsTheme.Text(new Rect(x, r.y + 54, w, 30), T("tower." + tt.Algorithm + ".short"), S.label, open ? c : th.Dim, true, TextAnchor.MiddleLeft);
-            KsTheme.Text(new Rect(x, r.y + 86, w, 30), TowerKind(tt.Algorithm), S.small, open ? th.Muted : th.Dim, false, TextAnchor.MiddleLeft);
+            float titleX = tiny ? icon.xMax + 8 : x, titleW = tiny ? r.xMax - 10 - titleX : w;
+            if (tiny) { x = r.x + 12; w = r.width - 24; }
+            string title = tt.Name.ToUpperInvariant();
+            int tsize = S.title;
+            if (compact) while (tsize > S.minText && KsTheme.TitleWidth(th, title, tsize) > titleW) tsize--;
+            KsTheme.Title(new Rect(titleX, r.y + 10, compact ? titleW : titleW - 100, 40), title, tsize, open ? th.Text : th.Muted, TextAnchor.MiddleLeft, false);
+            if (compact) KsTheme.Tag(new Rect(x, r.y + 54, Mathf.Min(w, 110), 30), TowerInfo.Tag(tt.Algorithm), open ? c : th.Locked, S.label);
+            else
+            {
+                KsTheme.Tag(new Rect(r.xMax - 16 - 92, r.y + 14, 92, 32), TowerInfo.Tag(tt.Algorithm), open ? c : th.Locked, S.label);
+                KsTheme.Text(new Rect(x, r.y + 54, w, 30), T("tower." + tt.Algorithm + ".short"), S.label, open ? c : th.Dim, true, TextAnchor.MiddleLeft);
+            }
+            string kind = TowerKind(tt.Algorithm);
+            if (narrow && kind.IndexOf(':') > 0) kind = kind.Substring(0, kind.IndexOf(':'));   // "Non-preemptive"
+            KsTheme.Text(new Rect(x, r.y + 86, w, 30), kind, FitSmall(th, kind, w, false), open ? th.Muted : th.Dim, false, TextAnchor.MiddleLeft);
             if (!open)
             {
-                KsGui.Icon(new Rect(icon.center.x - 22, icon.center.y - 22, 44, 44), KsIcon.Lock, new Color(0.86f, 0.9f, 0.96f));
-                KsTheme.Text(new Rect(x, r.y + 116, w, 30), LockLabel(tt.Algorithm), S.small, th.Warning, true, TextAnchor.MiddleLeft);
+                float li = Mathf.Min(44, isz);
+                KsGui.Icon(new Rect(icon.center.x - li / 2, icon.center.y - li / 2, li, li), KsIcon.Lock, new Color(0.86f, 0.9f, 0.96f));
+                string lockText = narrow && campaignMission.UnlockStage(tt.Algorithm) > 0 ? T("tower.unlocksShort", campaignMission.UnlockStage(tt.Algorithm)) : LockLabel(tt.Algorithm);
+                KsTheme.Text(new Rect(x, r.y + 116, w, 30), lockText, FitSmall(th, lockText, w, true), th.Warning, true, TextAnchor.MiddleLeft);
             }
             else if (interactive && GUI.Button(r, GUIContent.none, GUIStyle.none)) deploySelected = tt.Algorithm;
+        }
+
+        // The theme's small size, shrunk (not below minText) until the line fits the card width.
+        static int FitSmall(CampaignTheme th, string text, float w, bool bold)
+        {
+            int size = th.Sizes.small;
+            while (size > th.Sizes.minText && KsMenuGfx.TextWidth(bold ? th.BoldFont : th.BodyFont, text, size) > w) size--;
+            return size;
         }
 
         string TowerKind(SchedulingAlgorithm a) { return T(TowerInfo.Preemptive(a) ? "tower.preemptive" : "tower.nonPreemptive"); }
@@ -401,7 +470,7 @@ namespace KernelSiege
             var r = new Rect(p.x + 34, p.y - 84, 420, 76);
             if (r.xMax > KsGui.W - 10) r.x = p.x - 34 - r.width;
             KsTheme.Panel(r, KsColors.Tower(on ?? deploySelected), 0.5f, null, null, true);
-            KsTheme.Text(new Rect(r.x + 16, r.y + 6, r.width - 32, 32), T("deploy.tipPad", spot, pad != null ? pad.RangeTiles.Count : 0), th.Sizes.label, th.Text, true, TextAnchor.MiddleLeft);
+            KsTheme.Text(new Rect(r.x + 16, r.y + 6, r.width - 32, 32), T("deploy.tipPad", spot, pad != null ? pad.TileCount : 0), th.Sizes.label, th.Text, true, TextAnchor.MiddleLeft);
             KsTheme.Text(new Rect(r.x + 16, r.y + 38, r.width - 32, 32), action, th.Sizes.small, th.Muted, false, TextAnchor.MiddleLeft);
         }
 
@@ -425,11 +494,20 @@ namespace KernelSiege
         void TogglePad(int spot)
         {
             campaignNotice = null;
-            if (deployment.ContainsKey(spot)) { deployment.Remove(spot); campaignMap.SetTower(spot, null); return; }
-            if (!campaignMission.Allows(deploySelected, 0)) { campaignNotice = T("deploy.lockedNotice", campaignMission.TowerType(deploySelected).Name, LockLabel(deploySelected)); return; }
-            if (deployment.Count >= campaignMission.TowerBudget) { campaignNotice = T("deploy.budgetNotice", campaignMission.TowerBudget); return; }
+            if (deployment.ContainsKey(spot)) { deployment.Remove(spot); campaignMap.SetTower(spot, null); KsAudio.Sfx("remove", 0.7f); return; }
+            if (!campaignMission.Allows(deploySelected, 0)) { campaignNotice = T("deploy.lockedNotice", campaignMission.TowerType(deploySelected).Name, LockLabel(deploySelected)); KsAudio.Sfx("ui.back", 0.6f); return; }
+            if (deployment.Count >= campaignMission.TowerBudget) { campaignNotice = T("deploy.budgetNotice", campaignMission.TowerBudget); KsAudio.Sfx("ui.back", 0.6f); return; }
             deployment[spot] = deploySelected;
             campaignMap.SetTower(spot, deploySelected);
+            PlaceFx(spot);
+        }
+
+        // A tower lands on its pad: drop-in with squash and stretch, and the placing sound.
+        void PlaceFx(int spot)
+        {
+            var tv = campaignMap.TowerViewOn(spot);
+            if (tv != null) tv.PlayPlace();
+            KsAudio.Sfx("place", 0.8f);
         }
 
         List<TowerPlacement> DeploymentList() { return deployment.Select(kv => new TowerPlacement(kv.Key, kv.Value)).ToList(); }
@@ -441,9 +519,10 @@ namespace KernelSiege
             campaignNotice = null;
             StopDefeat();
             campaignMap.SetHoverPad(0); campaignMap.ShowRange(0, Color.clear);
-            firstPlacements = DeploymentList(); missionResult = null; changePad = 0;
+            firstPlacements = DeploymentList(); missionResult = null; stagePlacements.Clear(); stagePlacements.Add(DeploymentList()); pending.Clear(); pendingMove.Clear();
             stageResult = MissionSimulator.RunStage(campaignMission, 0, firstPlacements, campaignMission.Crystals);
             campaignPhase = CampaignPhase.Playing;
+            KsAudio.Sfx("wave", 0.7f);
             // the angled game camera (the level's own angle), whole island, then zoom/pan by the player
             campaignMap.ViewRotation = null; campaignMap.Zoom = 1; campaignMap.Pan = Vector2.zero;
             if (playback == null) playback = campaignMap.gameObject.AddComponent<CampaignPlayback>();
@@ -499,7 +578,7 @@ namespace KernelSiege
             if (KsGui.Button(new Rect(W / 2 - 160, r.yMax + 20, 320, 50), T("defeat.results"), enabled: ready, size: 20))
             {
                 StopDefeat();
-                if (missionResult == null) missionResult = MissionSimulator.RunMission(campaignMission, firstPlacements);
+                if (missionResult == null) missionResult = RunPlayed();
                 ShowResults();
             }
         }
@@ -535,7 +614,7 @@ namespace KernelSiege
             if (s.StageIndex == 0 && KsGui.Button(new Rect(r.x + 36 + bw, r.yMax - 76, bw, 54), T("stage.toDeployment"))) BackToDeployment();
             if (KsGui.Button(new Rect(r.xMax - 284, r.yMax - 76, 260, 54), last ? T("stage.toResults") : T("stage.toAnalysis"), th.Accent, true))
             {
-                if (last) { if (missionResult == null) missionResult = MissionSimulator.RunMission(campaignMission, firstPlacements); ShowResults(); }
+                if (last) { if (missionResult == null) missionResult = RunPlayed(); ShowResults(); }
                 else ShowAnalysis();
             }
         }

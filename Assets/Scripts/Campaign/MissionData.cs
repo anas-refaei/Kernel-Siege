@@ -17,6 +17,13 @@ namespace KernelSiege
         public int crystalsPerMiss;
         public int towerBudget;
         public int promotionThreshold;
+        // Format 2 (Mission 2 on): several roads into the Crystal Tower / Core, the carried crystals stolen too,
+        // and more than one tower change between stages. All optional: Mission 1 (format 1) leaves them out.
+        public MissionRoadData[] roads;        // missing = one road of roadLength tiles
+        public bool stealCarried;              // a miss steals crystalsPerMiss + the crystals the enemy carries
+        public int changesPerStage;            // towers that may change algorithm between stages (0 / missing = 1)
+        public bool allowMoves;                // a change may also move a tower to another (free) pad
+        public int bestStolen;                 // display only: fewest crystals stolen found by the balance search (0 = not given)
         public MissionTowerTypeData[] towerTypes;
         public MissionEnemyTypeData[] enemyTypes;
         public MissionStarData[] stars;
@@ -75,7 +82,22 @@ namespace KernelSiege
     public class MissionPadData
     {
         public int pad;            // platform spot number in the level file (1-based); also the tower order
-        public int[] rangeTiles;   // road tile indices (0 = gate end)
+        public int[] rangeTiles;   // road tile indices (0 = gate end) on the first road
+        public MissionPadRangeData[] ranges;   // format 2: range tiles per road id (replaces rangeTiles)
+    }
+
+    [Serializable]
+    public class MissionPadRangeData
+    {
+        public string road;        // road id, e.g. "A"
+        public int[] tiles;        // tile indices on that road (may be empty)
+    }
+
+    [Serializable]
+    public class MissionRoadData
+    {
+        public string id;          // "A", "B": matches the level's path / gate id
+        public int length;         // tiles; reaching this index = the Core
     }
 
     [Serializable]
@@ -94,5 +116,6 @@ namespace KernelSiege
         public int id;
         public string type;
         public int spawn;
+        public string road;        // road id (format 2); missing = the first road
     }
 }

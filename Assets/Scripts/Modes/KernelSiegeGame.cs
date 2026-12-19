@@ -56,6 +56,7 @@ namespace KernelSiege
             player.FrameChanged += OnFrame;
             LabInit();
             MenuInit();
+            KsAudio.Ensure(transform);
             OpenMenu();
         }
 
@@ -105,6 +106,7 @@ namespace KernelSiege
         void Update()
         {
             if (StateLost()) { CloseCampaign(); ResetAttract(); view = View.Menu; }
+            KsAudio.Music(view == View.Playback || (view == View.CampaignMap && campaignPhase == CampaignPhase.Playing) ? "battle" : "menu");
             // keep the animated attract board looping behind the menu, trial list and lab screens
             if (run == null && attract != null && player.Replay == attract.Replay && player.State == PlaybackState.Finished)
             {
@@ -156,8 +158,19 @@ namespace KernelSiege
             previousFrame = frame; frame = f;
             board.SetTowerTier(TowerPromotion.Tier(CompletedNow()), !snapping && f != null);   // before Show: the new model fires
             board.Show(f, snapping);
+            board.SetQuantumPips(QuantumLeft(f));
             if (snapping || f == null || view != View.Playback || run == null) return;
             DetectEvents(f, previousFrame);
+        }
+
+        // Carousel only: turns left in the running enemy's quantum at this frame (lights the tower's pips); -1 = not Round Robin.
+        int QuantumLeft(TurnSnapshot f)
+        {
+            if (run == null || run.Algorithm != SchedulingAlgorithm.RoundRobin || run.Wave == null) return -1;
+            if (f == null) return 0;
+            int running, left;
+            RoundRobin.QueueAt(run.Wave, GameRules.RoundRobinQuantum, f.Turn, out running, out left);
+            return left;
         }
 
         void DetectEvents(TurnSnapshot f, TurnSnapshot before)
@@ -167,7 +180,7 @@ namespace KernelSiege
             {
                 int reach;
                 if (run.Vault.Breached(s.ProcessId) && run.Vault.ReachTurn.TryGetValue(s.ProcessId, out reach) && reach == f.Turn)
-                { Toast("E" + s.ProcessId + " reached the vault and stole " + run.Vault.Stolen[s.ProcessId] + " crystal" + (run.Vault.Stolen[s.ProcessId] > 1 ? "s" : ""), KsColors.Bad); return; }
+                { Toast("E" + s.ProcessId + " reached the vault and stole " + run.Vault.Stolen[s.ProcessId] + " crystal" + (run.Vault.Stolen[s.ProcessId] > 1 ? "s" : ""), KsColors.Bad); KsAudio.Sfx("steal", 0.9f); return; }
             }
             if (last.HasValue && target.HasValue && last != target)
             {
@@ -317,7 +330,7 @@ namespace KernelSiege
             float right = bottom.xMax - 18;
             if (run.Lab)
             {
-                var nextAlg = (SchedulingAlgorithm)(((int)run.Algorithm + 1) % 4);
+                var nextAlg = AllAlgorithms[(Array.IndexOf(AllAlgorithms, run.Algorithm) + 1) % AllAlgorithms.Length];
                 if (KsGui.Button(new Rect(right - 250, by, 250, 44), "Next: " + TowerInfo.Label(nextAlg) + "  >", KsColors.Tower(nextAlg), size: 17)) WatchLab(nextAlg);
                 if (KsGui.Button(new Rect(right - 450, by, 190, 44), "< Lab results", size: 18)) { player.Pause(); view = View.LabResults; }
             }
@@ -406,7 +419,14 @@ namespace KernelSiege
             if (frame != null)
             {
                 var ready = frame.Enemies.Where(e => e.Status == EnemyStatus.Ready && e.ProcessId != target).ToList();
-                ready.Sort((a, b) => SchedulerEngine.Compare(jobs[a.ProcessId], a.RemainingHP, jobs[b.ProcessId], b.RemainingHP, run.Algorithm));
+                if (run.Algorithm == SchedulingAlgorithm.RoundRobin)
+                {
+                    // Round Robin's queue is not sorted by a key: it is the FIFO order of the real schedule at turn t.
+                    int rid, left;
+                    var fifo = RoundRobin.QueueAt(run.Wave, GameRules.RoundRobinQuantum, t, out rid, out left).ToList();
+                    ready.Sort((a, b) => Rank(fifo, a.ProcessId).CompareTo(Rank(fifo, b.ProcessId)));
+                }
+                else ready.Sort((a, b) => SchedulerEngine.Compare(jobs[a.ProcessId], a.RemainingHP, jobs[b.ProcessId], b.RemainingHP, run.Algorithm));
                 if (ready.Count == 0) { KsGui.Text(new Rect(x, y, w, 30), "empty", 16, KsColors.Muted); y += 32; }
                 foreach (var s in ready)
                 {
@@ -439,6 +459,8 @@ namespace KernelSiege
             }
         }
 
+        static int Rank(List<int> order, int id) { int i = order.IndexOf(id); return i < 0 ? int.MaxValue : i; }
+
         static string QueueOrder(SchedulingAlgorithm a)
         {
             switch (a)
@@ -446,6 +468,8 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return "by arrival";
                 case SchedulingAlgorithm.SJF: return "by total HP";
                 case SchedulingAlgorithm.SRTF: return "by HP left";
+                case SchedulingAlgorithm.RoundRobin: return "round robin, quantum " + GameRules.RoundRobinQuantum;
+                case SchedulingAlgorithm.PriorityPreemptive: return "by crystals, preemptive";
                 default: return "by crystals (high first)";
             }
         }
@@ -586,7 +610,7 @@ namespace KernelSiege
             OpenLabEditor(); yield return new WaitForSeconds(0.5f); yield return shot("lab_editor");
             labRows[1].HP = "x"; yield return null; yield return shot("lab_validation");
             LoadScenario(2); RunLab(); yield return new WaitForSeconds(0.3f); yield return shot("lab_results_fcfs");
-            labTab = 4; yield return null; yield return shot("lab_comparison");
+            labTab = AllAlgorithms.Length; yield return null; yield return shot("lab_comparison");
             WatchLab(SchedulingAlgorithm.SRTF); while (frame == null || frame.Turn < 4) yield return null;
             yield return new WaitForSeconds(0.1f); yield return shot("lab_playback");
             Application.Quit();

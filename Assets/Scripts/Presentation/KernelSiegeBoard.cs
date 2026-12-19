@@ -181,6 +181,7 @@ namespace KernelSiege
             if (up && animate)
             {
                 next.PlayPromotion();
+                KsAudio.Sfx("promote", 0.7f);
                 RingBurst(KsColors.Tower(towerAlgorithm.Value));
                 PromotedAt = Time.time;
             }
@@ -364,7 +365,7 @@ namespace KernelSiege
                     var pos = EnemyPosition(s.ProcessId, s.PathTile);
                     if (appear && !snap) e.Place(s.PathTile == 0 ? portalPos + Vector3.up * TileY : pos, EnemyFacing(s.PathTile, pos), s.RemainingHP, true);
                     e.Place(pos, EnemyFacing(s.PathTile, pos), s.RemainingHP, snap);
-                    if (killedNow) pendingKill[s.ProcessId] = snap ? 0 : 0.22f;
+                    if (killedNow) { pendingKill[s.ProcessId] = snap ? 0 : 0.22f; if (!snap) KsAudio.Sfx("destroy", 0.6f); }
                 }
                 else if (s.Status == EnemyStatus.Destroyed && e.gameObject.activeSelf)
                 {
@@ -380,17 +381,28 @@ namespace KernelSiege
                     var state = frame.Enemies.Find(x => x.ProcessId == target.Value);
                     var aim = EnemyPosition(target.Value, state.PathTile) + Vector3.up * 0.35f;
                     tower.AimAt(aim); tower.SetPowered(true); tower.Fire();
-                    if (!snap && art.Bolt != null)
+                    if (!snap && towerAlgorithm.HasValue) KsAudio.Shot(towerAlgorithm.Value);
+                    // each tower type fires its own projectile model (baked colours); the tinted plain bolt as a fallback
+                    var shot = towerAlgorithm.HasValue ? CampaignPlayback.Projectile(art, towerAlgorithm.Value) : art.Bolt;
+                    if (!snap && shot != null)
                     {
-                        var bolt = Instantiate(art.Bolt, tower.MuzzlePosition, Quaternion.identity, root);
-                        if (boltMaterials != null) foreach (var r in bolt.GetComponentsInChildren<Renderer>()) r.sharedMaterials = boltMaterials;
-                        bolt.AddComponent<BoltFx>().Launch(tower.MuzzlePosition, aim, 0.2f, t);
+                        var bolt = Instantiate(shot, tower.MuzzlePosition, Quaternion.identity, root);
+                        if (shot == art.Bolt && boltMaterials != null) foreach (var r in bolt.GetComponentsInChildren<Renderer>()) r.sharedMaterials = boltMaterials;
+                        var fx = bolt.AddComponent<BoltFx>();
+                        if (tower.IsThrower) fx.Lob(aim, 0.38f, t, 0.9f, TowerView.ThrowWindUp, tower.MuzzlePoint);   // the Carousel lobs its bomb
+                        else fx.Launch(tower.MuzzlePosition, aim, 0.2f, t);
                     }
                 }
                 else tower.SetPowered(false);
             }
             SetVaultCrystals(frame.CrystalsRemaining);
         }
+
+        // The tower just chosen lands on its slot (drop-in, squash and stretch) with the placing sound.
+        public void PlaceFx() { if (tower != null) tower.PlayPlace(); KsAudio.Sfx("place", 0.8f); }
+
+        // Carousel (Round Robin): light as many quantum pips as turns are left in the current slice (-1 = not a Carousel).
+        public void SetQuantumPips(int left) { if (tower != null) tower.SetPips(left); }
 
         void SetVaultCrystals(int remaining)
         {

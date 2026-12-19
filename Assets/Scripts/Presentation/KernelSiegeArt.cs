@@ -17,6 +17,10 @@ namespace KernelSiege
         public GameObject[] MapModels = new GameObject[0];
         public Texture2D SkyTexture, FogTexture;
         public TextAsset Mission1, Level1;
+        public TextAsset Mission2, Level2;        // Mission 2 "Kernel Core" (two roads, four waves)
+        public TextAsset Mission3, Level3;        // Mission 3 "Overclock" (three roads, the Warden)
+        // Recorded sound effects in Assets/Audio/SFX (KsAudio synthesises everything else; a missing clip is synthesised too).
+        public AudioClip SfxLaser, SfxBomb, SfxCrystal, SfxMinigun;
         public TextAsset CampaignAnimationJson;   // GameData/Animation/campaign_animation.json
         public TextAsset MenuJson;                // GameData/Menu/menu.json
         public TextAsset CampaignUiJson;          // GameData/UI/campaign_ui.json (the campaign screens' look and texts)
@@ -42,8 +46,29 @@ namespace KernelSiege
                 case SchedulingAlgorithm.FCFS: return Sentinel;
                 case SchedulingAlgorithm.SJF: return Sniper;
                 case SchedulingAlgorithm.SRTF: return Finisher;
+                case SchedulingAlgorithm.RoundRobin: return Carousel(1) ?? Guardian;
+                case SchedulingAlgorithm.PriorityPreemptive: return TierModel("Tower_Warden_T1") ?? TierModel("Tower_Guardian_T3") ?? Guardian;   // the Warden (ArtSource/blender/tower_warden.py)
                 default: return Guardian;
             }
+        }
+
+        GameObject TierModel(string name)
+        {
+            if (TierModels != null) foreach (var t in TierModels) if (t != null && t.name == name) return t;
+            return null;
+        }
+
+        // The Carousel (Round Robin) lives with the tier models: Tiers/Towers/Tower_Carousel_T1 / _T2.
+        GameObject Carousel(int tier)
+        {
+            if (TierModels == null) return null;
+            GameObject t1 = null, t2 = null;
+            foreach (var t in TierModels)
+            {
+                if (t == null) continue;
+                if (t.name == "Tower_Carousel_T1") t1 = t; else if (t.name == "Tower_Carousel_T2") t2 = t;
+            }
+            return tier >= 2 && t2 != null ? t2 : t1;
         }
 
         // The model for a tower tier; falls back to tier 1 when a tier model is missing.
@@ -57,11 +82,26 @@ namespace KernelSiege
                     case SchedulingAlgorithm.FCFS: t2 = SentinelT2; break;
                     case SchedulingAlgorithm.SJF: t2 = SniperT2; break;
                     case SchedulingAlgorithm.SRTF: t2 = FinisherT2; break;
+                    case SchedulingAlgorithm.RoundRobin: t2 = Carousel(2); break;
+                    case SchedulingAlgorithm.PriorityPreemptive: t2 = TierModel("Tower_Warden_T2"); break;
                     default: t2 = GuardianT2; break;
                 }
                 if (t2 != null) return t2;
             }
             return Tower(algorithm);
+        }
+
+        // The projectile model each tower fires (Assets/Art/Models/Map/FX or Tiers/FX).
+        public static string ProjectileName(SchedulingAlgorithm a)
+        {
+            switch (a)
+            {
+                case SchedulingAlgorithm.SJF: return "FX_Beam_Sniper";
+                case SchedulingAlgorithm.SRTF: return "FX_Tracer_Finisher";
+                case SchedulingAlgorithm.Priority: case SchedulingAlgorithm.PriorityPreemptive: return "FX_Shard_Guardian";
+                case SchedulingAlgorithm.RoundRobin: return "FX_Bomb";
+                default: return "FX_Bolt_Sentinel";
+            }
         }
 
         public GameObject Enemy(EnemyPreset type)
@@ -108,7 +148,7 @@ namespace KernelSiege
             var art = Resources.Load<KernelSiegeArt>(ResourceName);
 #if UNITY_EDITOR
             // missing or older than the campaign fields: fill a fresh copy from the Assets folder
-            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.CampaignAnimationJson == null || art.MenuJson == null || art.LogoFont == null || art.CampaignUiJson == null || art.MissionSelectSceneJson == null || art.CampaignMissionsJson == null || art.TierModels == null || art.TierModels.Length == 0 || art.KeyArtAlpha == null || art.KeyArtAdditive == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
+            if (art == null || art.MapModels == null || art.MapModels.Length == 0 || art.Mission1 == null || art.Mission2 == null || art.Level2 == null || art.Mission3 == null || art.Level3 == null || art.CampaignAnimationJson == null || art.MenuJson == null || art.LogoFont == null || art.CampaignUiJson == null || art.MissionSelectSceneJson == null || art.CampaignMissionsJson == null || art.TierModels == null || art.TierModels.Length == 0 || art.KeyArtAlpha == null || art.KeyArtAdditive == null) art = EditorFill(CreateInstance<KernelSiegeArt>());
 #endif
             return art;
         }
@@ -158,6 +198,14 @@ namespace KernelSiege
             art.FogTexture = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Map/Fog_Vignette_Playback.png");
             art.Mission1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/mission1_power_on.json");
             art.Level1 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Levels/level1_power_on_v2.json");
+            art.Mission2 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/mission2_kernel_core.json");
+            art.SfxLaser = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/laser.mp3");
+            art.SfxBomb = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/bomb.mp3");
+            art.SfxCrystal = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/Crystal.mp3");
+            art.SfxMinigun = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/Minigun.mp3");
+            art.Level2 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Levels/level2_kernel_core.json");
+            art.Mission3 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Missions/mission3_overclock.json");
+            art.Level3 = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Levels/level3_overclock.json");
             art.CampaignAnimationJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Animation/campaign_animation.json");
             art.MenuJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/Menu/menu.json");
             art.CampaignUiJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/GameData/UI/campaign_ui.json");

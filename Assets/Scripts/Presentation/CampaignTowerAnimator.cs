@@ -11,6 +11,8 @@ namespace KernelSiege
         readonly float scanCenter;
         TowerView view; Vector3 basePos, baseScale;
         float yaw, velocity, time; bool started;
+        float aimWeight;          // 0 = idle scan, 1 = aiming at a target (cross-faded, so a switch never jumps)
+        float lastAimYaw;         // the last aim, kept while the weight fades back to the scan
 
         public CampaignTowerAnimator(int pad, AnimTowerData data, float scanCenterYaw)
         {
@@ -26,26 +28,34 @@ namespace KernelSiege
             if (tv != view)
             {
                 view = tv; basePos = p.localPosition; baseScale = p.localScale;
-                if (!started) { yaw = p.eulerAngles.y; velocity = 0; started = true; }
             }
             time += dt;
-            float want = yaw;
+            if (!started) { yaw = p.eulerAngles.y; velocity = 0; started = true; }
             if (aim.HasValue)
             {
                 var d = aim.Value - p.position; d.y = 0;
-                if (d.sqrMagnitude > 1e-4f) want = Quaternion.LookRotation(d).eulerAngles.y;
+                if (d.sqrMagnitude > 1e-4f) lastAimYaw = Quaternion.LookRotation(d).eulerAngles.y;
+                else if (aimWeight <= 0) lastAimYaw = yaw;
             }
-            else want = scanCenter + td.idleScanDegrees * Mathf.Sin(2 * Mathf.PI * time / td.idleScanSeconds);
+            // aim <-> scan cross-fade (slow in / slow out), so losing or finding a target never snaps the goal
+            float blend = td.aimBlendSeconds > 0 ? td.aimBlendSeconds : 0.35f;
+            aimWeight = Mathf.MoveTowards(aimWeight, aim.HasValue ? 1 : 0, dt / blend);
+            float scan = scanCenter + td.idleScanDegrees * Mathf.Sin(2 * Mathf.PI * time / td.idleScanSeconds);
+            float wgt = aimWeight * aimWeight * (3 - 2 * aimWeight);
+            float want = scan + Mathf.DeltaAngle(scan, lastAimYaw) * wgt;
 
-            // damped spring on the yaw: the damping ratio comes from the wanted overshoot
+            // damped spring on the yaw (the damping ratio comes from the wanted overshoot), with a capped turn speed
+            // and acceleration: a far target is reached at a steady speed, eased in and out, never in one jump
             float target = yaw + Mathf.DeltaAngle(yaw, want);
             float os = Mathf.Clamp(td.overshoot, 0.001f, 0.9f), ln = Mathf.Log(os);
             float zeta = td.overshoot <= 0.001f ? 1 : -ln / Mathf.Sqrt(Mathf.PI * Mathf.PI + ln * ln);
             float w = 2 * Mathf.PI * td.springFrequency;
+            float vmax = td.maxTurnSpeed > 0 ? td.maxTurnSpeed : 240, amax = td.maxTurnAccel > 0 ? td.maxTurnAccel : 900;
             for (float left = dt; left > 1e-6f;)
             {
                 float h = Mathf.Min(left, 1f / 240); left -= h;
-                velocity += (w * w * (target - yaw) - 2 * zeta * w * velocity) * h;
+                float acc = Mathf.Clamp(w * w * (target - yaw) - 2 * zeta * w * velocity, -amax, amax);
+                velocity = Mathf.Clamp(velocity + acc * h, -vmax, vmax);
                 yaw += velocity * h;
             }
             p.rotation = Quaternion.Euler(0, yaw, 0);

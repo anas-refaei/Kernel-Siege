@@ -139,7 +139,7 @@ namespace KernelSiege
             KsTheme.Text(new Rect(L.Title.x + 2, L.Title.y + 50, L.Title.width, 28), T("briefing.subtitle"), S.small, th.Muted, false, TextAnchor.MiddleLeft);
             KsTheme.Panel(L.StageNow, th.Accent, 0.6f, null, new Color(th.Accent.r, th.Accent.g, th.Accent.b, 0.18f), true);
             KsTheme.Title(new Rect(L.StageNow.x + 18, L.StageNow.y, 160, L.StageNow.height), T("briefing.stage", 1), S.label, th.Text, TextAnchor.MiddleLeft, false);
-            KsTheme.Text(new Rect(L.StageNow.x + 150, L.StageNow.y, L.StageNow.width - 160, L.StageNow.height), T("briefing.now"), S.label, th.Accent, true, TextAnchor.MiddleLeft);
+            KsTheme.Text(new Rect(L.StageNow.x + 150, L.StageNow.y, L.StageNow.width - 160, L.StageNow.height), m.Stages.Count > 2 ? T("briefing.nowShort") : T("briefing.now"), S.label, th.Accent, true, TextAnchor.MiddleLeft);
             if (Event.current.type == EventType.Repaint)
             {
                 var ar = L.StageArrow; float cy = ar.center.y;
@@ -152,19 +152,19 @@ namespace KernelSiege
                 KsTheme.Panel(L.StageNext, th.Locked, 0, null, null, true);
                 KsGui.Icon(new Rect(L.StageNext.x + 14, L.StageNext.center.y - 12, 24, 24), KsIcon.Lock, th.Muted);
                 KsTheme.Title(new Rect(L.StageNext.x + 46, L.StageNext.y, 150, L.StageNext.height), T("briefing.stage", 2), S.label, th.Muted, TextAnchor.MiddleLeft, false);
-                KsTheme.Text(new Rect(L.StageNext.x + 178, L.StageNext.y, L.StageNext.width - 188, L.StageNext.height), T("briefing.stage2Hint"), S.small, th.Warning, true, TextAnchor.MiddleLeft);
+                KsTheme.Text(new Rect(L.StageNext.x + 178, L.StageNext.y, L.StageNext.width - 188, L.StageNext.height), m.Stages.Count > 2 ? T("briefing.moreStages", m.Stages.Count - 1) : T("briefing.stage2Hint"), S.small, th.Warning, true, TextAnchor.MiddleLeft);
             }
             if (KsGui.Button(L.Menu, T("top.menu"))) { LeaveCampaign(); return; }
 
             // incoming processes
-            KsTheme.Panel(L.Enemies, null, 0.35f, T("briefing.enemies", stage.Name.ToUpperInvariant(), stage.Enemies.Count));
+            KsTheme.Panel(L.Enemies, null, 0.35f, EnemiesHeader(th, stage, L.Enemies.width));
             for (int i = 0; i < types.Count; i++) DrawEnemyCard(L.EnemyCards[i], m.EnemyTypes[types[i].Key], types[i].Value);
 
             // the Crystal Tower and the star rules
             KsTheme.Panel(L.Crystal, null, 0.35f, T("briefing.crystalTower"));
             DrawIcon(L.CrystalIcon, CrystalTowerTex(), Color.white);
             KsTheme.Title(L.CrystalCount, T("briefing.crystals", m.Crystals), S.title, th.Crystal, TextAnchor.MiddleCenter);
-            KsTheme.Text(L.CrystalLine, T("briefing.crystalLine", m.CrystalsPerMiss), S.body, th.Muted, false, TextAnchor.UpperCenter, true);
+            KsTheme.Text(L.CrystalLine, (m.StealCarried ? T("briefing.crystalLineCarried", m.CrystalsPerMiss) : T("briefing.crystalLine", m.CrystalsPerMiss)), S.body, th.Muted, false, TextAnchor.UpperCenter, true);
             var rows = StarRules(m);
             float rowH = Mathf.Min(58, L.StarRows.height / Mathf.Max(1, rows.Count)), ry = L.StarRows.y;
             foreach (var row in rows)
@@ -204,6 +204,28 @@ namespace KernelSiege
             KsTheme.Text(P.SpeedValue, T("label.perTurn", et.Speed), S.label, th.Text, true, TextAnchor.MiddleLeft);
         }
 
+        // The tower rule's size: the body size on tall cards, shrunk (not below the small size) to fit a compact card.
+        public static int RuleSize(CampaignTheme th, Font font, string rule, BriefingLayout.TowerParts P)
+        {
+            var S = th.Sizes;
+            return P.Compact ? KsTheme.FitWrapped(font, rule, P.Line.width, P.Line.height, S.body, S.small) : S.body;
+        }
+
+        // A stage name without its "Wave N - " part ("Wave 1 - Three Gates" -> "Three Gates").
+        public static string StageShortName(string name)
+        {
+            int i = (name ?? "").IndexOf(" - ");
+            return i >= 0 ? name.Substring(i + 3) : name;
+        }
+
+        // The enemies panel header: the full stage name, or its short name when the full one does not fit.
+        public static string EnemiesHeader(CampaignTheme th, MissionStage stage, float panelWidth)
+        {
+            string full = th.T("briefing.enemies", stage.Name.ToUpperInvariant(), stage.Enemies.Count);
+            if (KsTheme.TitleWidth(th, full, th.Sizes.headerText) <= panelWidth - th.Sizes.corner - 24) return full;
+            return th.T("briefing.enemies", StageShortName(stage.Name).ToUpperInvariant(), stage.Enemies.Count);
+        }
+
         void DrawBriefTowerCard(Rect r, MissionTowerType tt)
         {
             var th = campaignTheme; var S = th.Sizes;
@@ -213,9 +235,18 @@ namespace KernelSiege
             KsTheme.Panel(r, open ? col : th.Locked, open ? 0.5f : 0, null, open ? th.GlassLight : th.Glass, true);
             DrawIcon(P.Icon, TowerIconTex(tt.Algorithm), open ? Color.white : new Color(0.32f, 0.34f, 0.4f, 0.85f));
             KsTheme.Title(P.Name, tt.Name.ToUpperInvariant(), S.title, open ? th.Text : th.Muted, TextAnchor.MiddleLeft, false);
-            KsTheme.Tag(P.Tag, tt.Algorithm.ToString(), open ? col : th.Locked, S.label);
-            KsTheme.Text(P.Line, tt.Line, S.body, open ? th.Muted : th.Dim, false, TextAnchor.UpperLeft, true);
-            if (!open)
+            KsTheme.Tag(P.Tag, TowerInfo.Tag(tt.Algorithm), open ? col : th.Locked, S.label);
+            KsTheme.Text(P.Line, tt.Line, RuleSize(th, th.BodyFont, tt.Line, P), open ? th.Muted : th.Dim, false, TextAnchor.UpperLeft, true);
+            if (!open && P.Compact)
+            {
+                // model on the left: the lock sits on its upper half, a short "After stage N" on the lower half
+                float li = Mathf.Min(44, P.Lock.y - P.Icon.y - 4);
+                KsGui.Icon(new Rect(P.Icon.center.x - li / 2, P.Icon.y + 2, li, li), KsIcon.Lock, new Color(0.86f, 0.9f, 0.96f));
+                if (Event.current.type == EventType.Repaint) KsGui.Fill(P.Lock, new Color(0, 0, 0, 0.6f));
+                string lockText = T("tower.unlocksShort", campaignMission.UnlockStage(tt.Algorithm));
+                KsTheme.Text(P.Lock, lockText, S.label, th.Warning, true, TextAnchor.MiddleCenter, true);
+            }
+            else if (!open)
             {
                 KsGui.Icon(new Rect(P.Icon.center.x - 28, P.Icon.center.y - 40, 56, 56), KsIcon.Lock, new Color(0.86f, 0.9f, 0.96f));
                 if (Event.current.type == EventType.Repaint) KsGui.Fill(P.Lock, new Color(0, 0, 0, 0.6f));

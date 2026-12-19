@@ -108,7 +108,7 @@ namespace KernelSiege
         void PlaySelectedMission()
         {
             var m = campaignCatalog.Missions[selectIndex];
-            if (!campaignCatalog.CanPlay(m, campaignProgress) || m.id != campaignMission.Id) return;
+            if (!campaignCatalog.CanPlay(m, campaignProgress) || !UseMission(m.id)) return;
             campaignPhase = CampaignPhase.FlyDown;
             flyStart = Time.unscaledTime;
             missionSelect.SetFly(0, campaignTheme.Timings.cloudClearFraction);
@@ -170,8 +170,12 @@ namespace KernelSiege
             add(th.T("select.topic"), m.topic);
             if (m.playable && def != null && def.Id == m.id)
             {
-                add(th.T("select.stages"), string.Join(", ", def.Stages.Select(s =>
-                    th.T("select.stagesLine", s.Name, s.Workload.Contains(":") ? s.Workload.Substring(0, s.Workload.IndexOf(':')).Trim() : s.Workload))));
+                if (def.Stages.Count > 2)   // Mission 2: "4 waves: Boot, Interrupts, Hostage Data, Kernel Panic" (fits the panel)
+                    add(th.T("select.stages"), th.T("select.wavesLine", def.Stages.Count, string.Join(", ", def.Stages.Select(s =>
+                        s.Name.Contains(" - ") ? s.Name.Substring(s.Name.IndexOf(" - ") + 3).Trim() : s.Name))));
+                else
+                    add(th.T("select.stages"), string.Join(", ", def.Stages.Select(s =>
+                        th.T("select.stagesLine", s.Name, s.Workload.Contains(":") ? s.Workload.Substring(0, s.Workload.IndexOf(':')).Trim() : s.Workload))));
                 add(th.T("select.enemies"), string.Join(", ", ((EnemyPreset[])Enum.GetValues(typeof(EnemyPreset)))
                     .Where(e => def.EnemyTypes.ContainsKey(e)).Select(e => th.T("enemy." + e + ".name"))));
                 add(th.T("select.towers"), string.Join(", ", def.TowerTypes.Select(t => th.T("select.towerItem", t.Name, t.Algorithm))));
@@ -238,7 +242,7 @@ namespace KernelSiege
 
             // bottom: Back, the key hint on its glass strip, PLAY MISSION
             var m = campaignCatalog.Missions[selectIndex];
-            bool canPlay = campaignCatalog.CanPlay(m, campaignProgress) && m.id == campaignMission.Id;
+            bool canPlay = campaignCatalog.CanPlay(m, campaignProgress) && LoadedMission(m.id) != null;
             if (KsTheme.Button(Shift(lay.Back, -slide), T("select.back"))) { LeaveCampaign(); return; }
             if (KsTheme.Button(Shift(lay.Play, slide), T("select.play"), null, true, canPlay)) PlaySelectedMission();
             string keys = T("select.keys");
@@ -318,7 +322,7 @@ namespace KernelSiege
             KsTheme.Title(Shift(lay.DetailsName, slide), m.name.ToUpperInvariant(), S.bigTitle, campaignCatalog.IsOpen(m, campaignProgress) ? th.Accent : th.Muted);
             var body = Shift(lay.DetailsBody, slide);
             float y = body.y;
-            foreach (var row in MissionDetailRows(th, campaignCatalog, campaignProgress, m, campaignMission))
+            foreach (var row in MissionDetailRows(th, campaignCatalog, campaignProgress, m, LoadedMission(m.id) ?? campaignMission))
             {
                 KsTheme.Text(new Rect(body.x, y, body.width, RowLabelHeight(th)), row.Key, S.label, th.Accent, true, TextAnchor.MiddleLeft);
                 y += RowLabelHeight(th);

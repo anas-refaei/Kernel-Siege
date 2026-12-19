@@ -12,11 +12,20 @@ namespace KernelSiege
     //     one during its last move (tiles FromTile+1 .. Tile), so fast enemies cannot skip a range.
     //  3. Locks first (non-preemptive): a tower keeps its locked target while that target is alive and in its
     //     range; otherwise the lock is released ("left range" event when the target is still alive).
+    //     Preemptive towers (SRTF, the Finisher) keep no lock: they pick again every turn in step 4, so a weaker
+    //     enemy entering the range takes the CPU at once ("preempted" event for the one it left).
     //  4. Free towers in pad order: ready queue = alive enemies in range not already targeted this turn;
     //     pick with SchedulerEngine.Compare (FCFS earliest spawn, SJF smallest total HP; ties spawn, id).
     //  5. Each tower deals exactly 1 damage to its target. HP 0 = destroyed: CT = t + 1, completed by that tower.
-    //  6. Survivors move `speed` tiles. Reaching tile >= RoadLength = the Crystal Tower: steal CrystalsPerMiss,
+    //  6. Survivors move `speed` tiles along their own road. Reaching tile >= that road's length = the Crystal
+    //     Tower / Core: steal CrystalsPerMiss (+ the carried crystals when the mission says stealCarried),
     //     removed, MISSED (no CT, not in averages, not counted for promotion). 0 crystals = defeat, stop at once.
+    //  Several roads (Mission 2): a pad has range tiles per road; an enemy is only ever on its own road.
+    //  Round Robin (the Carousel, Mission 3): the tower keeps its own FIFO ready queue. Each turn, enemies that
+    //  entered its range join the back (spawn, id order); it serves the head for at most GameRules.RoundRobinQuantum
+    //  turns (kept like a lock), then puts that enemy at the back - behind the arrivals of that quantum - and
+    //  the next one gets the CPU ("preempted" event). Enemies another tower already took this turn are skipped,
+    //  not moved.
     public static class MissionSimulator
     {
         // ------------------------------------------------------------------ placement rules
@@ -51,15 +60,84 @@ namespace KernelSiege
                                                             : name + " cannot be used in " + m.Stages[stageIndex].Name + ".");
         }
 
-        // Between stages (before stage stageIndex): the same pads, and at most ONE tower changes its algorithm.
+        // Preemptive towers re-pick every turn instead of keeping a lock (SRTF = the Finisher, Preemptive Priority = the Warden).
+        public static bool Preemptive(SchedulingAlgorithm a) { return a == SchedulingAlgorithm.SRTF || a == SchedulingAlgorithm.PriorityPreemptive; }
+
+        // Between stages (before stage stageIndex): the same pads, and at most m.ChangesPerStage towers change
+        // their algorithm (Mission 1: ONE).
         public static void ValidateChange(MissionDefinition m, IEnumerable<TowerPlacement> before, IEnumerable<TowerPlacement> after, int stageIndex = 1)
         {
             var a = ValidatePlacement(m, before, stageIndex - 1);
             var b = ValidatePlacement(m, after, stageIndex);
+            if (m.AllowMoves)
+            {
+                // a change = a tower that is new on its pad or has a new type (a move counts once)
+                if (a.Count != b.Count) throw new ArgumentException("Between waves you keep the same number of towers (" + a.Count + ").");
+                int diff = ChangedTowers(a, b);
+                if (diff > m.ChangesPerStage) throw new ArgumentException("Only " + m.ChangesPerStage + " towers may change between waves (found " + diff + ").");
+                return;
+            }
+            string limit = m.ChangesPerStage == 1 ? "only one tower's algorithm" : "only the algorithms of up to " + m.ChangesPerStage + " towers";
             if (a.Count != b.Count || a.Where((p, i) => p.Pad != b[i].Pad).Any())
-                throw new ArgumentException("Between stages the towers stay on their pads: only one tower's algorithm may change.");
+                throw new ArgumentException("Between stages the towers stay on their pads: " + limit + " may change.");
             int changed = a.Where((p, i) => p.Algorithm != b[i].Algorithm).Count();
-            if (changed > 1) throw new ArgumentException("Only ONE tower may change its algorithm between stages (found " + changed + ").");
+            if (changed > m.ChangesPerStage)
+                throw new ArgumentException((m.ChangesPerStage == 1 ? "Only ONE tower" : "Only " + m.ChangesPerStage + " towers") + " may change its algorithm between stages (found " + changed + ").");
+        }
+
+        // Towers of `after` that are not in `before` with the same pad AND type (a moved or switched tower counts once).
+        public static int ChangedTowers(IEnumerable<TowerPlacement> before, IEnumerable<TowerPlacement> after)
+        {
+            var old = before.ToList();
+            return after.Count(p => !old.Any(o => o.Pad == p.Pad && o.Algorithm == p.Algorithm));
+        }
+
+        // A whole run from the towers of every stage (placements[0] = first stage; a missing stage keeps the previous towers).
+        // Each step is checked with ValidateChange (Mission 2: up to ChangesPerStage switches or moves).
+        public static MissionResult RunMissionPlacements(MissionDefinition m, IList<List<TowerPlacement>> placements)
+        {
+            if (placements == null || placements.Count == 0) throw new ArgumentException("No tower placement given.");
+            var current = ValidatePlacement(m, placements[0]);
+            var result = new MissionResult { CrystalsStart = m.Crystals };
+            int crystals = m.Crystals;
+            var completed = new Dictionary<int, int>();
+            for (int s = 0; s < m.Stages.Count; s++)
+            {
+                if (s > 0)
+                {
+                    var next = s < placements.Count && placements[s] != null ? placements[s] : current;
+                    ValidateChange(m, current, next, s);
+                    current = ValidatePlacement(m, next, s);
+                }
+                var stage = RunStage(m, s, current, crystals, completed);
+                result.Stages.Add(stage);
+                crystals = stage.CrystalsLeft;
+                foreach (var t in stage.Towers) completed[t.Pad] = t.CompletedTotal;
+                if (stage.Defeated) { result.Defeated = true; break; }
+            }
+            result.CrystalsLeft = crystals;
+            result.TotalStolen = m.Crystals - crystals;
+            result.Stars = result.Defeated ? 0 : m.StarsFor(result.TotalStolen);
+            return result;
+        }
+
+        // Several changes before stage stageIndex (each: pad + new algorithm; pad 0 rows are ignored).
+        public static List<TowerPlacement> ApplyChanges(MissionDefinition m, IEnumerable<TowerPlacement> before, IEnumerable<TowerPlacement> changes, int stageIndex)
+        {
+            var start = ValidatePlacement(m, before, stageIndex - 1);
+            var list = start.Select(p => new TowerPlacement(p.Pad, p.Algorithm)).ToList();
+            if (changes != null)
+                foreach (var c in changes)
+                {
+                    if (c == null || c.Pad == 0) continue;
+                    var t = list.Find(x => x.Pad == c.Pad);
+                    if (t == null) throw new ArgumentException("There is no tower on pad " + c.Pad + " to change.");
+                    if (!m.Allows(c.Algorithm)) throw new ArgumentException("Tower type " + c.Algorithm + " is not available in this mission.");
+                    CheckUnlocked(m, c.Algorithm, stageIndex);
+                    t.Algorithm = c.Algorithm;
+                }
+            ValidateChange(m, start, list, stageIndex);
+            return list;
         }
 
         // The one allowed change: pad 0 = keep all towers as they are.
@@ -76,6 +154,32 @@ namespace KernelSiege
         }
 
         // ------------------------------------------------------------------ whole mission
+        // Several changes per stage: changes[i] = the changes applied before stage i + 1 (null / empty = keep all).
+        public static MissionResult RunMission(MissionDefinition m, IEnumerable<TowerPlacement> firstStage, IList<TowerPlacement[]> changes)
+        {
+            var placements = ValidatePlacement(m, firstStage);
+            var result = new MissionResult { CrystalsStart = m.Crystals };
+            int crystals = m.Crystals;
+            var completed = new Dictionary<int, int>();
+            for (int s = 0; s < m.Stages.Count; s++)
+            {
+                if (s > 0)
+                {
+                    var c = changes != null && s - 1 < changes.Count ? changes[s - 1] : null;
+                    placements = ApplyChanges(m, placements, c, s);
+                }
+                var stage = RunStage(m, s, placements, crystals, completed);
+                result.Stages.Add(stage);
+                crystals = stage.CrystalsLeft;
+                foreach (var t in stage.Towers) completed[t.Pad] = t.CompletedTotal;
+                if (stage.Defeated) { result.Defeated = true; break; }
+            }
+            result.CrystalsLeft = crystals;
+            result.TotalStolen = m.Crystals - crystals;
+            result.Stars = result.Defeated ? 0 : m.StarsFor(result.TotalStolen);
+            return result;
+        }
+
         // changes[i] is applied before stage i + 1 (pad 0 = keep all). Missing changes = keep all.
         public static MissionResult RunMission(MissionDefinition m, IEnumerable<TowerPlacement> firstStage, params TowerPlacement[] changes)
         {
@@ -112,6 +216,7 @@ namespace KernelSiege
             public int Tile = -1, From = -1, HP;
             public EnemyMetrics M;
             public int LastPad;
+            public int Road { get { return E.Road; } }
             public bool Alive { get { return Spawned && !Done; } }
         }
 
@@ -120,6 +225,8 @@ namespace KernelSiege
             public TowerPlacement Place; public MissionPad Pad;
             public int? Lock, LastTarget;
             public TowerMetrics M; public long QueueSum;
+            public int Quantum;                              // Round Robin: turns left in the running quantum
+            public List<int> RrQueue = new List<int>();      // Round Robin: waiting enemies, FIFO
         }
 
         public static StageResult RunStage(MissionDefinition m, int stageIndex, IEnumerable<TowerPlacement> placements, int crystalsAtStart, IReadOnlyDictionary<int, int> completedBefore = null)
@@ -136,7 +243,7 @@ namespace KernelSiege
             var live = new List<Live>();
             foreach (var e in stage.Enemies)
             {
-                var metrics = new EnemyMetrics { Id = e.Id, Type = e.Type, Arrival = e.Spawn, Burst = e.HP, Crystals = e.Crystals, Speed = e.Speed };
+                var metrics = new EnemyMetrics { Id = e.Id, Type = e.Type, Arrival = e.Spawn, Burst = e.HP, Crystals = e.Crystals, Speed = e.Speed, Road = e.Road };
                 live.Add(new Live { E = e, P = e.Process, HP = e.HP, M = metrics });
                 result.Enemies.Add(metrics);
             }
@@ -153,7 +260,7 @@ namespace KernelSiege
 
             int crystals = crystalsAtStart, open = live.Count;
             int lastSpawn = live.Max(x => x.E.Spawn);
-            int limit = lastSpawn + m.RoadLength + 2;   // every enemy moves >= 1 tile per turn
+            int limit = lastSpawn + m.MaxRoadLength + 2;   // every enemy moves >= 1 tile per turn
             bool defeat = false;
             for (int t = 0; open > 0 && !defeat; t++)
             {
@@ -175,10 +282,35 @@ namespace KernelSiege
                 var target = new Dictionary<Cpu, Live>();
                 var keptLock = new HashSet<Cpu>();
                 var claimed = new HashSet<int>();
+                var preemptFrom = new Dictionary<Cpu, int>();
                 foreach (var c in cpus)
                 {
+                    if (c.Place.Algorithm == SchedulingAlgorithm.RoundRobin)
+                    {
+                        // its own FIFO queue: drop the gone, append newcomers (the running enemy is not queued)
+                        c.RrQueue.RemoveAll(id => !byId[id].Alive || !InRange(byId[id], c.Pad));
+                        foreach (var y in live.Where(y => y.Alive && InRange(y, c.Pad)).OrderBy(y => y.E.Spawn).ThenBy(y => y.E.Id))
+                            if (c.Lock != y.E.Id && !c.RrQueue.Contains(y.E.Id)) c.RrQueue.Add(y.E.Id);
+                        if (!c.Lock.HasValue) continue;
+                        var r = byId[c.Lock.Value];
+                        if (r.Alive && InRange(r, c.Pad) && c.Quantum > 0) { target[c] = r; keptLock.Add(c); claimed.Add(r.E.Id); }
+                        else
+                        {
+                            if (r.Alive) { turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.LeftRange, EnemyId = r.E.Id, Pad = c.Place.Pad }); c.M.LeftRangeReleases++; }
+                            c.Lock = null; c.Quantum = 0;
+                        }
+                        continue;
+                    }
                     if (!c.Lock.HasValue) continue;
                     var x = byId[c.Lock.Value];
+                    if (Preemptive(c.Place.Algorithm))
+                    {
+                        // no lock kept: it competes again in step 4 (and may be preempted by a weaker enemy)
+                        if (x.Alive && InRange(x, c.Pad)) preemptFrom[c] = x.E.Id;
+                        else if (x.Alive) { turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.LeftRange, EnemyId = x.E.Id, Pad = c.Place.Pad }); c.M.LeftRangeReleases++; }
+                        c.Lock = null;
+                        continue;
+                    }
                     if (x.Alive && InRange(x, c.Pad)) { target[c] = x; keptLock.Add(c); claimed.Add(x.E.Id); }
                     else
                     {
@@ -193,6 +325,23 @@ namespace KernelSiege
                 foreach (var c in cpus)
                 {
                     List<Live> queue;
+                    if (c.Place.Algorithm == SchedulingAlgorithm.RoundRobin)
+                    {
+                        if (!keptLock.Contains(c))
+                        {
+                            int head = c.RrQueue.FindIndex(id => !claimed.Contains(id));
+                            if (head >= 0)
+                            {
+                                var h = byId[c.RrQueue[head]];
+                                c.RrQueue.RemoveAt(head);
+                                target[c] = h; claimed.Add(h.E.Id); c.Lock = h.E.Id; c.Quantum = GameRules.RoundRobinQuantum;
+                                turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Dispatched, EnemyId = h.E.Id, Pad = c.Place.Pad });
+                            }
+                        }
+                        var runningNow = target.ContainsKey(c) ? target[c] : null;
+                        queues[c] = c.RrQueue.Select(id => byId[id]).Where(y => y != runningNow && !lockClaims.Contains(y.E.Id)).ToList();   // FIFO order, not sorted
+                        continue;
+                    }
                     if (keptLock.Contains(c))
                         queue = live.Where(x => x.Alive && InRange(x, c.Pad) && x != target[c] && !lockClaims.Contains(x.E.Id)).ToList();
                     else
@@ -201,11 +350,16 @@ namespace KernelSiege
                         Live best = null;
                         foreach (var x in candidates)
                             if (best == null || SchedulerEngine.Compare(x.P, x.HP, best.P, best.HP, c.Place.Algorithm) < 0) best = x;
+                        int was;
+                        bool had = preemptFrom.TryGetValue(c, out was);
                         if (best != null)
                         {
                             target[c] = best; claimed.Add(best.E.Id); c.Lock = best.E.Id;
-                            turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Dispatched, EnemyId = best.E.Id, Pad = c.Place.Pad });
+                            if (!had || was != best.E.Id)
+                                turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Dispatched, EnemyId = best.E.Id, Pad = c.Place.Pad });
                         }
+                        if (had && (best == null || was != best.E.Id))
+                            turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Preempted, EnemyId = was, Pad = c.Place.Pad });
                         queue = candidates.Where(x => x != best).ToList();
                     }
                     var alg = c.Place.Algorithm;
@@ -241,8 +395,15 @@ namespace KernelSiege
                     {
                         x.HP = 0; x.Done = true; open--;
                         x.M.CompletionTime = t + 1; x.M.KilledBy = pad;
-                        c.M.Completed++; c.M.CompletedTotal++; c.Lock = null;
+                        c.M.Completed++; c.M.CompletedTotal++; c.Lock = null; c.Quantum = 0;
                         turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Destroyed, EnemyId = x.E.Id, Pad = pad });
+                    }
+                    else if (c.Place.Algorithm == SchedulingAlgorithm.RoundRobin && --c.Quantum <= 0)
+                    {
+                        // quantum over: to the back of its queue, behind this quantum's arrivals
+                        bool others = c.RrQueue.Any(id => byId[id].Alive);
+                        c.RrQueue.Add(x.E.Id); c.Lock = null; c.Quantum = 0;
+                        if (others) turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Preempted, EnemyId = x.E.Id, Pad = pad });
                     }
                 }
 
@@ -250,7 +411,7 @@ namespace KernelSiege
                 foreach (var c in cpus)
                 {
                     Live x; target.TryGetValue(c, out x);
-                    var tt = new TowerTurn { Pad = c.Place.Pad, Algorithm = c.Place.Algorithm, Target = x == null ? (int?)null : x.E.Id, LockKept = keptLock.Contains(c), CompletedTotal = c.M.CompletedTotal };
+                    var tt = new TowerTurn { Pad = c.Place.Pad, Algorithm = c.Place.Algorithm, Target = x == null ? (int?)null : x.E.Id, LockKept = keptLock.Contains(c), CompletedTotal = c.M.CompletedTotal, QuantumLeft = c.Quantum };
                     foreach (var q in queues[c]) tt.ReadyQueue.Add(q.E.Id);
                     turn.Towers.Add(tt);
                 }
@@ -272,12 +433,14 @@ namespace KernelSiege
                 {
                     if (!x.Alive) continue;
                     x.From = x.Tile; x.Tile += x.E.Speed;
-                    turn.Enemies.Find(e => e.Id == x.E.Id).NextTile = Math.Min(x.Tile, m.RoadLength);
-                    if (x.Tile < m.RoadLength) continue;
-                    x.Tile = m.RoadLength; x.Done = true; open--;
+                    int end = m.RoadLengthOf(x.Road);
+                    turn.Enemies.Find(e => e.Id == x.E.Id).NextTile = Math.Min(x.Tile, end);
+                    if (x.Tile < end) continue;
+                    x.Tile = end; x.Done = true; open--;
                     x.M.Missed = true; x.M.MissedTurn = t;
-                    foreach (var c in cpus) if (c.Lock == x.E.Id) c.Lock = null;
-                    int steal = Math.Min(crystals, m.CrystalsPerMiss);
+                    foreach (var c in cpus) if (c.Lock == x.E.Id) { c.Lock = null; c.Quantum = 0; }
+                    int steal = Math.Min(crystals, m.StealOf(x.E));
+                    x.M.Stolen = steal;
                     crystals -= steal; result.CrystalsStolen += steal;
                     turn.Events.Add(new MissionEvent { Turn = t, Kind = MissionEventKind.Missed, EnemyId = x.E.Id });
                     if (crystals <= 0)
@@ -319,13 +482,16 @@ namespace KernelSiege
         }
 
         // Stands on a range tile, or passed over one during its last move (FromTile+1 .. Tile).
-        public static bool InRange(int fromTile, int tile, bool spawnedThisTurn, MissionPad pad)
+        public static bool InRange(int fromTile, int tile, bool spawnedThisTurn, MissionPad pad) { return InRange(fromTile, tile, spawnedThisTurn, pad, 0); }
+
+        // On road `road` (Mission 2 has two).
+        public static bool InRange(int fromTile, int tile, bool spawnedThisTurn, MissionPad pad, int road)
         {
             int lo = spawnedThisTurn ? tile : fromTile + 1;
-            for (int k = Math.Min(lo, tile); k <= tile; k++) if (pad.Covers(k)) return true;
+            for (int k = Math.Min(lo, tile); k <= tile; k++) if (pad.Covers(road, k)) return true;
             return false;
         }
 
-        static bool InRange(Live x, MissionPad pad) { return InRange(x.From, x.Tile, x.SpawnedNow, pad); }
+        static bool InRange(Live x, MissionPad pad) { return InRange(x.From, x.Tile, x.SpawnedNow, pad, x.Road); }
     }
 }

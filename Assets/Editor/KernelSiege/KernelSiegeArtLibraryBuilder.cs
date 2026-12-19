@@ -18,7 +18,11 @@ public class KernelSiegeArtLibraryBuilder : AssetPostprocessor
     static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
     {
         foreach (var path in imported)
-            if (path.Replace('\\', '/').StartsWith("Assets/Art/Models/")) { EditorApplication.delayCall += Rebuild; return; }
+        {
+            var p = path.Replace('\\', '/');
+            // new models, sounds or mission / level files: the library must reference them for player builds
+            if (p.StartsWith("Assets/Art/Models/") || p.StartsWith("Assets/Audio/") || p.StartsWith("Assets/GameData/Missions/") || p.StartsWith("Assets/GameData/Levels/")) { EditorApplication.delayCall += Rebuild; return; }
+        }
     }
 
     [MenuItem("Kernel Siege/Rebuild Art Library")]

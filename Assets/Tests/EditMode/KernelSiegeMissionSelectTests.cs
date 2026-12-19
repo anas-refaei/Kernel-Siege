@@ -51,12 +51,12 @@ public static class KernelSiegeMissionSelectTests
         Check(c.Missions.Count == 3, "three missions listed");
         var m1 = c.Missions[0]; var m2 = c.Missions[1]; var m3 = c.Missions[2];
         Check(m1.playable && m1.id == mission.Id && m1.thumbnail == CampaignCatalog.LiveThumbnail, "Mission 1 is playable, is the mission file's mission and shows its live map");
-        Check(!m2.playable && !m3.playable, "Missions 2 and 3 are display only");
-        Check(m2.unlockAfter == m1.id && m3.unlockAfter == m2.id && m3.silhouette, "Mission 2 unlocks after Mission 1; Mission 3 is a silhouette");
+        Check(m2.playable && m3.playable, "Missions 2 and 3 are playable");
+        Check(m2.unlockAfter == m1.id && m3.unlockAfter == m2.id && !m3.silhouette, "Mission 2 unlocks after Mission 1, Mission 3 after Mission 2");
         foreach (var m in c.Missions.Where(m => m.thumbnail != CampaignCatalog.LiveThumbnail))
             Check(File.Exists("Assets/Art/Textures/Campaign/" + m.thumbnail + ".png"), "thumbnail " + m.thumbnail + " exists");
         Check(c.IsOpen(m1, null) && !c.IsOpen(m2, null) && !c.IsOpen(m3, null), "with no progress only Mission 1 is open");
-        Check(c.CanPlay(m1, null) && !c.CanPlay(m2, null), "only Mission 1 can be played");
+        Check(c.CanPlay(m1, null) && !c.CanPlay(m2, null), "with no progress only Mission 1 can be played");
 
         string json = File.ReadAllText(CampaignCatalog.AssetsPath);
         Func<string, object> load = j => CampaignCatalog.FromJson(j, "test.json");
@@ -65,8 +65,8 @@ public static class KernelSiegeMissionSelectTests
         Refused(load, Swap(json, "\"campaign_progress.json\"", "\"../x.json\""), "saveFile", "a save path outside persistentDataPath");
         Refused(load, Swap(json, "\"id\": \"mission2_kernel_core\"", "\"id\": \"mission1_power_on\""), "listed twice", "a repeated id");
         Refused(load, Swap(json, "\"number\": 3", "\"number\": 4"), "number must be 3", "a gap in the numbers");
-        Refused(load, Swap(json, "\"unlockAfter\": \"mission1_power_on\"", "\"unlockAfter\": \"mission3_classified\""), "earlier mission", "unlocking after a later mission");
-        Refused(load, Swap(json, "\"playable\": true", "\"playable\": false"), "at least one must be playable", "no playable mission");
+        Refused(load, Swap(json, "\"unlockAfter\": \"mission1_power_on\"", "\"unlockAfter\": \"mission3_overclock\""), "earlier mission", "unlocking after a later mission");
+        Refused(load, json.Replace("\"playable\": true", "\"playable\": false"), "at least one must be playable", "no playable mission");
         Refused(load, Swap(json, "\"Keep the Crystal Tower safe\"", "\"\""), "tagline is missing", "a missing tagline");
     }
 
@@ -83,7 +83,7 @@ public static class KernelSiegeMissionSelectTests
             Check(!p.Record(id, false, 0, 10) && p.Find(id).plays == 1 && !p.Won(id), "a defeat counts as a play, not a win");
             Check(!c.IsOpen(c.Missions[1], p), "a defeat does not unlock Mission 2");
             Check(p.Record(id, true, 2, 4) && p.BestStars(id) == 2 && p.Find(id).fewestStolen == 4, "the first win is the best");
-            Check(c.IsOpen(c.Missions[1], p) && !c.CanPlay(c.Missions[1], p) && !c.IsOpen(c.Missions[2], p), "a win opens Mission 2 (coming soon), not Mission 3");
+            Check(c.IsOpen(c.Missions[1], p) && c.CanPlay(c.Missions[1], p) && !c.IsOpen(c.Missions[2], p), "a win opens Mission 2 (playable), not Mission 3");
             Check(!p.Record(id, true, 2, 6) && p.Find(id).fewestStolen == 4, "same stars with more stolen is not a new best");
             Check(p.Record(id, true, 2, 3) && p.Find(id).fewestStolen == 3, "same stars with fewer stolen is a new best");
             Check(!p.Record(id, true, 1, 0) && p.BestStars(id) == 2, "fewer stars is not a new best");
@@ -167,11 +167,16 @@ public static class KernelSiegeMissionSelectTests
         var enemies = rows.First(r => r.Key == t.T("select.enemies")).Value;
         foreach (var e in mission.EnemyTypes.Keys) Check(enemies.Contains(t.T("enemy." + e + ".name")), "Mission 1 details list the " + e);
         Check(rows.Any(r => r.Key == t.T("select.stages") && r.Value.Contains(mission.Stages[0].Name)), "Mission 1 details list its stages");
-        // Mission 2's status follows the progress: locked, then unlocked but coming soon
+        // Mission 2: locked before a Mission 1 win; with its own mission file the details list its four waves and four towers
         var winP = CampaignProgress.Load(null); winP.Record(c.Missions[0].id, true, 2, 3);
         Func<CampaignProgress, string> status2 = p => KernelSiegeGame.MissionDetailRows(t, c, p, c.Missions[1], mission).First(r => r.Key == t.T("select.status")).Value;
         Check(status2(null) == t.T("select.statusLocked", 1), "Mission 2 status before a win: locked");
-        Check(status2(winP) == t.T("select.statusSoon"), "Mission 2 status after a win: unlocked, coming soon");
+        var mission2 = MissionLoader.FromAssetsFile(MissionLoader.Mission2Path);
+        var mission3 = MissionLoader.FromAssetsFile(MissionLoader.Mission3Path);
+        Check(c.Missions[1].id == mission2.Id && c.Missions[1].playable && c.CanPlay(c.Missions[1], winP), "Mission 2 is playable after a Mission 1 win");
+        var rows2 = KernelSiegeGame.MissionDetailRows(t, c, winP, c.Missions[1], mission2);
+        foreach (var tt in mission2.TowerTypes) Check(rows2.First(r => r.Key == t.T("select.towers")).Value.Contains(tt.Name), "Mission 2 details list " + tt.Name);
+        foreach (var st in mission2.Stages) Check(rows2.First(r => r.Key == t.T("select.stages")).Value.Contains(st.Name.Substring(st.Name.IndexOf(" - ") + 3)), "Mission 2 details list " + st.Name);
 
         // progress states to measure: none, a defeat, a win
         var states = new List<CampaignProgress> { null };
@@ -228,7 +233,7 @@ public static class KernelSiegeMissionSelectTests
                     if (best != null) Check(KsMenuGfx.TextWidth(t.BodyFont, best, S.label) <= cp.Best.width, "card result '" + best + "' fits" + who);
                     else if (m.playable) Check(KsMenuGfx.TextWidth(t.BoldFont, t.T("select.best"), S.label) + 14 + 3 * (L.starSize + 6) <= cp.Best.width, "card best stars fit" + who);
                     Check(KsTheme.TitleWidth(t, m.name.ToUpperInvariant(), S.bigTitle) <= lay.DetailsName.width, "details name fits" + who);
-                    var dr = KernelSiegeGame.MissionDetailRows(t, c, p, m, mission);
+                    var dr = KernelSiegeGame.MissionDetailRows(t, c, p, m, m.id == mission2.Id ? mission2 : m.id == mission3.Id ? mission3 : mission);
                     float h = KernelSiegeGame.DetailRowsHeight(t, dr, lay.DetailsBody.width);
                     Check(h <= lay.DetailsBody.height, "details fit the panel (" + Mathf.RoundToInt(h) + " of " + Mathf.RoundToInt(lay.DetailsBody.height) + " px)" + who);
                     foreach (var r in dr)

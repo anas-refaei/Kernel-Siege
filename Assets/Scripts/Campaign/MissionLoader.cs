@@ -8,6 +8,8 @@ namespace KernelSiege
     public static class MissionLoader
     {
         public const string Mission1Path = "GameData/Missions/mission1_power_on.json";   // under Assets/
+        public const string Mission2Path = "GameData/Missions/mission2_kernel_core.json";
+        public const string Mission3Path = "GameData/Missions/mission3_overclock.json";
 
         public static MissionDefinition FromJson(string json, string source = "mission")
         {

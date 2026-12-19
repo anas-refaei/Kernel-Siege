@@ -76,11 +76,29 @@ namespace KernelSiege
         }
 
         // Inside a tower card: model icon (top), name and algorithm tag, the rule (wrapped), the lock line.
-        public struct TowerParts { public Rect Icon, Name, Tag, Line, Lock; }
+        // Cards too short for that (4 or 5 tower types) are Compact: model on the left, name, tag and rule beside it,
+        // the lock text over the lower half of the model.
+        public struct TowerParts { public Rect Icon, Name, Tag, Line, Lock; public bool Compact; }
+
+        // the height a tall (model on top) tower card needs
+        public static float TallTowerCard(CampaignUiSizes S) { return 24 + S.title * 1.4f + S.body * 4f + 16 + 80; }
 
         public static TowerParts TowerPartsOf(Rect r, CampaignUiSizes S)
         {
             var p = new TowerParts();
+            if (r.height < TallTowerCard(S))
+            {
+                p.Compact = true;
+                float s = Mathf.Min(r.height - 20, 116), right = r.xMax - 18;
+                p.Icon = new Rect(r.x + 10, r.center.y - s / 2, s, s);
+                float x = p.Icon.xMax + 14;
+                p.Tag = new Rect(right - 96, r.y + 10, 96, S.title * 1.2f);
+                p.Name = new Rect(x, r.y + 8, p.Tag.x - 8 - x, S.title * 1.3f);
+                p.Line = new Rect(x, p.Name.yMax + 4, right - x, r.yMax - 8 - p.Name.yMax - 4);
+                float lockH = Mathf.Max(p.Icon.height * 0.5f, S.label * 2.4f);   // two lines of the short lock text
+                p.Lock = new Rect(p.Icon.x - 6, p.Icon.yMax - lockH, p.Icon.width + 12, lockH);
+                return p;
+            }
             float lineH = S.body * 4f, nameH = S.title * 1.4f;
             float icon = Mathf.Max(60, r.height - 24 - nameH - lineH - 16);
             p.Icon = new Rect(r.center.x - icon / 2, r.y + 12, icon, icon);

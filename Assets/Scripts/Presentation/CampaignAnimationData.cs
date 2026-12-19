@@ -27,7 +27,13 @@ namespace KernelSiege
     [Serializable] public class AnimHitData { public float flashSeconds, squash; public int sparks; }
     [Serializable] public class AnimShakeData { public float bossStep, bossEntrance, explosion, seconds; }
     [Serializable] public class AnimBossData { public float focusSeconds, focusZoom, bannerSeconds, rearDegrees; }
-    [Serializable] public class AnimTowerData { public float chargeScale, recoilDistance, overshoot, springFrequency, idleScanDegrees, idleScanSeconds, muzzleFlashSize; }
+    [Serializable] public class AnimTowerData
+    {
+        public float chargeScale, recoilDistance, overshoot, springFrequency, idleScanDegrees, idleScanSeconds, muzzleFlashSize;
+        public float maxTurnSpeed;    // degrees per second the turret may turn (0 / missing = 240): no snapping on a far target
+        public float maxTurnAccel;    // degrees per second^2 (0 / missing = 900): eases in and out of every turn
+        public float aimBlendSeconds; // aim <-> idle scan cross-fade (0 / missing = 0.35)
+    }
     [Serializable] public class AnimTankData { public float turnWeight, suspensionPitch, suspensionRoll, turretSpeed, dustEveryTurns, exhaustSeconds, treadUvPerUnit, wheelRadius, hatchDegrees, exhaustEverySeconds; }
     // Spider Boss gait. Distances are model units (times the enemy's scale); angles in degrees.
     [Serializable] public class AnimSpiderData
@@ -127,6 +133,7 @@ namespace KernelSiege
                 range("tower.chargeScale", f.tower.chargeScale, 0.5f, 1); range("tower.recoilDistance", f.tower.recoilDistance, 0, 0.5f);
                 range("tower.overshoot", f.tower.overshoot, 0, 0.9f); range("tower.springFrequency", f.tower.springFrequency, 0.2f, 10);
                 range("tower.idleScanDegrees", f.tower.idleScanDegrees, 0, 180); range("tower.idleScanSeconds", f.tower.idleScanSeconds, 0.5f, 30);
+                range("tower.maxTurnSpeed", f.tower.maxTurnSpeed, 0, 2000); range("tower.maxTurnAccel", f.tower.maxTurnAccel, 0, 20000); range("tower.aimBlendSeconds", f.tower.aimBlendSeconds, 0, 3);
                 range("tower.muzzleFlashSize", f.tower.muzzleFlashSize, 0, 2);
             }
             if (f.tank == null) e.Add("tank block is missing");

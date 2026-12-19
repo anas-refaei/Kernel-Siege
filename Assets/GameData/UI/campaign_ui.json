@@ -95,6 +95,10 @@
    "text": "Bursts · NOW"
   },
   {
+   "key": "briefing.nowShort",
+   "text": "NOW"
+  },
+  {
    "key": "briefing.stage2Hint",
    "text": "heavy processes incoming"
   },
@@ -213,6 +217,10 @@
   {
    "key": "tower.unlocksAfter",
    "text": "Unlocks after Stage {0}"
+  },
+  {
+   "key": "tower.unlocksShort",
+   "text": "After stage {0}"
   },
   {
    "key": "tower.notAvailable",
@@ -933,6 +941,206 @@
   {
    "key": "select.statusSoon",
    "text": "Unlocked, coming soon"
+  },
+  {
+   "key": "analysis.titleN",
+   "text": "{0} · ANALYSIS"
+  },
+  {
+   "key": "analysis.subtitleN",
+   "text": "How your CPUs scheduled this wave"
+  },
+  {
+   "key": "analysis.toChanges",
+   "text": "CHOOSE UP TO {0} CHANGES  >"
+  },
+  {
+   "key": "change.limit",
+   "text": "Only {0} towers may change: undo one first."
+  },
+  {
+   "key": "change.before",
+   "text": "Before wave {0}: {1}"
+  },
+  {
+   "key": "changes.title",
+   "text": "CHANGE UP TO {0} TOWERS"
+  },
+  {
+   "key": "changes.subtitle",
+   "text": "Switch the algorithm of up to {0} towers before {1}, or keep them all"
+  },
+  {
+   "key": "changes.noneNew",
+   "text": "No new tower type this wave: use the ones you have where they work best."
+  },
+  {
+   "key": "changes.unlocked",
+   "text": "{0} ({1}) is now unlocked: {2}"
+  },
+  {
+   "key": "changes.unlockedMany",
+   "text": "Now unlocked: {0}."
+  },
+  {
+   "key": "changes.pad",
+   "text": "Pad {0} · {1}"
+  },
+  {
+   "key": "changes.keepOne",
+   "text": "Keep {0}"
+  },
+  {
+   "key": "changes.to",
+   "text": "-> {0}"
+  },
+  {
+   "key": "changes.count",
+   "text": "Changes: {0} / {1}"
+  },
+  {
+   "key": "changes.start",
+   "text": "START WAVE {0}  >"
+  },
+  {
+   "key": "results.changes",
+   "text": "YOUR CHANGES"
+  },
+  {
+   "key": "results.waveDone",
+   "text": "Wave {0} (type · done)"
+  },
+  {
+   "key": "whatif.introN",
+   "text": "What if you had played differently? The mission is re-simulated with the same first towers."
+  },
+  {
+   "key": "whatif.yourChanges",
+   "text": "your changes"
+  },
+  {
+   "key": "whatif.noChanges",
+   "text": "No changes at all"
+  },
+  {
+   "key": "whatif.skipWave",
+   "text": "Without the wave {0} changes"
+  },
+  {
+   "key": "briefing.moreStages",
+   "text": "+{0} waves · more towers"
+  },
+  {
+   "key": "briefing.crystalLineCarried",
+   "text": "Reaching the core steals {0} crystal + every crystal carried."
+  },
+  {
+   "key": "changes.subtitleMoves",
+   "text": "Switch or move up to {0} towers before {1}, or keep them all"
+  },
+  {
+   "key": "changes.padMoved",
+   "text": "Pad {0} -> {1} · {2}"
+  },
+  {
+   "key": "changes.move",
+   "text": "MOVE"
+  },
+  {
+   "key": "changes.moved",
+   "text": "MOVED"
+  },
+  {
+   "key": "changes.moveTo",
+   "text": "Move pad {0} to:"
+  },
+  {
+   "key": "changes.padButton",
+   "text": "Pad {0}"
+  },
+  {
+   "key": "changes.stay",
+   "text": "Stay"
+  },
+  {
+   "key": "change.move",
+   "text": "{0}: pad {1} -> pad {2}"
+  },
+  {
+   "key": "change.moveSwitch",
+   "text": "{0} on pad {1} -> {3} on pad {2}"
+  },
+  {
+   "key": "results.bestPossible",
+   "text": "Best possible (exhaustive search): {0} stolen"
+  },
+  {
+   "key": "select.wavesLine",
+   "text": "{0} waves: {1}"
+  },
+  {
+   "key": "tower.PriorityPreemptive.short",
+   "text": "Most urgent first, preemptive"
+  },
+  {
+   "key": "tower.RoundRobin.short",
+   "text": "Everyone in turn, 2 shots each"
+  },
+  {
+   "key": "intro.kicker",
+   "text": "NEW WEAPON UNLOCKED"
+  },
+  {
+   "key": "intro.subtitle",
+   "text": "The {0} joins your CPUs for {1}"
+  },
+  {
+   "key": "intro.what",
+   "text": "WHAT IT DOES"
+  },
+  {
+   "key": "intro.when",
+   "text": "WHEN TO USE IT"
+  },
+  {
+   "key": "intro.wisely",
+   "text": "USE IT WISELY"
+  },
+  {
+   "key": "intro.ok",
+   "text": "GOT IT  >"
+  },
+  {
+   "key": "intro.next",
+   "text": "NEXT  >"
+  },
+  {
+   "key": "intro.keys",
+   "text": "Enter  continue"
+  },
+  {
+   "key": "intro.PriorityPreemptive.what",
+   "text": "Preemptive Priority. Every turn it shoots the enemy carrying the most crystals, and it drops its target the moment a richer one walks in."
+  },
+  {
+   "key": "intro.PriorityPreemptive.when",
+   "text": "Priority inversion: a slow Tank grabs your towers while the Carriers behind it walk to the Core. The Warden lets the Tank go and saves the data."
+  },
+  {
+   "key": "intro.PriorityPreemptive.wisely",
+   "text": "It never finishes what it starts: 0-crystal Swarms starve, and a Tank it keeps dropping still steals. Put it where the rich ones pass, not everywhere."
+  },
+  {
+   "key": "intro.RoundRobin.what",
+   "text": "Round Robin. Everyone in range gets 2 shots in turn, then goes to the back of the line. New arrivals queue first."
+  },
+  {
+   "key": "intro.RoundRobin.when",
+   "text": "Starvation: one big job hogs a tower while small ones wait behind it. The Carousel gives every enemy a turn, so nobody waits forever."
+  },
+  {
+   "key": "intro.RoundRobin.wisely",
+   "text": "Fair is not fast: it splits its shots, so long jobs leave half-damaged. Pair it with a tower that finishes the job."
   }
  ]
 }

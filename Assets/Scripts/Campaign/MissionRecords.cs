@@ -20,7 +20,8 @@ namespace KernelSiege
         Migrated,     // enemy hit by a different tower than its previous hit (FromPad -> Pad)
         Destroyed,    // enemy destroyed = completed process (Pad = the tower credited)
         Missed,       // enemy reached the Crystal Tower and stole crystals (missed deadline)
-        Defeat        // all crystals stolen: the run stops
+        Defeat,       // all crystals stolen: the run stops
+        Preempted     // a preemptive tower (Finisher, SRTF) dropped this enemy for a weaker one (Pad, EnemyId)
     }
 
     public sealed class MissionEvent
@@ -51,6 +52,7 @@ namespace KernelSiege
         public bool LockKept;                 // true = kept its locked target (non-preemptive), false = new pick
         public List<int> ReadyQueue = new List<int>();   // waiting enemies (target excluded), in algorithm order
         public int CompletedTotal;            // processes completed by this pad so far (earlier stages included)
+        public int QuantumLeft;               // Round Robin: turns left in the running quantum after this turn (0 = none)
     }
 
     // One enemy in one turn.
@@ -82,6 +84,8 @@ namespace KernelSiege
         public int? CompletionTime;           // CT (destroyed only)
         public bool Missed;                   // reached the Crystal Tower (missed deadline)
         public int? MissedTurn;
+        public int Stolen;                    // crystals it took when it reached the Crystal Tower / Core
+        public int Road;                      // road index (Mission 2: 0 = A, 1 = B)
         public bool Unresolved;               // still on the road when a defeat stopped the run
         public List<int> TowersHit = new List<int>();   // pads in the order they first hit it
         public int Migrations;                // times the hitting tower changed between consecutive hits

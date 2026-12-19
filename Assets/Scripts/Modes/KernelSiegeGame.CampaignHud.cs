@@ -218,7 +218,7 @@ namespace KernelSiege
                 if (Event.current.type == EventType.Repaint) KsGui.Fill(new Rect(r.x + 3, r.y + 10, 5, r.height - 20), col);
                 float x = r.x + 18;
                 KsTheme.Text(new Rect(x, r.y + 6, r.width - 120, 34), c.Name, S.label + 2, col, true, TextAnchor.MiddleLeft);
-                KsTheme.Tag(new Rect(r.xMax - 92, r.y + 10, 78, 28), c.Algorithm.ToString(), col, S.small);
+                KsTheme.Tag(new Rect(r.xMax - 92, r.y + 10, 78, 28), TowerInfo.Tag(c.Algorithm), col, S.small);
                 if (c.Promoted)
                 {
                     KsGui.Icon(new Rect(x, r.y + 44, 22, 22), KsIcon.Star, KsGui.StarLit);
@@ -301,7 +301,7 @@ namespace KernelSiege
             KsTheme.Panel(r, col, 0.4f, T("hud.queueTitle", playback.TurnNumber), null, true);
             if (KsGui.Button(new Rect(r.xMax - 50, r.y + 6, 40, 34), "x")) { hudPad = 0; return; }
             float x = r.x + 16, w = r.width - 32, y = r.y + S.headerHeight + 8;
-            KsTheme.Text(new Rect(x, y, w, 34), c.Name + "  ·  " + TowerInfo.Name(c.Algorithm) + " (" + c.Algorithm + ")", S.label + 2, col, true, TextAnchor.MiddleLeft);
+            KsTheme.Text(new Rect(x, y, w, 34), c.Name + "  ·  " + TowerInfo.Name(c.Algorithm) + " (" + TowerInfo.Tag(c.Algorithm) + ")", S.label + 2, col, true, TextAnchor.MiddleLeft);
             y += 36;
             KsTheme.Text(new Rect(x, y, w, 30), T("hud.order", MissionHud.OrderRule(c.Algorithm)), S.small, th.Text, false, TextAnchor.MiddleLeft);
             y += 36;

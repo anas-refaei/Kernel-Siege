@@ -164,6 +164,27 @@ namespace KernelSiege
             return total;
         }
 
+        // Lines a text takes when word-wrapped to a width (the same word wrap as the layout tests).
+        public static int WrappedLines(Font font, string text, int size, float width)
+        {
+            int lines = 1; float x = 0, space = KsMenuGfx.TextWidth(font, " ", size);
+            if (space <= 0) space = size * 0.25f;
+            foreach (var word in (text ?? "").Split(' '))
+            {
+                float w = KsMenuGfx.TextWidth(font, word, size);
+                if (x > 0 && x + space + w > width) { lines++; x = w; }
+                else x += (x > 0 ? space : 0) + w;
+            }
+            return lines;
+        }
+
+        // The largest size from max down to min whose word-wrapped text fits the box (min if none does).
+        public static int FitWrapped(Font font, string text, float width, float height, int max, int min)
+        {
+            for (int size = max; size > min; size--) if (WrappedLines(font, text, size, width) * size * 1.2f <= height) return size;
+            return min;
+        }
+
         // Body text in Rajdhani (no size clamp below: callers pass theme sizes).
         public static void Text(Rect r, string text, int size, Color c, bool bold = false, TextAnchor anchor = TextAnchor.UpperLeft, bool wrap = false)
         {

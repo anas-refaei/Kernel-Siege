@@ -478,7 +478,7 @@ namespace KernelSiege
             float shown = Mathf.Repeat(now * menuData.Timing.ganttUnitsPerSecond, loop);
             var box = new Rect(area.x + 40, area.y + area.height * 0.2f, area.width - 80, area.height * 0.56f);
             KsMenuGfx.Text(new Rect(box.x, box.y - 92, box.width, 44), "CUSTOM WAVE LAB", menuLogoFont, 30, C.Text, TextAnchor.MiddleLeft);
-            KsMenuGfx.Text(new Rect(box.x, box.y - 50, box.width, 34), "One task set, four schedulers: Gantt charts and the average waiting time", menuBodyFont, 24, C.Muted, TextAnchor.MiddleLeft);
+            KsMenuGfx.Text(new Rect(box.x, box.y - 50, box.width, 34), "One task set, five schedulers: Gantt charts and the average waiting time", menuBodyFont, 24, C.Muted, TextAnchor.MiddleLeft);
             DrawGantt(box, Mathf.Min(labSpan, shown), 1, true);
         }
 
@@ -486,8 +486,9 @@ namespace KernelSiege
         {
             if (Event.current.type != EventType.Repaint || labGantt == null) return;
             float label = labels ? 230 : 0, rowGap = labels ? 14 : 4;
-            float rowH = (box.height - (labels ? 30 : 0) - rowGap * 3) / 4, unit = (box.width - label - (labels ? 150 : 0)) / Mathf.Max(1, labSpan);
-            for (int a = 0; a < 4; a++)
+            int rows = labGantt.Length;
+            float rowH = (box.height - (labels ? 30 : 0) - rowGap * (rows - 1)) / rows, unit = (box.width - label - (labels ? 150 : 0)) / Mathf.Max(1, labSpan);
+            for (int a = 0; a < rows; a++)
             {
                 var alg = AllAlgorithms[a];
                 float y = box.y + a * (rowH + rowGap);

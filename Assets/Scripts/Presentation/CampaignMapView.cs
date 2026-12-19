@@ -22,7 +22,9 @@ namespace KernelSiege
         public Vector2 Pan;                                  // camera offset along its right/up axes, clamped to the island
         public Transform Root { get { return root; } }
         public KernelSiegeArt Art { get { return art; } }
-        public Transform Vault { get; private set; }          // the intact Crystal Tower
+        public Transform Vault { get; private set; }          // the intact Crystal Tower (or Level 2's Core)
+        // false on a level whose target is not the DataVault (Level 2's Core): no warning cracks, no breaking tower
+        public bool IsCrystalTower { get; private set; }
         public int TowerDamage { get; private set; }          // warning cracks shown: 0 none, 1 small, 2 big
 
         sealed class Pad
@@ -38,7 +40,11 @@ namespace KernelSiege
         Transform root, sky, fog;
         Material skyMaterial, fogMaterial;
         readonly Dictionary<int, Pad> pads = new Dictionary<int, Pad>();
-        readonly List<Vector3> road = new List<Vector3>();
+        readonly List<Vector3> road = new List<Vector3>();          // road 0 (Mission 1: the only road)
+        readonly List<List<Vector3>> roads = new List<List<Vector3>>();   // every road (Mission 2: A, B)
+        readonly List<List<float>> roadTops = new List<List<float>>();
+        readonly List<CampaignMotion> motions = new List<CampaignMotion>();
+        readonly List<Vector3> roadGates = new List<Vector3>();
         readonly List<Transform> vaultCrystals = new List<Transform>();
         readonly List<Transform> damageStrips = new List<Transform>();
         readonly List<Vector3> damageScale = new List<Vector3>();
@@ -58,8 +64,10 @@ namespace KernelSiege
         // camera shake (campaign animations) and the last framing, for PanFor
         Vector3 shakeApplied; float shakeStrength, shakeSeconds, shakeAge;
         Quaternion frameRotation = Quaternion.identity; Vector2 frameMid;
-        // Road paths for the campaign animations (built with the road).
+        // Road paths for the campaign animations (built with the road): road 0, and one per road.
         public CampaignMotion Motion { get; private set; }
+        public CampaignMotion MotionOf(int roadIndex) { return roadIndex >= 0 && roadIndex < motions.Count ? motions[roadIndex] : Motion; }
+        public int RoadCount { get { return roads.Count; } }
         MaterialPropertyBlock block;
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -158,35 +166,59 @@ namespace KernelSiege
             if (root != null) Kill(root.gameObject);
             root = new GameObject("CampaignMap").transform; root.SetParent(transform, false);
             pads.Clear(); road.Clear(); roadTop.Clear(); vaultCrystals.Clear(); drifters.Clear(); missing.Clear(); rangeMarkers.Clear();
+            roads.Clear(); roadTops.Clear(); motions.Clear(); roadGates.Clear();
             ClearCloudCover(); hoverPad = 0;
             vaultCore = vaultRing = portalField = null;
             Vault = null; TowerDamage = 0; damageStrips.Clear(); damageScale.Clear(); damageGrow.Clear();
 
-            float tileY = level.road.tile_y > 0 ? level.road.tile_y : KernelSiegeBoard.TileY;
-            foreach (var w in level.road.waypoints)
+            var levelRoads = level.Roads != null && level.Roads.Count > 0 ? level.Roads : new List<LevelRoad> { level.road };
+            for (int ri = 0; ri < levelRoads.Count; ri++)
             {
-                var p = new Vector3(w.x, 0, w.z);
-                road.Add(p);
-                var piece = Spawn(Model(w.piece), p + Vector3.up * tileY, w.yaw, 1, "Road_" + w.i);
-                float top = tileY + 0.1f;
-                if (piece != null) foreach (var rend in piece.GetComponentsInChildren<Renderer>()) top = Mathf.Max(top, rend.bounds.max.y);
-                roadTop.Add(top);
+                var lr = levelRoads[ri];
+                float tileY = lr.tile_y > 0 ? lr.tile_y : KernelSiegeBoard.TileY;
+                var pts = new List<Vector3>(); var tops = new List<float>();
+                string prefix = levelRoads.Count > 1 ? "Road" + (level.RoadIds != null && ri < level.RoadIds.Count ? level.RoadIds[ri] : ri.ToString()) + "_" : "Road_";
+                foreach (var w in lr.waypoints)
+                {
+                    var p = new Vector3(w.x, 0, w.z);
+                    pts.Add(p);
+                    var piece = Spawn(Model(w.piece), p + Vector3.up * tileY, w.yaw, 1, prefix + w.i);
+                    float top = tileY + 0.1f;
+                    if (piece != null) foreach (var rend in piece.GetComponentsInChildren<Renderer>()) top = Mathf.Max(top, rend.bounds.max.y);
+                    tops.Add(top);
+                }
+                roads.Add(pts); roadTops.Add(tops);
+                if (ri == 0) { road.AddRange(pts); roadTop.AddRange(tops); }
             }
             foreach (var g in level.ground ?? new LevelPlaced[0]) Spawn(Model(g.model), g.Position, g.yaw, g.Scale, g.model);
             foreach (var e in level.island_edges ?? new LevelPlaced[0]) Spawn(Model(e.model), e.Position, e.yaw, e.Scale, e.model);
             foreach (var d in level.decorations ?? new LevelPlaced[0]) Spawn(Model(d.model), d.Position, d.yaw, d.Scale, d.model);
 
-            // gate and the Crystal Tower (the v1 DataVault, showing the mission's crystals)
-            vaultPos = level.vault.Position; gatePos = level.gate.Position;
-            if (road.Count > 0)
+            // gates and the Crystal Tower (the v1 DataVault) or the Core (Level 2), showing the mission's crystals
+            var target = level.Target;
+            vaultPos = target.Position; gatePos = level.gate.Position;
+            Motion = null;
+            for (int ri = 0; ri < roads.Count; ri++)
             {
+                if (roads[ri].Count == 0) { motions.Add(null); continue; }
                 var centers = new List<Vector3>();
-                for (int i = 0; i < road.Count; i++) centers.Add(road[i] + Vector3.up * roadTop[i]);
-                Motion = new CampaignMotion(centers, RoadPoint(road.Count));
+                for (int i = 0; i < roads[ri].Count; i++) centers.Add(roads[ri][i] + Vector3.up * roadTops[ri][i]);
+                var mo = new CampaignMotion(centers, RoadPoint(ri, roads[ri].Count));
+                motions.Add(mo);
+                if (ri == 0) Motion = mo;
             }
-            var gate = Spawn(art.SpawnPortal, level.gate.Position, level.gate.yaw, 1, "Gate");
-            portalField = gate != null ? TowerView.Find(gate.transform, "PortalField") : null;
-            var vault = Spawn(art.DataVault, level.vault.Position, level.vault.yaw, 1, "CrystalTower");
+            var gates = level.RoadGates != null && level.RoadGates.Count > 0 ? level.RoadGates : new List<LevelPlaced> { level.gate };
+            for (int gi = 0; gi < gates.Count; gi++)
+            {
+                var gp = gates[gi] ?? level.gate;
+                roadGates.Add(gp.Position);
+                var gate = Spawn(art.SpawnPortal, gp.Position, gp.yaw, 1, gates.Count > 1 ? "Gate_" + level.RoadIds[gi] : "Gate");
+                if (gi == 0) portalField = gate != null ? TowerView.Find(gate.transform, "PortalField") : null;
+            }
+            foreach (var sg in level.SealedGates ?? new List<LevelPlaced>()) Spawn(Model(string.IsNullOrEmpty(sg.model) ? "SpawnPortal_Sealed" : sg.model), sg.Position, sg.yaw, 1, "SealedGate");
+            var vaultPrefab = string.IsNullOrEmpty(target.model) || target.model == "DataVault" ? art.DataVault : Model(target.model) ?? art.DataVault;
+            var vault = Spawn(vaultPrefab, target.Position, target.yaw, 1, "CrystalTower");
+            IsCrystalTower = vaultPrefab == art.DataVault;
             if (vault != null)
             {
                 Vault = vault.transform;
@@ -302,12 +334,14 @@ namespace KernelSiege
             bool up = tier > pad.Tier;
             pad.Tier = tier; pad.Tower = next;
             old.gameObject.SetActive(false); Kill(old.gameObject);
-            if (up && animate) next.PlayPromotion();
+            if (up && animate) { next.PlayPromotion(); KsAudio.Sfx("promote", 0.7f); }
         }
 
         // Road position at a (fractional) tile index; tiles past the end lead into the Crystal Tower.
-        public Vector3 RoadPoint(float tile)
+        public Vector3 RoadPoint(float tile) { return RoadPoint(0, tile); }
+        public Vector3 RoadPoint(int roadIndex, float tile)
         {
+            var road = Road(roadIndex, out var roadTop);
             if (road.Count == 0) return Vector3.zero;
             int last = road.Count - 1;
             if (tile <= 0) return road[0] + Vector3.up * roadTop[0];
@@ -322,15 +356,24 @@ namespace KernelSiege
         }
 
         // Direction of travel at a tile.
-        public Vector3 RoadDirection(float tile)
+        public Vector3 RoadDirection(float tile) { return RoadDirection(0, tile); }
+        public Vector3 RoadDirection(int roadIndex, float tile)
         {
+            var road = Road(roadIndex, out var roadTop);
             if (road.Count < 2) return Vector3.forward;
             int i = Mathf.Clamp(Mathf.FloorToInt(tile), 0, road.Count - 2);
             var d = tile >= road.Count - 1 ? vaultPos - road[road.Count - 1] : road[i + 1] - road[i];
             return Flat(d);
         }
 
+        List<Vector3> Road(int roadIndex, out List<float> tops)
+        {
+            if (roadIndex > 0 && roadIndex < roads.Count) { tops = roadTops[roadIndex]; return roads[roadIndex]; }
+            tops = roadTop; return road;
+        }
+
         public Vector3 GatePosition { get { return gatePos; } }
+        public Vector3 GateOf(int roadIndex) { return roadIndex >= 0 && roadIndex < roadGates.Count ? roadGates[roadIndex] : gatePos; }
 
         public void ClearTowers() { foreach (var spot in new List<int>(pads.Keys)) SetTower(spot, null); }
 
@@ -340,9 +383,13 @@ namespace KernelSiege
         Vector3 FacingTarget(int spot)
         {
             var mp = Mission != null ? Mission.Pad(spot) : null;
-            if (mp == null || mp.RangeTiles.Count == 0 || road.Count == 0) return bounds.center;
+            if (mp == null || mp.TileCount == 0 || road.Count == 0) return bounds.center;
             var sum = Vector3.zero; int n = 0;
-            foreach (int t in mp.RangeTiles) if (t >= 0 && t < road.Count) { sum += road[t]; n++; }
+            for (int ri = 0; ri < Mathf.Max(1, roads.Count); ri++)
+            {
+                var rd = Road(ri, out var _);
+                foreach (int t in mp.TilesOn(ri)) if (t >= 0 && t < rd.Count) { sum += rd[t]; n++; }
+            }
             return n > 0 ? sum / n : bounds.center;
         }
 
@@ -392,7 +439,7 @@ namespace KernelSiege
             level = Mathf.Clamp(level, 0, 2);
             if (level == TowerDamage) return;
             TowerDamage = level;
-            if (level > 0 && damageStrips.Count == 0 && Vault != null)
+            if (level > 0 && damageStrips.Count == 0 && Vault != null && IsCrystalTower)
             {
                 var prefab = art.MapModel("CrystalTower_Cracks");
                 if (prefab != null)
@@ -448,7 +495,10 @@ namespace KernelSiege
         public void ShowRange(int spot, Color color)
         {
             var mp = spot > 0 && Mission != null ? Mission.Pad(spot) : null;
-            int n = mp != null ? mp.RangeTiles.Count : 0;
+            // every range tile on every road, as (road, tile)
+            var tiles = new List<KeyValuePair<int, int>>();
+            if (mp != null) for (int ri = 0; ri < Mathf.Max(1, roads.Count); ri++) foreach (int t in mp.TilesOn(ri)) tiles.Add(new KeyValuePair<int, int>(ri, t));
+            int n = tiles.Count;
             if (n > 0 && markerMaterial == null)
             {
                 Transform unused;
@@ -466,11 +516,13 @@ namespace KernelSiege
             if (markerMaterial != null) markerMaterial.SetColor(BaseColor, new Color(color.r, color.g, color.b, 0.55f));
             for (int i = 0; i < rangeMarkers.Count; i++)
             {
-                bool on = i < n && mp.RangeTiles[i] < road.Count;
+                var rd = i < n ? Road(tiles[i].Key, out var tops) : null;
+                bool on = i < n && tiles[i].Value < rd.Count;
                 rangeMarkers[i].gameObject.SetActive(on);
                 if (!on) continue;
-                int t = mp.RangeTiles[i];
-                rangeMarkers[i].SetPositionAndRotation(road[t] + Vector3.up * (roadTop[t] + 0.03f), Quaternion.Euler(90, 0, 0));
+                int t = tiles[i].Value;
+                Road(tiles[i].Key, out var tp);
+                rangeMarkers[i].SetPositionAndRotation(rd[t] + Vector3.up * (tp[t] + 0.03f), Quaternion.Euler(90, 0, 0));
                 rangeMarkers[i].localScale = Vector3.one * 0.9f;
             }
         }

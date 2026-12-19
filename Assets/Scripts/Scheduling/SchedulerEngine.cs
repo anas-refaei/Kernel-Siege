@@ -11,7 +11,7 @@ namespace KernelSiege
             {
                 case SchedulingAlgorithm.SJF: c=a.BurstTime.CompareTo(b.BurstTime); break;
                 case SchedulingAlgorithm.SRTF: c=remainingA.CompareTo(remainingB); break;
-                case SchedulingAlgorithm.Priority: c=b.Priority.CompareTo(a.Priority); break;
+                case SchedulingAlgorithm.Priority: case SchedulingAlgorithm.PriorityPreemptive: c=b.Priority.CompareTo(a.Priority); break;
             }
             if(c==0) c=a.ArrivalTime.CompareTo(b.ArrivalTime);
             return c==0 ? a.Id.CompareTo(b.Id) : c;
@@ -20,13 +20,15 @@ namespace KernelSiege
         {
             if(!Enum.IsDefined(typeof(SchedulingAlgorithm),algorithm)) throw new ArgumentException("Unknown algorithm.");
             var jobs=WaveValidator.CopyAndValidate(input); int n=jobs.Count;
+            if(algorithm==SchedulingAlgorithm.RoundRobin) return RoundRobin.Run(jobs,GameRules.RoundRobinQuantum);
             var remaining=new int[n]; var first=new int[n]; var end=new int[n];
             for(int j=0;j<n;j++){remaining[j]=jobs[j].BurstTime;first[j]=-1;}
             int t=0,done=0,locked=-1;var segments=new List<ExecutionSegment>();
+            bool preemptive=algorithm==SchedulingAlgorithm.SRTF||algorithm==SchedulingAlgorithm.PriorityPreemptive;   // re-pick at every arrival
             while(done<n)
             {
                 int selected=locked;
-                if(algorithm==SchedulingAlgorithm.SRTF || selected<0 || remaining[selected]==0)
+                if(preemptive || selected<0 || remaining[selected]==0)
                 {
                     selected=-1;
                     for(int j=0;j<n;j++)
@@ -40,7 +42,7 @@ namespace KernelSiege
                 }
                 if(first[selected]<0) first[selected]=t;
                 int duration=remaining[selected];
-                if(algorithm==SchedulingAlgorithm.SRTF)
+                if(preemptive)
                     for(int j=0;j<n;j++) if(remaining[j]>0 && jobs[j].ArrivalTime>t) duration=Math.Min(duration,jobs[j].ArrivalTime-t);
                 int finish=checked(t+duration);Append(segments,jobs[selected].Id,t,finish);
                 remaining[selected]-=duration;t=finish;locked=selected;

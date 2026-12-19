@@ -13,7 +13,7 @@ public static class KernelSiegeSelfTests
     public static string Run()
     {
         assertions=0;
-        double[] wt={6,4.75,3.5,7.75},tat={10.75,9.5,8.25,12.5},rt={6,4.75,2.25,7.75};
+        double[] wt={6,4.75,3.5,7.75,6.75,8.5},tat={10.75,9.5,8.25,12.5,11.5,13.25},rt={6,4.75,2.25,7.75,2,5.75};   // RR: q=2; preemptive Priority: E1 0-2, E3 2-10, E4 10-13, E1 13-17, E2 17-19 (hand-checked)
         var proposal=WavePresets.Create(0);
         foreach(SchedulingAlgorithm algorithm in Enum.GetValues(typeof(SchedulingAlgorithm)))
         {
@@ -30,7 +30,7 @@ public static class KernelSiegeSelfTests
             var single=SchedulerFactory.Create(algorithm).Run(new[]{new ProcessData(8,7,1,0)});
             Check(single.Processes[0].CompletionTime==8&&single.Processes[0].ResponseTime==0,algorithm+" boundary");
             var tied=SchedulerFactory.Create(algorithm).Run(WavePresets.Create(6));
-            Check(string.Join(",",tied.Timeline.Select(x=>x.ProcessId.ToString()).ToArray())=="1,2,3",algorithm+" tie order");
+            Check(string.Join(",",tied.Timeline.Select(x=>x.ProcessId.ToString()).ToArray())==(algorithm==SchedulingAlgorithm.RoundRobin?"1,2,3,1,2,3":"1,2,3"),algorithm+" tie order");
             var late=SchedulerFactory.Create(algorithm).Run(new[]{new ProcessData(1,1000000,1,1)});
             Check(late.Processes[0].CompletionTime==1000001,algorithm+" sparse arrival");
             var replay=ReplayFactory.FromSchedule(proposal,result,GameMode.CustomWaveLab);
@@ -40,6 +40,8 @@ public static class KernelSiegeSelfTests
         Check(proposal[0].BurstTime==6&&proposal[0].ArrivalTime==0,"inputs unchanged");
         var srtf=SchedulerFactory.Create(SchedulingAlgorithm.SRTF).Run(proposal);
         Check(srtf.Timeline[0].EndTime==1&&srtf.Timeline[1].ProcessId==2,"SRTF preempts at t1");
+        var pp=SchedulerFactory.Create(SchedulingAlgorithm.PriorityPreemptive).Run(proposal);
+        Check(string.Join(" ",pp.Timeline.Select(s=>s.StartTime+"-"+s.EndTime+":"+s.ProcessId).ToArray())=="0-2:1 2-10:3 10-13:4 13-17:1 17-19:2","preemptive priority: E3 (3 crystals) takes the CPU from E1 at t2");
         var priority=SchedulerFactory.Create(SchedulingAlgorithm.Priority).Run(proposal);
         Check(priority.Timeline[0].EndTime==6&&priority.Timeline[1].ProcessId==3,"priority high number, nonpreemptive");
         Reject(()=>WaveValidator.CopyAndValidate(new ProcessData[0]),"empty rejected");
@@ -72,7 +74,7 @@ public static class KernelSiegeSelfTests
         Check(sparse.Turns.Count==25,"campaign idle jump stays compact");
         Reject(()=>campaign.Run(proposal,new List<TowerRuntimeState>{placements[0],placements[0]},24,1),"duplicate placement rejected");
         // Mode 1 trials: each trial must teach the behaviour promised in the proposal.
-        string[] expectedWinners={"SJF,SRTF","Priority","SRTF","SRTF"};
+        string[] expectedWinners={"SJF,SRTF,RoundRobin","Priority","SRTF,RoundRobin,PriorityPreemptive","SRTF"};   // Round Robin also beats the convoy and the ambush (it preempts every 2 turns)
         for(int i=0;i<TrialCatalog.All.Length;i++)
         {
             var trial=TrialCatalog.All[i];
@@ -104,11 +106,15 @@ public static class KernelSiegeSelfTests
         Check(gap.Turns.Count==3,"replay idle gap stays compact");
         Check(EnemyCatalog.Classify(new ProcessData(1,0,2,0))==EnemyPreset.Scout&&EnemyCatalog.Classify(new ProcessData(1,0,15,3))==EnemyPreset.Boss&&EnemyCatalog.TurnsToVault(new ProcessData(1,0,1,0),7)==4,"enemy catalog");
         TowerPromotionTests();
+        assertions+=KernelSiegeRoundRobinTests.Run();
+        assertions+=KernelSiegeAudioTests.Run();
         assertions+=KernelSiegeMissionTests.Run(MissionLoader.FromAssetsFile(MissionLoader.Mission1Path));
+        assertions+=KernelSiegeMission2Tests.Run(MissionLoader.FromAssetsFile(MissionLoader.Mission2Path));
+        assertions+=KernelSiegeMission3Tests.Run(MissionLoader.FromAssetsFile(MissionLoader.Mission3Path));
         assertions+=KernelSiegeMenuTests.Run();
         assertions+=KernelSiegeCampaignThemeTests.Run();
         assertions+=KernelSiegeMissionSelectTests.Run();
-        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion and Mission 1 (data, simulation, convoy lesson), the main menu (data file, layout, fonts) and the campaign theme (data file, keys, briefing layout, fonts, intro clouds) and mission select (mission list, best results, key-art scene, fly-down, layout and text fit).";
+        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion Mission 1 (data, simulation, convoy lesson), Missions 2 and 3 (roads, preemption, balance), the main menu (data file, layout, fonts) and the campaign theme (data file, keys, briefing layout, fonts, intro clouds) and mission select (mission list, best results, key-art scene, fly-down, layout and text fit).";
     }
 
     // Tower promotion is visual only: completed (destroyed) processes per tower are counted from the replay,

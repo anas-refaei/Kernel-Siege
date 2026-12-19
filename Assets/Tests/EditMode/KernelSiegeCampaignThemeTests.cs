@@ -31,8 +31,11 @@ public static class KernelSiegeCampaignThemeTests
         DataFile(theme);
         Keys(theme);
         var mission = MissionLoader.FromAssetsFile(MissionLoader.Mission1Path);
-        Layouts(theme, mission);
-        Fonts(theme, mission);
+        foreach (var mm in new[] { mission, MissionLoader.FromAssetsFile(MissionLoader.Mission2Path), MissionLoader.FromAssetsFile(MissionLoader.Mission3Path) })
+        {
+            Layouts(theme, mm);
+            Fonts(theme, mm);
+        }
         Shapes(theme);
         Clouds(theme);
         return assertions;
@@ -249,17 +252,21 @@ public static class KernelSiegeCampaignThemeTests
             float w = KsTheme.TitleWidth(t, t.T("mission.title", 1, m.Name.ToUpperInvariant()), S.screenTitle);
             Check(w <= L.Title.width, "mission title fits (" + w + " <= " + L.Title.width + ")" + at);
             Check(KsMenuGfx.TextWidth(title, t.T("briefing.stage", 2), S.label) <= 150 - 4, "stage chip label fits" + at);
+            at += " (" + m.Id + ")";
             Check(KsMenuGfx.TextWidth(bold, t.T("briefing.stage2Hint"), S.small) <= L.StageNext.width - 188, "stage 2 hint fits" + at);
+            Check(KsMenuGfx.TextWidth(bold, t.T("briefing.moreStages", Math.Max(2, m.Stages.Count - 1)), S.small) <= L.StageNext.width - 188, "'more waves' hint fits" + at);
             Check(KsMenuGfx.TextWidth(bold, t.T("briefing.now"), S.label) <= L.StageNow.width - 160, "'now' fits its chip" + at);
+            Check(KsMenuGfx.TextWidth(bold, t.T("briefing.nowShort"), S.label) <= L.StageNow.width - 160, "short 'now' fits its chip" + at);
             Check(KsMenuGfx.TextWidth(bold, t.T("briefing.deploy"), S.label) <= L.Deploy.width - 24, "Deploy button text fits" + at);
             Check(KsMenuGfx.TextWidth(body, t.T("briefing.keys"), S.small) <= L.Hint.width, "key hints fit" + at);
             var headers = new[] {
-                new KeyValuePair<string, Rect>(t.T("briefing.enemies", m.Stages[0].Name.ToUpperInvariant(), m.Stages[0].Enemies.Count), L.Enemies),
+                new KeyValuePair<string, Rect>(KernelSiegeGame.EnemiesHeader(t, m.Stages[0], L.Enemies.width), L.Enemies),
                 new KeyValuePair<string, Rect>(t.T("briefing.crystalTower"), L.Crystal),
                 new KeyValuePair<string, Rect>(t.T("briefing.towers", m.TowerBudget), L.Towers) };
             foreach (var h in headers)
                 Check(KsTheme.TitleWidth(t, h.Key, S.headerText) <= h.Value.width - S.corner - 24, "panel header '" + h.Key + "' fits" + at);
             Check(Lines(body, t.T("briefing.crystalLine", m.CrystalsPerMiss), S.body, L.CrystalLine.width) <= 2, "crystal line fits two lines" + at);
+            Check(Lines(body, t.T("briefing.crystalLineCarried", m.CrystalsPerMiss), S.body, L.CrystalLine.width) <= 2, "crystal line (crystals carried) fits two lines" + at);
             foreach (var kv in types)
             {
                 var P = BriefingLayout.PartsOf(L.EnemyCards[0], S);
@@ -269,14 +276,36 @@ public static class KernelSiegeCampaignThemeTests
                 Check(lw <= P.Line.width, "enemy line " + kv.Key + " fits one line (" + lw + " <= " + P.Line.width + ")" + at);
                 Check(KsMenuGfx.TextWidth(bold, t.T("label.perTurn", 2), S.label) <= P.SpeedValue.width + 30, "speed value fits" + at);
             }
+            // the "new weapon" card of each tower type that has one
+            var I = KernelSiegeGame.WeaponIntroAt(v.x, v.y, S);
+            Check(I.Panel.x >= 0 && I.Panel.yMax <= v.y && I.Icon.height >= 160, "weapon intro card on screen" + at);
+            foreach (var tt in m.TowerTypes)
+            {
+                if (!KernelSiegeGame.HasWeaponIntro(t, tt.Algorithm)) continue;
+                Check(KsTheme.TitleWidth(t, t.T("intro.kicker"), S.screenTitle) <= I.Kicker.width, "weapon intro kicker fits" + at);
+                Check(KsMenuGfx.TextWidth(bold, t.T("intro.subtitle", tt.Name, m.Stages[Math.Max(0, m.UnlockStage(tt.Algorithm))].Name), S.label) <= I.Subtitle.width, "weapon intro subtitle fits (" + tt.Name + ")" + at);
+                Check(KsTheme.TitleWidth(t, tt.Name.ToUpperInvariant(), S.title) <= I.Name.width, "weapon intro name fits" + at);
+                for (int i = 0; i < 3; i++)
+                {
+                    string text = t.T("intro." + tt.Algorithm + "." + KernelSiegeGame.WeaponIntroParts[i]);
+                    int size = KernelSiegeGame.IntroTextSize(t, body, text, I.Texts[i]);
+                    Check(size >= S.small && Lines(body, text, size, I.Texts[i].width) * size * 1.15f <= I.Texts[i].height + 1, "weapon intro '" + tt.Name + "' " + KernelSiegeGame.WeaponIntroParts[i] + " fits (" + size + ")" + at);
+                }
+            }
             foreach (var tt in m.TowerTypes)
             {
                 var P = BriefingLayout.TowerPartsOf(L.TowerCards[0], S);
                 float nw = KsMenuGfx.TextWidth(title, tt.Name.ToUpperInvariant(), S.title);
                 Check(nw <= P.Name.width, "tower name " + tt.Name + " fits (" + nw + " <= " + P.Name.width + ")" + at);
-                int lines = Lines(body, tt.Line, S.body, P.Line.width);
-                Check(lines * S.body * 1.15f <= P.Line.height + 1, "tower rule '" + tt.Name + "' fits its space (" + lines + " lines)" + at);
-                Check(KsMenuGfx.TextWidth(bold, tt.Algorithm.ToString(), S.label) <= P.Tag.width - 8, "algorithm tag fits" + at);
+                int rs = KernelSiegeGame.RuleSize(t, body, tt.Line, P);
+                int lines = Lines(body, tt.Line, rs, P.Line.width);
+                Check(rs >= S.small && lines * rs * 1.15f <= P.Line.height + 1, "tower rule '" + tt.Name + "' fits its space (" + lines + " lines at " + rs + ")" + at);
+                if (P.Compact)
+                {
+                    int u = Math.Max(1, m.UnlockStage(tt.Algorithm));
+                    Check(Lines(bold, t.T("tower.unlocksShort", u), S.label, P.Lock.width) * S.label * 1.15f <= P.Lock.height + 1, "compact lock text fits under the lock" + at);
+                }
+                Check(KsMenuGfx.TextWidth(bold, TowerInfo.Tag(tt.Algorithm), S.label) <= P.Tag.width - 8, "algorithm tag fits" + at);
             }
         }
 #endif
