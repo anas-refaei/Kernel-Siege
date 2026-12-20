@@ -11,12 +11,16 @@ New models for the campaign animations. The old models are not touched (the v2 s
                          (Pieces/Piece_NN, cut faces glow), core shards (Core/Core_N), the core ring, CoreLight.
   CrystalTower_Cracks    Glowing crack strips on the intact tower surface (Cracks/Crack_KK_S, origin at the
                          crack's start so a strip can grow): warning damage during play + the defeat cinematic.
+  DataVault_Core_Fractured / DataVault_Core_Cracks
+                         The same two models for the Mission 2/3 Core (build_map_assets.data_vault_core: the vault
+                         x1.5 on a plinth with six crystal pylons and a beacon). Same node names; the plinth wedges,
+                         pylons and beacon are extra pieces.
 
 Writes only Assets/Art/Models/Map/Anim/*.fbx. Same conventions as v2 (1 unit = 1 Unity unit, origin on the
 ground, front = Unity +Z after finalize, identical FBX settings).
 
 Run:
-    "D:\\unity\\blender.exe" -b --factory-startup --python anim_models.py
+    "D:\\unity\\blender.exe" -b --factory-startup --python anim_models.py [-- --core-only]
 """
 import bpy, bmesh, math, os, random, sys
 
@@ -292,14 +296,14 @@ def make_piece(name, parent, parts, offset):
     return o
 
 
-def crack_path(bvh, theta, z, dz, rng, steps=10):
+def crack_path(bvh, theta, z, dz, rng, steps=10, reach=3.0, jump=0.17):
     pts, th = [], R(theta)
     for i in range(steps + 1):
         d = Vector((math.cos(th), math.sin(th), 0))
-        hit = bvh.ray_cast(Vector((d.x * 3, d.y * 3, z)), -d, 6.0)
+        hit = bvh.ray_cast(Vector((d.x * reach, d.y * reach, z)), -d, 2 * reach)
         if hit[0] is None: break
         p, n = hit[0], hit[1]
-        if pts and (p - pts[-1][0]).length > 0.17: break
+        if pts and (p - pts[-1][0]).length > jump: break
         pts.append((p.copy(), n.normalized()))
         z += dz * rng.uniform(0.7, 1.0)
         th += rng.uniform(-1, 1) * 0.1
@@ -404,6 +408,113 @@ def fractured_tower():
     return root, cracks, starts, n
 
 
+# --------------------------------------------------------------------------------------------- fractured Core (Missions 2, 3)
+CORE_SCALE = 1.5                                   # build_map_assets.data_vault_core scales the v2 vault by this
+
+
+def classify_core(o, vault_parts):
+    """The vault's own parts as in classify() (measured at vault scale); the Core's plinth, pylons and beacon."""
+    if o in vault_parts:
+        par = o.parent.name if o.parent else ""
+        if par == "CrystalSlots": return None
+        if par == "CoreCrystal": return "core"
+        if par == "CoreRing": return "ring"
+        vs = [o.matrix_world @ v.co / CORE_SCALE for v in o.data.vertices]
+        c = sum(vs, Vector()) / len(vs)
+        if math.hypot(c.x, c.y) > 0.3:
+            return "pillar%d" % (round((math.degrees(math.atan2(c.y, c.x)) - 45) / 90) % 4)
+        return "base" if c.z < 0.36 else "mid" if c.z < 0.6 else "column"
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    c = sum(vs, Vector()) / len(vs)
+    if c.z > 2.9: return "beacon"
+    if math.hypot(c.x, c.y) > 1.3:
+        return "pylon%d" % (round((math.degrees(math.atan2(c.y, c.x)) - 30) / 60) % 6)
+    return "plinth"
+
+
+def fractured_core():
+    import build_map_assets as bma                  # read-only reuse; its main() does not run on import
+    vault_parts = set()
+    world_vault = ks.world_vault
+    def recording_vault():
+        r = world_vault()
+        vault_parts.update(ks.descendants(r))
+        return r
+    ks.world_vault = recording_vault
+    try: model = bma.data_vault_core()
+    finally: ks.world_vault = world_vault
+    bpy.context.view_layer.update()
+    s = CORE_SCALE
+    groups = {}
+    for o in ks.descendants(model):
+        if o.type != 'MESH': continue
+        kind = classify_core(o, vault_parts)
+        if kind is None: continue
+        ks.bake_modifiers(o)
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world)
+        groups.setdefault(kind, []).append((bm, o.data.materials[0]))
+    # crack paths on the vault hull only (the plinth hides its foot, the pylons stand in front of it)
+    hull = bmesh.new()
+    for kind in ("base", "mid", "column", "pillar0", "pillar1", "pillar2", "pillar3"):
+        for bm, _ in groups.get(kind, []):
+            vmap = {v: hull.verts.new(v.co) for v in bm.verts}
+            for f in bm.faces:
+                try: hull.faces.new([vmap[v] for v in f.verts])
+                except ValueError: pass
+    bvh = BVHTree.FromBMesh(hull)
+    rng = random.Random(11)
+    paths = [crack_path(bvh, th, max(z * s, 0.24), 0.06 * s * d, rng, reach=3.0 * s, jump=0.17 * s) for th, z, d in CRACK_SEEDS]
+    hull.free()
+    for o in reversed(ks.descendants(model)):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+    core_z = 1.55 * s
+    root = E("DataVault_Core_Fractured")
+    pieces = E("Pieces", root)
+    core = E("Core", root, (0, 0, core_z))
+    E("CoreLight", root, (0, 0, core_z))
+    n = 0
+    def emit(kind, cells):
+        nonlocal n
+        for planes in cells:
+            parts = [(c, m) for c, m in ((clip(bm, planes), m) for bm, m in groups.get(kind, [])) if c is not None]
+            if parts:
+                n += 1
+                make_piece("Piece_%02d" % n, pieces, parts, Vector((0, 0, 0)))
+    emit("plinth", [wedge(-22.5 + i * 45, 22.5 + i * 45) for i in range(8)])
+    emit("base", [wedge(7 + i * 45, 52 + i * 45) for i in range(8)])
+    emit("mid", [wedge(15 + i * 60, 75 + i * 60) for i in range(6)])
+    emit("column", [wedge(40 + i * 120, 160 + i * 120) for i in range(3)])
+    for k in range(4):
+        emit("pillar%d" % k, [band(None, 0.75 * s), band(0.75 * s, 1.2 * s), band(1.2 * s, None)])
+    for k in range(6):
+        emit("pylon%d" % k, [band(None, 0.36), band(0.36, None)])
+    emit("beacon", [wedge(0, 180), wedge(180, 360)])
+    for i in range(4):
+        parts = [(c, m) for c, m in ((clip(bm, wedge(20 + i * 90, 110 + i * 90)), m) for bm, m in groups["core"]) if c is not None]
+        if parts: make_piece("Core_%d" % (i + 1), core, parts, Vector((0, 0, core_z)))
+    ring = E("CoreRing", root, (0, 0, core_z), mesh_name="CoreRing_Mesh")
+    P("torus", ring, "Glow_Cyan", R=0.52 * s, r=0.02 * s, segs=48, rseg=6)
+    P("torus", ring, "Hull_Light", rot=(R(70), 0, 0), R=0.6 * s, r=0.015 * s, segs=48, rseg=6)
+    for parts in groups.values():
+        for bm, _ in parts: bm.free()
+
+    cracks = E("DataVault_Core_Cracks")
+    holder = E("Cracks", cracks)
+    starts = {}
+    for k, pts in enumerate(paths):
+        if len(pts) < 4: continue
+        third = max(2, (len(pts) - 1) // 3)
+        cuts = [(0, third), (third, 2 * third), (2 * third, len(pts) - 1)]
+        widths = [(0.06 * s, 0.05 * s), (0.05 * s, 0.035 * s), (0.035 * s, 0.02 * s)]
+        for j, ((a, b), (w0, w1)) in enumerate(zip(cuts, widths)):
+            if b - a < 1: continue
+            name = "Crack_%02d_%d" % (k + 1, j + 1)
+            strip(name, holder, pts[a:b + 1], w0, w1)
+            starts[name] = pts[a][0] + pts[a][1] * 0.007
+    return root, cracks, starts, n
+
+
 # --------------------------------------------------------------------------------------------- main
 def export(root):
     path = ks.export_fbx(root, OUT)
@@ -411,15 +522,9 @@ def export(root):
     print("[ANIM] exported %s  size %.2f x %.2f x %.2f  nodes %d" % (os.path.relpath(path, PROJECT), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, len(ks.descendants(root))))
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    for name, fn in (("Spider", spider), ("Tank", tank)):
-        reset(name)
-        root = fn()
-        ks.finalize(root)
-        export(root)
-    reset("Tower")
-    tower, cracks, starts, n = fractured_tower()
+def export_broken(label, build):
+    reset(label)
+    tower, cracks, starts, n = build()
     ks.finalize(tower)
     ks.finalize(cracks)
     for o in ks.descendants(cracks):                    # crack origin at its start point (grows from there)
@@ -430,8 +535,21 @@ def main():
             o.location = want
     export(tower)
     export(cracks)
-    print("[ANIM] tower pieces", n, "+ core shards", len([o for o in ks.descendants(tower) if o.name.startswith("Core_")]),
-          " crack strips", len(starts))
+    print("[ANIM]", label, "pieces", n, "+ core shards", len([o for o in ks.descendants(tower) if o.name.startswith("Core_")]),
+          " crack strips", len(starts), " cracks", sorted({int(k.split("_")[1]) for k in starts}))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--core-only" not in argv:
+        for name, fn in (("Spider", spider), ("Tank", tank)):
+            reset(name)
+            root = fn()
+            ks.finalize(root)
+            export(root)
+        export_broken("Tower", fractured_tower)
+    export_broken("Core", fractured_core)
     print("[ANIM] DONE")
 
 

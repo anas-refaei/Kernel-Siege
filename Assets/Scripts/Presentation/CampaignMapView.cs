@@ -23,8 +23,10 @@ namespace KernelSiege
         public Transform Root { get { return root; } }
         public KernelSiegeArt Art { get { return art; } }
         public Transform Vault { get; private set; }          // the intact Crystal Tower (or Level 2's Core)
-        // false on a level whose target is not the DataVault (Level 2's Core): no warning cracks, no breaking tower
-        public bool IsCrystalTower { get; private set; }
+        // The target's broken models (null when it has none: no warning cracks, no breaking target, see BrokenModels)
+        public GameObject FracturedModel { get; private set; }
+        public GameObject CracksModel { get; private set; }
+        public string TargetModel { get; private set; }          // "DataVault" = the Crystal Tower, else the level's model
         public int TowerDamage { get; private set; }          // warning cracks shown: 0 none, 1 small, 2 big
 
         sealed class Pad
@@ -218,7 +220,9 @@ namespace KernelSiege
             foreach (var sg in level.SealedGates ?? new List<LevelPlaced>()) Spawn(Model(string.IsNullOrEmpty(sg.model) ? "SpawnPortal_Sealed" : sg.model), sg.Position, sg.yaw, 1, "SealedGate");
             var vaultPrefab = string.IsNullOrEmpty(target.model) || target.model == "DataVault" ? art.DataVault : Model(target.model) ?? art.DataVault;
             var vault = Spawn(vaultPrefab, target.Position, target.yaw, 1, "CrystalTower");
-            IsCrystalTower = vaultPrefab == art.DataVault;
+            TargetModel = vaultPrefab == art.DataVault ? "DataVault" : target.model;
+            var broken = BrokenModels(TargetModel);
+            FracturedModel = art.MapModel(broken[0]); CracksModel = art.MapModel(broken[1]);
             if (vault != null)
             {
                 Vault = vault.transform;
@@ -439,9 +443,9 @@ namespace KernelSiege
             level = Mathf.Clamp(level, 0, 2);
             if (level == TowerDamage) return;
             TowerDamage = level;
-            if (level > 0 && damageStrips.Count == 0 && Vault != null && IsCrystalTower)
+            if (level > 0 && damageStrips.Count == 0 && Vault != null && CracksModel != null)
             {
-                var prefab = art.MapModel("CrystalTower_Cracks");
+                var prefab = CracksModel;
                 if (prefab != null)
                 {
                     var go = Instantiate(prefab, Vault);
@@ -457,6 +461,14 @@ namespace KernelSiege
                 if (on && !s.gameObject.activeSelf) { damageGrow[i] = 0; s.localScale = damageScale[i] * 0.001f; }
                 s.gameObject.SetActive(on);
             }
+        }
+
+        // The fractured and cracks model names of a target model: the v2 DataVault is the Crystal Tower
+        // (CrystalTower_Fractured / _Cracks); any other target X has X_Fractured / X_Cracks (DataVault_Core).
+        public static string[] BrokenModels(string targetModel)
+        {
+            string b = string.IsNullOrEmpty(targetModel) || targetModel == "DataVault" ? "CrystalTower" : targetModel;
+            return new[] { b + "_Fractured", b + "_Cracks" };
         }
 
         // Which crack strips (crack 1.., segment 1..3) the warning damage shows.

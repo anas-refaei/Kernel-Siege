@@ -181,12 +181,13 @@ namespace KernelSiege
             }
         }
 
-        // Warning cracks on the Crystal Tower as crystals are stolen (thresholds in the animation data file).
+        // Warning cracks on the target as crystals are stolen (thresholds in the animation data file, scaled to the
+        // mission's crystal count).
         void ShowTowerDamage()
         {
             var dd = campaignAnimation.Data.defeat;
-            int stolen = campaignMission.Crystals - playback.CrystalsShown;
-            campaignMap.SetTowerDamage(stolen >= dd.warnBigStolen ? 2 : stolen >= dd.warnSmallStolen ? 1 : 0);
+            int crystals = campaignMission.Crystals, stolen = crystals - playback.CrystalsShown;
+            campaignMap.SetTowerDamage(stolen >= dd.WarnBig(crystals) ? 2 : stolen >= dd.WarnSmall(crystals) ? 1 : 0);
         }
 
         // A lost stage ends with the defeat cinematic; a click or a key skips it. It owns the input while it plays.

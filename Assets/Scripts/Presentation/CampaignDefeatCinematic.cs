@@ -3,8 +3,8 @@ using UnityEngine;
 namespace KernelSiege
 {
     // Campaign defeat (every crystal stolen): after the stage's last turn the Crystal Tower breaks apart.
-    // Display only: the records are final by then. The intact tower is swapped for CrystalTower_Fractured
-    // (pieces that fit together, glowing cut faces) and CrystalTower_Cracks. Runs in real time, can be skipped,
+    // Display only: the records are final by then. The intact target is swapped for its fractured model
+    // (CrystalTower_ or DataVault_Core_Fractured: pieces that fit together, glowing cut faces) and its cracks model. Runs in real time, can be skipped,
     // every timing comes from the animation data file (defeat block). Seeded random, so it plays the same each time.
     //   0 .. push      the camera pushes in on the tower
     //   crack phase    glowing cracks spread, the tower shakes, its lights flicker, the pieces open a little
@@ -54,8 +54,8 @@ namespace KernelSiege
             Age = 0; Fade = 0; TextAlpha = 0; Done = false; Playing = true; nextShake = d.crackStart; collapsed = false;
             zoom0 = map.Zoom; pan0 = map.Pan; snap0 = map.Snap; map.Snap = false;
             vault = map.Vault;
-            var prefab = map.Art != null ? map.Art.MapModel("CrystalTower_Fractured") : null;
-            if (vault == null || prefab == null || !map.IsCrystalTower) { panTo = pan0; return; }   // no 3D: the fade, the text and the panel only
+            var prefab = map.FracturedModel;
+            if (vault == null || prefab == null) { panTo = pan0; return; }   // no 3D: the fade, the text and the panel only
             int damage = map.TowerDamage;
             var go = Instantiate(prefab, vault.position, vault.rotation, map.Root);
             go.name = "CrystalTower_Breaking"; go.transform.localScale = vault.localScale;
@@ -103,7 +103,7 @@ namespace KernelSiege
 
             // cracks: grown in order (crack 1..N, segment 1..3); the ones the warning damage already shows start grown.
             // Each strip moves with the piece it lies on.
-            var cracksPrefab = map.Art.MapModel("CrystalTower_Cracks");
+            var cracksPrefab = map.CracksModel;
             if (cracksPrefab != null)
             {
                 var cg = Instantiate(cracksPrefab, tower);

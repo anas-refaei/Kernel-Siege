@@ -50,7 +50,18 @@ namespace KernelSiege
     {
         public float pushSeconds, crackStart, crackEnd, breakStart, breakEnd, collapseStart, fadeEnd, textSeconds;
         public float pushZoom, shake, gap, gravity, darkness;
-        public int warnSmallStolen, warnBigStolen;   // warning cracks on the Crystal Tower during play
+        public int warnSmallStolen, warnBigStolen;   // warning cracks on the Crystal Tower during play (Mission 1)
+        public int warnReferenceCrystals;            // the crystal count those two are for; other missions scale them
+
+        // The stolen counts that show the small and the big warning cracks in a mission with this many crystals:
+        // the Mission 1 thresholds scaled to the crystal count, rounded up (10 crystals: 5/8, 20: 10/16, 22: 11/18).
+        public int WarnSmall(int crystals) { return Scaled(warnSmallStolen, crystals); }
+        public int WarnBig(int crystals) { return Scaled(warnBigStolen, crystals); }
+        int Scaled(int stolen, int crystals)
+        {
+            if (warnReferenceCrystals <= 0 || crystals <= 0) return stolen;
+            return Math.Max(1, (stolen * crystals + warnReferenceCrystals - 1) / warnReferenceCrystals);
+        }
     }
     [Serializable] public class AnimTheftData { public float startTurns, grabTurns; }
     [Serializable] public class AnimTypeData
@@ -169,6 +180,7 @@ namespace KernelSiege
                 range("defeat.fadeEnd", d.fadeEnd, 0.5f, 20); range("defeat.textSeconds", d.textSeconds, 0, 5); range("defeat.pushZoom", d.pushZoom, 0.1f, 1);
                 range("defeat.shake", d.shake, 0, 1); range("defeat.gap", d.gap, 0, 0.2f); range("defeat.gravity", d.gravity, 0.5f, 30); range("defeat.darkness", d.darkness, 0, 1);
                 if (!(d.warnSmallStolen >= 1 && d.warnSmallStolen < d.warnBigStolen && d.warnBigStolen <= 50)) e.Add("defeat.warnSmallStolen must be at least 1 and below defeat.warnBigStolen (found " + d.warnSmallStolen + " and " + d.warnBigStolen + ")");
+                if (!(d.warnReferenceCrystals >= 1 && d.warnReferenceCrystals <= 100)) e.Add("defeat.warnReferenceCrystals must be 1 to 100 (found " + d.warnReferenceCrystals + ")");
             }
             if (f.theft == null) e.Add("theft block is missing");
             else

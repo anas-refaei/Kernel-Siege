@@ -266,33 +266,58 @@ public static class KernelSiegeCampaignAnimationTests
         return b;
     }
 
+    // Every target model of the three levels (Crystal Tower, the Core) has a fractured and a cracks model in the art
+    // library; the pieces fit the intact model and the crack strips lie on it.
     static void FracturedTower()
     {
         var art = KernelSiegeArt.Load();
-        var fractured = art.MapModel("CrystalTower_Fractured"); var cracks = art.MapModel("CrystalTower_Cracks");
-        Check(fractured != null && cracks != null && art.DataVault != null, "tower: fractured tower and crack strips in the art library, the original kept");
-        var f = UnityEngine.Object.Instantiate(fractured); var v = UnityEngine.Object.Instantiate(art.DataVault); var c = UnityEngine.Object.Instantiate(cracks);
+        var targets = new List<string>();
+        foreach (var path in new[] { LevelLoader.Level1Path, LevelLoader.Level2Path, LevelLoader.Level3Path })
+        {
+            var t = LevelLoader.FromAssetsFile(path).Target;
+            string model = t == null || string.IsNullOrEmpty(t.model) ? "DataVault" : t.model;
+            if (!targets.Contains(model)) targets.Add(model);
+        }
+        Check(targets.Contains("DataVault") && targets.Contains("DataVault_Core"), "broken: the levels use the Crystal Tower and the Core (" + string.Join(", ", targets.ToArray()) + ")");
+        Check(CampaignMapView.BrokenModels("DataVault")[0] == "CrystalTower_Fractured" && CampaignMapView.BrokenModels(null)[1] == "CrystalTower_Cracks"
+            && CampaignMapView.BrokenModels("DataVault_Core")[0] == "DataVault_Core_Fractured" && CampaignMapView.BrokenModels("DataVault_Core")[1] == "DataVault_Core_Cracks", "broken: model names per target");
+        foreach (var model in targets)
+        {
+            var names = CampaignMapView.BrokenModels(model);
+            var intact = model == "DataVault" ? art.DataVault : art.MapModel(model);
+            BrokenModel(model, intact, art.MapModel(names[0]), art.MapModel(names[1]), model == "DataVault" ? 25 : 40, model == "DataVault" ? 40 : 60);
+        }
+        var d = new AnimDefeatData { warnSmallStolen = 5, warnBigStolen = 8, warnReferenceCrystals = 10 };
+        Check(d.WarnSmall(10) == 5 && d.WarnBig(10) == 8 && d.WarnSmall(20) == 10 && d.WarnBig(20) == 16 && d.WarnSmall(22) == 11 && d.WarnBig(22) == 18,
+            "warning cracks scale with the crystal count: 10 -> 5/8, 20 -> 10/16, 22 -> 11/18");
+    }
+
+    static void BrokenModel(string label, GameObject intact, GameObject fractured, GameObject cracks, int minPieces, int maxPieces)
+    {
+        Check(fractured != null && cracks != null && intact != null, label + ": fractured model and crack strips in the art library, the original kept");
+        var f = UnityEngine.Object.Instantiate(fractured); var v = UnityEngine.Object.Instantiate(intact); var c = UnityEngine.Object.Instantiate(cracks);
         try
         {
             var pieces = TowerView.Find(f.transform, "Pieces");
             int n = pieces != null ? pieces.childCount : 0;
-            Check(n >= 25 && n <= 40, "tower: pre-fractured into " + n + " pieces");
+            Check(n >= minPieces && n <= maxPieces, label + ": pre-fractured into " + n + " pieces");
             var core = TowerView.Find(f.transform, "Core");
-            Check(core != null && core.childCount == 4 && TowerView.Find(f.transform, "CoreRing") != null && TowerView.Find(f.transform, "CoreLight") != null, "tower: four core shards, the ring and the light point");
+            Check(core != null && core.childCount == 4 && TowerView.Find(f.transform, "CoreRing") != null && TowerView.Find(f.transform, "CoreLight") != null, label + ": four core shards, the ring and the light point");
             var slots = TowerView.Find(v.transform, "CrystalSlots");
             Bounds bf = RendererBounds(f, r => true), bv = RendererBounds(v, r => slots == null || !r.transform.IsChildOf(slots));
-            Check(Vector3.Distance(bf.center, bv.center) < 0.08f && Vector3.Distance(bf.size, bv.size) < 0.12f,
-                "tower: the pieces fit together into the original's shape (" + bf.size.ToString("0.00") + " vs " + bv.size.ToString("0.00") + ")");
+            float k = Mathf.Max(1, bv.size.y / 2.2f);
+            Check(Vector3.Distance(bf.center, bv.center) < 0.08f * k && Vector3.Distance(bf.size, bv.size) < 0.12f * k,
+                label + ": the pieces fit together into the original's shape (" + bf.size.ToString("0.00") + " vs " + bv.size.ToString("0.00") + ")");
             var strips = c.GetComponentsInChildren<Renderer>(true).Where(r => r.name.StartsWith("Crack_")).ToList();
             int crackCount = strips.Select(r => CampaignDefeatCinematic.CrackIndex(r.name)).Distinct().Count();
             Check(strips.Count >= 30 && crackCount >= 12 && strips.All(r => CampaignDefeatCinematic.CrackIndex(r.name) >= 1 && CampaignDefeatCinematic.CrackSegment(r.name) >= 1 && CampaignDefeatCinematic.CrackSegment(r.name) <= 3),
-                "tower: " + strips.Count + " crack strips in " + crackCount + " cracks of up to 3 segments");
+                label + ": " + strips.Count + " crack strips in " + crackCount + " cracks of up to 3 segments");
             int small = strips.Count(r => CampaignMapView.CrackShown(1, CampaignDefeatCinematic.CrackIndex(r.name), CampaignDefeatCinematic.CrackSegment(r.name)));
             int big = strips.Count(r => CampaignMapView.CrackShown(2, CampaignDefeatCinematic.CrackIndex(r.name), CampaignDefeatCinematic.CrackSegment(r.name)));
-            Check(small >= 3 && big > small && strips.Count > big, "tower: warning cracks: " + small + " strips, then " + big + ", the rest only at the defeat");
+            Check(small >= 3 && big > small && strips.Count > big, label + ": warning cracks: " + small + " strips, then " + big + ", the rest only at the defeat");
             var bc = RendererBounds(c, r => true); bc.Expand(-0.02f);
             var outer = bv; outer.Expand(0.1f);
-            Check(outer.Contains(bc.min) && outer.Contains(bc.max), "tower: the crack strips lie on the tower");
+            Check(outer.Contains(bc.min) && outer.Contains(bc.max), label + ": the crack strips lie on it");
         }
         finally { UnityEngine.Object.DestroyImmediate(f); UnityEngine.Object.DestroyImmediate(v); UnityEngine.Object.DestroyImmediate(c); }
     }

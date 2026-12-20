@@ -15,7 +15,8 @@
              "metaAngle": -72, "abdomenLag": 5, "abdomenSway": 6, "palpTwitch": 14, "probeHeight": 0.12, "probeReach": 0.08,
              "probeSeconds": 1.6, "idleTwitch": 0.035, "twitchSeconds": 0.45, "hitFrontLift": 0.4, "deathDrop": 0.2, "stompDust": 0.16},
   "defeat": {"pushSeconds": 1.0, "crackStart": 1.0, "crackEnd": 2.5, "breakStart": 2.5, "breakEnd": 4.0, "collapseStart": 4.0, "fadeEnd": 5.0,
-             "textSeconds": 0.6, "pushZoom": 0.3, "shake": 0.1, "gap": 0.03, "gravity": 7, "darkness": 0.94, "warnSmallStolen": 5, "warnBigStolen": 8},
+             "textSeconds": 0.6, "pushZoom": 0.3, "shake": 0.1, "gap": 0.03, "gravity": 7, "darkness": 0.94, "warnSmallStolen": 5, "warnBigStolen": 8,
+             "warnReferenceCrystals": 10},
   "theft": {"startTurns": 0.8, "grabTurns": 0.1},
   "types": [
     {"type": "Scout", "ease": 1.5, "lean": 22, "anticipation": 8, "hopHeight": 0, "landSquash": 0, "hover": 0, "bob": 0.03, "bobSpeed": 9, "deathSeconds": 0.7, "dust": false, "pivotTurns": false, "centerLane": false},
