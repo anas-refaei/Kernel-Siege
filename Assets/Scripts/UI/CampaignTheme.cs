@@ -14,6 +14,7 @@ namespace KernelSiege
         public CampaignUiSizes sizes;
         public CampaignUiTimings timings;
         public CampaignUiSelect select;
+        public CampaignUiIntel intel;
         public CampaignUiText[] texts;
     }
 
@@ -39,6 +40,15 @@ namespace KernelSiege
         public int iconPixels;
     }
 
+    // The WAVE INTEL panel between waves (virtual canvas units, height 1080; busyTurns in turns).
+    [Serializable]
+    public class CampaignUiIntel
+    {
+        public float panelWidth, mapMinWidth, labelWidth, infoWidth, rowMin, rowMax, iconMax, iconMin, iconGap, gemSize;
+        public float cardHeight, cardGap, buttonHeight, gateBadgeHeight;
+        public int cardColumns, busyTurns;
+    }
+
     [Serializable]
     public class CampaignUiTimings
     {
@@ -57,6 +67,7 @@ namespace KernelSiege
         public CampaignUiFile File { get; private set; }
         public CampaignUiSizes Sizes { get { return File.sizes; } }
         public CampaignUiTimings Timings { get { return File.timings; } }
+        public CampaignUiIntel Intel { get { return File.intel; } }
         public Color Accent, Warning, Danger, Success, Text, Muted, Dim, Glass, GlassLight, Row, Border, Header, BackdropDim, Crystal, Locked, CardGlass, HintGlass, Silhouette, ComingSoon;
         public CampaignUiSelect Select { get { return File.select; } }
         public Font TitleFont, BodyFont, BoldFont;          // Orbitron, Rajdhani SemiBold, Rajdhani Bold (null in pure tests)
@@ -117,6 +128,20 @@ namespace KernelSiege
                     if (field.Name == "selectedBorder") range("select.selectedBorder", v, 1, 8);
                     else range("select." + field.Name, v, 1, 1200);
                 }
+            if (f.intel == null) errors.Add("intel block is missing");
+            else
+            {
+                var I = f.intel;
+                foreach (var field in typeof(CampaignUiIntel).GetFields())
+                {
+                    float v = Convert.ToSingle(field.GetValue(I));
+                    if (field.Name == "cardColumns") range("intel.cardColumns", v, 1, 3);
+                    else if (field.Name == "busyTurns") range("intel.busyTurns", v, 1, 10);
+                    else range("intel." + field.Name, v, 1, 1600);
+                }
+                if (!(I.iconMin <= I.iconMax)) errors.Add("intel.iconMin must not be above intel.iconMax");
+                if (!(I.rowMin <= I.rowMax)) errors.Add("intel.rowMin must not be above intel.rowMax");
+            }
             if (f.colors != null && t.CardGlass.a >= t.Glass.a) errors.Add("colors.cardGlass must be more see-through than colors.glass (the scene shows through the mission cards)");
             if (f.texts == null || f.texts.Length == 0) errors.Add("texts: none");
             else

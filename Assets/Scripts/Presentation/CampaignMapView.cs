@@ -47,6 +47,10 @@ namespace KernelSiege
         readonly List<List<float>> roadTops = new List<List<float>>();
         readonly List<CampaignMotion> motions = new List<CampaignMotion>();
         readonly List<Vector3> roadGates = new List<Vector3>();
+        readonly List<Transform> gateObjects = new List<Transform>();       // one per road (null when its model is missing)
+        readonly List<Transform> gateFields = new List<Transform>();
+        readonly List<Vector3> gateTops = new List<Vector3>();
+        int[] gateIntel; bool gateIntelOn;
         readonly List<Transform> vaultCrystals = new List<Transform>();
         readonly List<Transform> damageStrips = new List<Transform>();
         readonly List<Vector3> damageScale = new List<Vector3>();
@@ -168,7 +172,7 @@ namespace KernelSiege
             if (root != null) Kill(root.gameObject);
             root = new GameObject("CampaignMap").transform; root.SetParent(transform, false);
             pads.Clear(); road.Clear(); roadTop.Clear(); vaultCrystals.Clear(); drifters.Clear(); missing.Clear(); rangeMarkers.Clear();
-            roads.Clear(); roadTops.Clear(); motions.Clear(); roadGates.Clear();
+            roads.Clear(); roadTops.Clear(); motions.Clear(); roadGates.Clear(); gateObjects.Clear(); gateFields.Clear(); gateTops.Clear(); gateIntel = null; gateIntelOn = false;
             ClearCloudCover(); hoverPad = 0;
             vaultCore = vaultRing = portalField = null;
             Vault = null; TowerDamage = 0; damageStrips.Clear(); damageScale.Clear(); damageGrow.Clear();
@@ -216,6 +220,8 @@ namespace KernelSiege
                 roadGates.Add(gp.Position);
                 var gate = Spawn(art.SpawnPortal, gp.Position, gp.yaw, 1, gates.Count > 1 ? "Gate_" + level.RoadIds[gi] : "Gate");
                 if (gi == 0) portalField = gate != null ? TowerView.Find(gate.transform, "PortalField") : null;
+                gateObjects.Add(gate != null ? gate.transform : null);
+                gateFields.Add(gate != null ? TowerView.Find(gate.transform, "PortalField") : null);
             }
             foreach (var sg in level.SealedGates ?? new List<LevelPlaced>()) Spawn(Model(string.IsNullOrEmpty(sg.model) ? "SpawnPortal_Sealed" : sg.model), sg.Position, sg.yaw, 1, "SealedGate");
             var vaultPrefab = string.IsNullOrEmpty(target.model) || target.model == "DataVault" ? art.DataVault : Model(target.model) ?? art.DataVault;
@@ -412,6 +418,64 @@ namespace KernelSiege
                 r.SetPropertyBlock(block);
                 block.Clear();
             }
+        }
+
+        // WAVE INTEL on the map (display only): counts per road (null = off). A gate whose road has enemies this wave
+        // glows in the accent colour and its field pulses; the other gates go dark. Property blocks only, so no
+        // material is made at run time.
+        public void ShowGateIntel(int[] countsPerRoad, Color accent)
+        {
+            bool on = countsPerRoad != null;
+            if (on == gateIntelOn && (!on || SameCounts(countsPerRoad))) return;
+            gateIntelOn = on; gateIntel = on ? (int[])countsPerRoad.Clone() : null;
+            if (block == null) block = new MaterialPropertyBlock();
+            for (int i = 0; i < gateObjects.Count; i++)
+            {
+                var g = gateObjects[i];
+                if (g == null) continue;
+                bool used = on && i < countsPerRoad.Length && countsPerRoad[i] > 0;
+                foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+                {
+                    bool field = gateFields[i] != null && r.transform.IsChildOf(gateFields[i]);
+                    if (!on || (used && !field)) { r.SetPropertyBlock(null); continue; }
+                    r.GetPropertyBlock(block);
+                    if (used) { block.SetColor(BaseColor, accent * 0.6f); block.SetColor(EmissionColor, accent * 2.2f); }
+                    else { block.SetColor(BaseColor, new Color(0.07f, 0.08f, 0.1f)); block.SetColor(EmissionColor, Color.black); }
+                    r.SetPropertyBlock(block);
+                    block.Clear();
+                }
+                if (!used && gateFields[i] != null) gateFields[i].localScale = Vector3.one;
+            }
+        }
+
+        bool SameCounts(int[] c)
+        {
+            if (gateIntel == null || gateIntel.Length != c.Length) return false;
+            for (int i = 0; i < c.Length; i++) if (gateIntel[i] != c[i]) return false;
+            return true;
+        }
+
+        public int GateCount { get { return gateObjects.Count; } }
+
+        // The top of a road's gate in world space (for the count above it); false when the gate is missing.
+        // Measured once per level (the gates do not move).
+        public bool GateTop(int roadIndex, out Vector3 top)
+        {
+            top = GateOf(roadIndex);
+            var g = roadIndex >= 0 && roadIndex < gateObjects.Count ? gateObjects[roadIndex] : null;
+            if (g == null) return false;
+            if (gateTops.Count != gateObjects.Count)
+            {
+                gateTops.Clear();
+                foreach (var go in gateObjects)
+                {
+                    var t = go != null ? go.position : Vector3.zero;
+                    if (go != null) foreach (var r in go.GetComponentsInChildren<Renderer>()) t.y = Mathf.Max(t.y, r.bounds.max.y);
+                    gateTops.Add(t);
+                }
+            }
+            top = gateTops[roadIndex];
+            return true;
         }
 
         // World position of the vault's crystal slot (0 = first), for the theft animation.
@@ -631,6 +695,9 @@ namespace KernelSiege
             if (vaultCore != null) vaultCore.localRotation = Quaternion.Euler(0, Time.time * 40, 0);
             if (vaultRing != null) vaultRing.localRotation = Quaternion.Euler(0, -Time.time * 25, 0);
             if (portalField != null) portalField.localScale = Vector3.one * (1 + Mathf.Sin(Time.time * 2.4f) * 0.03f);
+            if (gateIntelOn)
+                for (int i = 0; i < gateFields.Count && i < gateIntel.Length; i++)
+                    if (gateFields[i] != null && gateIntel[i] > 0) gateFields[i].localScale = Vector3.one * (1.06f + Mathf.Sin(Time.time * 4f) * 0.06f);
             for (int i = 0; i < damageStrips.Count; i++)
                 if (damageStrips[i] != null && damageStrips[i].gameObject.activeSelf && damageGrow[i] < 1)
                 {

@@ -69,6 +69,8 @@ namespace KernelSiege
             if (m >= 0) StartCoroutine(MenuShots(m + 1 < args.Length ? args[m + 1] : "KernelSiegeMenuShots"));
             int c = Array.IndexOf(args, "-ksCampaignShots");
             if (c >= 0) StartCoroutine(CampaignShots(c + 1 < args.Length ? args[c + 1] : "KernelSiegeCampaignShots"));
+            int w = Array.IndexOf(args, "-ksIntelShots");
+            if (w >= 0) StartCoroutine(IntelShots(w + 1 < args.Length ? args[w + 1] : "KernelSiegeIntelShots"));
         }
 
         // Re-attach after a script recompile in Play mode (event subscriptions are not kept).

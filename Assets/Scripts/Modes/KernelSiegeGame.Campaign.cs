@@ -106,7 +106,7 @@ namespace KernelSiege
             if (playback != null) playback.Stop();
             if (campaignMap != null)
             {
-                campaignMap.SetCloudCover(1); campaignMap.ShowRange(0, Color.clear); campaignMap.SetHoverPad(0);
+                campaignMap.SetCloudCover(1); campaignMap.ShowRange(0, Color.clear); campaignMap.SetHoverPad(0); campaignMap.ShowGateIntel(null, Color.clear);
                 campaignMap.ClearTowers(); campaignMap.SetVisible(false);
             }
             if (board != null) board.SetVisible(true);
@@ -121,6 +121,7 @@ namespace KernelSiege
         {
             if (campaignPhase == CampaignPhase.Playing && campaignError == null && stageResult != null) return PlayingFocus(w, h);
             if (campaignPhase == CampaignPhase.Select || campaignPhase == CampaignPhase.FlyDown) return new Rect(0, 0, 1, 1);
+            if (campaignError == null && IntelShowing) return IntelFocus(w, h);
             float bottom = campaignPhase == CampaignPhase.Change ? (MultiStage ? (ChangesPanelHeight + 28) : 308) / h : (CardBar + 8) / h;
             return Rect.MinMaxRect(0.02f, bottom, 0.98f, 1 - (TopBar + 16) / h);
         }
@@ -141,6 +142,7 @@ namespace KernelSiege
                 return;
             }
             if (k != null && k.escapeKey.wasPressedThisFrame) { LeaveCampaign(); return; }
+            if (campaignError == null) { if (IntelKeys(k)) return; UpdateIntelMap(); }
             if (campaignError == null && campaignPhase == CampaignPhase.Briefing && k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) { campaignPhase = CampaignPhase.Deploy; campaignNotice = null; return; }
             if (campaignError == null && WeaponIntroOpen && k != null && Time.unscaledTime - weaponIntroStart > 0.3f && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) { NextWeaponIntro(); return; }
             if (campaignError == null && campaignPhase == CampaignPhase.Playing) PlaybackInput(k, mouse);

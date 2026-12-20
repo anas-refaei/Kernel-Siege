@@ -48,7 +48,7 @@ namespace KernelSiege
             campaignPhase = CampaignPhase.Analysis; reportScroll = Vector2.zero; InvalidateBlur();
         }
 
-        void ShowChange() { campaignPhase = CampaignPhase.Change; ClearPending(); QueueWeaponIntros(); }
+        void ShowChange() { campaignPhase = CampaignPhase.Change; ClearPending(); QueueWeaponIntros(); OpenIntel(); }
 
         // Puts the map back to the towers of the stage just played.
         void ClearPending()
@@ -324,6 +324,9 @@ namespace KernelSiege
                 var st2 = m.Stages[NextStageIndex];
                 KsTheme.Title(new Rect(rx, ry, rw, 34), T("analysis.next", st2.Name.ToUpperInvariant(), st2.Enemies.Count), S.label, th.Accent, TextAnchor.MiddleLeft, false);
                 ry += 40;
+                // one line of WAVE INTEL: roads used, enemies, crystals at risk
+                KsTheme.Text(new Rect(rx, ry, rw, S.small * 1.3f), NextWaveText(), S.small, th.Crystal, true, TextAnchor.MiddleLeft);
+                ry += S.small * 1.3f + 8;
                 float wh = KsGui.TextHeight(st2.Workload, rw, S.small) + 6;
                 KsGui.Text(new Rect(rx, ry, rw, wh), st2.Workload, S.small, th.Text, false, TextAnchor.UpperLeft, true);
                 ry += wh + 8;
@@ -355,6 +358,7 @@ namespace KernelSiege
         void DrawChange()
         {
             if (WeaponIntroOpen) { DrawWeaponIntro(); return; }   // a newly unlocked tower is introduced first
+            if (IntelShowing) { DrawWaveIntel(); return; }        // then the facts about the next wave
             if (MultiStage) { DrawChanges(); return; }
             var m = campaignMission; var th = campaignTheme; var S = th.Sizes;
             float W = KsGui.W, H = KsGui.H;
@@ -378,6 +382,7 @@ namespace KernelSiege
             if (campaignNotice != null) KsTheme.Text(new Rect(r.x + 28, r.y + 208, r.width - 400, 30), campaignNotice, S.small, th.Warning, true, TextAnchor.MiddleLeft);
             if (KsGui.Button(new Rect(r.xMax - 330, r.yMax - 84, 300, 64), T("change.start"), th.Success, true, size: 24)) StartStage2();
             if (KsGui.Button(new Rect(r.xMax - 330, r.y + 16, 300, 50), T("change.back"))) { ClearPending(); campaignPhase = CampaignPhase.Analysis; }
+            IntelButton();
             DrawPadNumbers();
         }
 
@@ -448,6 +453,7 @@ namespace KernelSiege
             if (KsGui.Button(new Rect(r.xMax - 330, r.yMax - 84, 300, 64), T("changes.start", next + 1), th.Success, true, size: 24)) StartNextStage();
             if (KsGui.Button(new Rect(r.xMax - 330, r.y + 16, 300, 50), T("change.back"))) { ClearPending(); campaignPhase = CampaignPhase.Analysis; }
             if (KsGui.Button(new Rect(r.xMax - 330, r.y + 78, 300, 50), T("change.keep"), th.Accent, PendingCount == 0)) PickChange(0, SchedulingAlgorithm.FCFS);
+            IntelButton();
             DrawPadNumbers();
         }
 

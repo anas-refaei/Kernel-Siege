@@ -158,7 +158,11 @@ namespace KernelSiege
 
             // incoming processes
             KsTheme.Panel(L.Enemies, null, 0.35f, EnemiesHeader(th, stage, L.Enemies.width));
-            for (int i = 0; i < types.Count; i++) DrawEnemyCard(L.EnemyCards[i], m.EnemyTypes[types[i].Key], types[i].Value);
+            for (int i = 0; i < types.Count; i++)
+            {
+                var et = m.EnemyTypes[types[i].Key];
+                DrawEnemyCard(L.EnemyCards[i], et.Type, et.HP, et.Speed, et.Crystals, types[i].Value, T("enemy." + et.Type + ".line"), S.body, null);
+            }
 
             // the Crystal Tower and the star rules
             KsTheme.Panel(L.Crystal, null, 0.35f, T("briefing.crystalTower"));
@@ -185,24 +189,31 @@ namespace KernelSiege
             if (KsGui.Button(L.Deploy, T("briefing.deploy"), th.Accent, true)) { campaignPhase = CampaignPhase.Deploy; campaignNotice = null; }
         }
 
-        void DrawEnemyCard(Rect r, MissionEnemyType et, int count)
+        // An enemy card (briefing and WAVE INTEL): model, name, count, crystals as gems, a line, HP and speed bars.
+        void DrawEnemyCard(Rect r, EnemyPreset type, int hp, int speed, int crystals, int count, string line, int lineSize, Color? border)
         {
             var th = campaignTheme; var S = th.Sizes;
             var P = BriefingLayout.PartsOf(r, S);
-            KsTheme.Panel(r, new Color(th.Border.r, th.Border.g, th.Border.b, 0.7f), 0, null, th.GlassLight, true);
+            KsTheme.Panel(r, border ?? new Color(th.Border.r, th.Border.g, th.Border.b, 0.7f), border.HasValue ? 0.4f : 0, null, th.GlassLight, true);
             if (Event.current.type == EventType.Repaint) KsGui.Fill(P.Icon, new Color(0, 0, 0, 0.25f));
-            DrawIcon(P.Icon, EnemyIconTex(et.Type), Color.white);
-            KsTheme.Title(P.Name, T("enemy." + et.Type + ".name"), S.title, th.Text, TextAnchor.MiddleLeft, false);
-            KsTheme.Title(P.Count, "x" + count, S.bigTitle, th.Accent, TextAnchor.MiddleRight);
-            for (int g = 0; g < et.Crystals; g++) KsGui.Icon(new Rect(P.Gems.xMax - (g + 1) * 26, P.Gems.y, 22, 22), KsIcon.Gem, th.Crystal);
-            KsTheme.Text(P.Line, T("enemy." + et.Type + ".line"), S.body, th.Muted, false, TextAnchor.MiddleLeft);
+            DrawIcon(P.Icon, EnemyIconTex(type), Color.white);
+            KsTheme.Title(P.Name, T("enemy." + type + ".name"), S.title, th.Text, TextAnchor.MiddleLeft, false);
+            KsTheme.Title(P.Count, CountText(count), S.bigTitle, th.Accent, TextAnchor.MiddleRight);
+            for (int g = 0; g < crystals; g++) KsGui.Icon(new Rect(P.Gems.xMax - (g + 1) * 26, P.Gems.y, 22, 22), KsIcon.Gem, th.Crystal);
+            KsTheme.Text(P.Line, line, lineSize, th.Muted, false, TextAnchor.MiddleLeft);
             KsTheme.Text(P.HpLabel, T("label.hp"), S.label, th.Dim, true, TextAnchor.MiddleLeft);
-            KsTheme.Bar(P.HpBar, et.HP / 14f, th.Danger);
-            KsTheme.Text(P.HpValue, et.HP.ToString(), S.label, th.Text, true, TextAnchor.MiddleLeft);
+            KsTheme.Bar(P.HpBar, hp / 14f, th.Danger);
+            KsTheme.Text(P.HpValue, NumberText(hp), S.label, th.Text, true, TextAnchor.MiddleLeft);
             KsTheme.Text(P.SpeedLabel, T("label.speed"), S.label, th.Dim, true, TextAnchor.MiddleLeft);
-            KsTheme.Bar(P.SpeedBar, et.Speed / 2f, th.Success);
-            KsTheme.Text(P.SpeedValue, T("label.perTurn", et.Speed), S.label, th.Text, true, TextAnchor.MiddleLeft);
+            KsTheme.Bar(P.SpeedBar, speed / 2f, th.Success);
+            KsTheme.Text(P.SpeedValue, T("label.perTurn", speed), S.label, th.Text, true, TextAnchor.MiddleLeft);
         }
+
+        // small cached number texts (no string per frame for the usual counts)
+        static readonly string[] numberTexts = Enumerable.Range(0, 100).Select(i => i.ToString()).ToArray();
+        static readonly string[] countTexts = Enumerable.Range(0, 100).Select(i => "x" + i).ToArray();
+        static string NumberText(int n) { return n >= 0 && n < numberTexts.Length ? numberTexts[n] : n.ToString(); }
+        static string CountText(int n) { return n >= 0 && n < countTexts.Length ? countTexts[n] : "x" + n; }
 
         // The tower rule's size: the body size on tall cards, shrunk (not below the small size) to fit a compact card.
         public static int RuleSize(CampaignTheme th, Font font, string rule, BriefingLayout.TowerParts P)

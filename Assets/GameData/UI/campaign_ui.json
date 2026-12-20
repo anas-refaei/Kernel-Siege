@@ -69,6 +69,24 @@
   "starSize": 26,
   "selectedBorder": 3
  },
+ "intel": {
+  "panelWidth": 1220,
+  "mapMinWidth": 470,
+  "labelWidth": 150,
+  "infoWidth": 340,
+  "rowMin": 100,
+  "rowMax": 210,
+  "iconMax": 36,
+  "iconMin": 22,
+  "iconGap": 4,
+  "gemSize": 12,
+  "cardHeight": 128,
+  "cardGap": 10,
+  "buttonHeight": 64,
+  "gateBadgeHeight": 44,
+  "cardColumns": 2,
+  "busyTurns": 3
+ },
  "texts": [
   {
    "key": "mission.title",
@@ -1141,6 +1159,102 @@
   {
    "key": "intro.RoundRobin.wisely",
    "text": "Fair is not fast: it splits its shots, so long jobs leave half-damaged. Pair it with a tower that finishes the job."
+  },
+  {
+   "key": "intel.title",
+   "text": "WAVE INTEL"
+  },
+  {
+   "key": "intel.subtitle",
+   "text": "Facts about the next wave: what comes, on which road, when. Press I to switch to your changes."
+  },
+  {
+   "key": "intel.wave",
+   "text": "NEXT: {0}   {1} ENEMIES"
+  },
+  {
+   "key": "intel.tiles",
+   "text": "{0} tiles"
+  },
+  {
+   "key": "intel.spawns",
+   "text": "turns {0} to {1}"
+  },
+  {
+   "key": "intel.roadRisk",
+   "text": "{0} crystals at risk"
+  },
+  {
+   "key": "intel.arrival",
+   "text": "first at the {1}: turn {0}"
+  },
+  {
+   "key": "intel.noEnemies",
+   "text": "no enemies this wave"
+  },
+  {
+   "key": "intel.totals",
+   "text": "{0} enemies   {1} HP"
+  },
+  {
+   "key": "intel.risk",
+   "text": "{0} crystals at risk, the {2} holds {1} now"
+  },
+  {
+   "key": "intel.busy",
+   "text": "busiest: turns {0} to {1}, {2} spawns"
+  },
+  {
+   "key": "intel.changedLabel",
+   "text": "WHAT CHANGED"
+  },
+  {
+   "key": "intel.changed",
+   "text": "New enemies: {0}.   New towers: {1}."
+  },
+  {
+   "key": "intel.none",
+   "text": "none"
+  },
+  {
+   "key": "intel.nothingNew",
+   "text": "Nothing new: the same enemy types and towers as the last wave."
+  },
+  {
+   "key": "intel.cardLine",
+   "text": "Priority {0}   steals {1} if it gets through"
+  },
+  {
+   "key": "intel.gate",
+   "text": "{0}  X{1}"
+  },
+  {
+   "key": "intel.keys",
+   "text": "I   switch between WAVE INTEL and CHANGES"
+  },
+  {
+   "key": "intel.plan",
+   "text": "PLAN CHANGES  >"
+  },
+  {
+   "key": "intel.open",
+   "text": "WAVE INTEL  (I)"
+  },
+  {
+   "key": "intel.targetTower",
+   "text": "Crystal Tower"
+  },
+  {
+   "key": "intel.targetCore",
+   "text": "Core"
+  },
+  {
+   "key": "analysis.nextWave",
+   "text": "NEXT WAVE: roads {0}   {1} enemies   {2} crystals at risk"
+  },
+  {
+   "key": "analysis.nextWaveOne",
+   "text": "NEXT WAVE: road {0}   {1} enemies   {2} crystals at risk"
   }
  ]
 }

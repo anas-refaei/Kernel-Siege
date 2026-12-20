@@ -114,7 +114,8 @@ public static class KernelSiegeSelfTests
         assertions+=KernelSiegeMenuTests.Run();
         assertions+=KernelSiegeCampaignThemeTests.Run();
         assertions+=KernelSiegeMissionSelectTests.Run();
-        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion Mission 1 (data, simulation, convoy lesson), Missions 2 and 3 (roads, preemption, balance), the main menu (data file, layout, fonts) and the campaign theme (data file, keys, briefing layout, fonts, intro clouds) and mission select (mission list, best results, key-art scene, fly-down, layout and text fit).";
+        assertions+=KernelSiegeWaveIntelTests.Run();
+        return "PASS: "+assertions+" assertions covering four schedulers, metrics, replay, validation, determinism, campaign, trials, vault rule, tower promotion Mission 1 (data, simulation, convoy lesson), Missions 2 and 3 (roads, preemption, balance), the main menu (data file, layout, fonts) and the campaign theme (data file, keys, briefing layout, fonts, intro clouds) and mission select (mission list, best results, key-art scene, fly-down, layout and text fit) and wave intel (facts per road, first arrival, timeline lanes, layout and text fit).";
     }
 
     // Tower promotion is visual only: completed (destroyed) processes per tower are counted from the replay,
