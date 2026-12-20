@@ -23,3 +23,10 @@
 *.opendb
 *.VC.db
 *.log
+
+# Blender auto-backups and Visual Studio upgrade reports
+*.blend1
+UpgradeLog*.htm
+
+# Art version snapshots (local only; Git history + art-* tags keep every version)
+ArtSource/versions/

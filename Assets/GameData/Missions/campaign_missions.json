@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "saveFile": "campaign_progress.json",
+  "missions": [
+    {
+      "id": "mission1_power_on",
+      "number": 1,
+      "name": "Power On",
+      "tagline": "Keep the Crystal Tower safe",
+      "playable": true,
+      "thumbnail": "live",
+      "silhouette": false,
+      "story": "The kernel wakes up. Hold the Crystal Tower while the first processes arrive.",
+      "topic": "CPU scheduling: FCFS and SJF, non-preemptive",
+      "unlockAfter": ""
+    },
+    {
+      "id": "mission2_kernel_core",
+      "number": 2,
+      "name": "Kernel Core",
+      "tagline": "Two roads meet at the core",
+      "playable": true,
+      "thumbnail": "Thumb_Mission2",
+      "silhouette": false,
+      "story": "Two roads meet at the scheduler core.",
+      "topic": "SRTF and Priority (preemption)",
+      "unlockAfter": "mission1_power_on"
+    },
+    {
+      "id": "mission3_overclock",
+      "number": 3,
+      "name": "Overclock",
+      "tagline": "The third gate opens",
+      "playable": true,
+      "thumbnail": "Thumb_Mission3",
+      "silhouette": false,
+      "story": "A third road opens into the core.",
+      "topic": "Warden and Carousel",
+      "unlockAfter": "mission2_kernel_core"
+    }
+  ]
+}

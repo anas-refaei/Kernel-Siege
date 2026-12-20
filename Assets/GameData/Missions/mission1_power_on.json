@@ -1,0 +1,113 @@
+{
+  "format": "kernel-siege-mission/1",
+  "id": "mission1_power_on",
+  "name": "Power On",
+  "campaign": "Defense Campaign",
+  "level": "level1_power_on_v2",
+  "goal": "Keep the Crystal Tower's 10 crystals safe through two stages. Every enemy that reaches it steals 1 crystal (a missed deadline).",
+  "roadLength": 46,
+  "crystals": 10,
+  "crystalsPerMiss": 1,
+  "towerBudget": 4,
+  "promotionThreshold": 10,
+  "towerTypes": [
+    {"name": "Sentinel", "algorithm": "FCFS", "line": "First Come, First Served: shoots the enemy that spawned first and stays on it while it is in range."},
+    {"name": "Sniper", "algorithm": "SJF", "line": "Shortest Job First: shoots the enemy with the least total HP and stays on it while it is in range."}
+  ],
+  "enemyTypes": [
+    {"type": "Scout", "hp": 2, "crystals": 0, "speed": 2, "scale": 1.35},
+    {"type": "Swarm", "hp": 1, "crystals": 0, "speed": 2, "scale": 1.35},
+    {"type": "Carrier", "hp": 4, "crystals": 3, "speed": 1, "scale": 1.35},
+    {"type": "Tank", "hp": 8, "crystals": 1, "speed": 1, "scale": 1.5},
+    {"type": "Boss", "hp": 14, "crystals": 3, "speed": 1, "scale": 1.7}
+  ],
+  "stars": [
+    {"maxStolen": 1, "stars": 3},
+    {"maxStolen": 4, "stars": 2},
+    {"maxStolen": 9, "stars": 1}
+  ],
+  "pads": [
+    {"pad": 1, "rangeTiles": [0, 1, 25, 26]},
+    {"pad": 2, "rangeTiles": [8, 12, 13, 14, 18]},
+    {"pad": 3, "rangeTiles": [4, 5, 21, 22]},
+    {"pad": 4, "rangeTiles": [23, 24, 36, 37]},
+    {"pad": 5, "rangeTiles": [18, 19, 20, 41]},
+    {"pad": 6, "rangeTiles": [33, 34, 35, 36, 37]},
+    {"pad": 7, "rangeTiles": [39, 40, 41, 45]}
+  ],
+  "stages": [
+    {
+      "name": "Stage 1",
+      "workload": "Bursts: four groups arrive close together, so ready queues form; the last group is a Tank leading Scouts",
+      "hint": "",
+      "allowedTowers": ["FCFS"],
+      "enemies": [
+        {"id": 1, "type": "Swarm", "spawn": 0},
+        {"id": 2, "type": "Carrier", "spawn": 0},
+        {"id": 3, "type": "Tank", "spawn": 0},
+        {"id": 4, "type": "Carrier", "spawn": 2},
+        {"id": 5, "type": "Swarm", "spawn": 3},
+        {"id": 6, "type": "Carrier", "spawn": 6},
+        {"id": 7, "type": "Swarm", "spawn": 7},
+        {"id": 8, "type": "Carrier", "spawn": 8},
+        {"id": 9, "type": "Swarm", "spawn": 9},
+        {"id": 10, "type": "Swarm", "spawn": 9},
+        {"id": 11, "type": "Swarm", "spawn": 17},
+        {"id": 12, "type": "Scout", "spawn": 17},
+        {"id": 13, "type": "Scout", "spawn": 17},
+        {"id": 14, "type": "Scout", "spawn": 17},
+        {"id": 15, "type": "Scout", "spawn": 17},
+        {"id": 16, "type": "Scout", "spawn": 17},
+        {"id": 17, "type": "Tank", "spawn": 24},
+        {"id": 18, "type": "Scout", "spawn": 26},
+        {"id": 19, "type": "Scout", "spawn": 27},
+        {"id": 20, "type": "Scout", "spawn": 28}
+      ]
+    },
+    {
+      "name": "Stage 2",
+      "workload": "Convoy: a Tank leads, a pack of Scouts and Swarm units catches up behind it",
+      "hint": "Stage 2: heavy processes incoming",
+      "allowedTowers": ["FCFS", "SJF"],
+      "enemies": [
+        {"id": 21, "type": "Tank", "spawn": 0},
+        {"id": 22, "type": "Scout", "spawn": 5},
+        {"id": 23, "type": "Scout", "spawn": 5},
+        {"id": 24, "type": "Swarm", "spawn": 5},
+        {"id": 25, "type": "Scout", "spawn": 5},
+        {"id": 26, "type": "Scout", "spawn": 5},
+        {"id": 27, "type": "Swarm", "spawn": 5},
+        {"id": 28, "type": "Scout", "spawn": 5},
+        {"id": 29, "type": "Scout", "spawn": 6},
+        {"id": 30, "type": "Swarm", "spawn": 6},
+        {"id": 31, "type": "Tank", "spawn": 4},
+        {"id": 32, "type": "Scout", "spawn": 9},
+        {"id": 33, "type": "Scout", "spawn": 9},
+        {"id": 34, "type": "Swarm", "spawn": 9},
+        {"id": 35, "type": "Scout", "spawn": 9},
+        {"id": 36, "type": "Scout", "spawn": 9},
+        {"id": 37, "type": "Swarm", "spawn": 9},
+        {"id": 38, "type": "Scout", "spawn": 10},
+        {"id": 39, "type": "Scout", "spawn": 10},
+        {"id": 40, "type": "Boss", "spawn": 18}
+      ]
+    }
+  ],
+  "presentation": {
+    "introCloudsOpenSeconds": 3.0,
+    "introCameraSeconds": 3.2,
+    "introStartZoom": 3.0,
+    "introStartYaw": 35,
+    "introCloudCount": 20,
+    "introTowerLightSeconds": 0.9,
+    "introTitleFadeSeconds": 0.8,
+    "introTitleHoldSeconds": 1.6,
+    "deployCameraRotation": [90, 0, 0],
+    "playbackSecondsPerTurn": 0.5,
+    "playbackMinZoom": 0.4,
+    "hintConvoyMinHp": 4,
+    "hintConvoyMinWaiting": 2,
+    "hintStarveTurns": 5,
+    "hintIdleUtilization": 0.3
+  }
+}

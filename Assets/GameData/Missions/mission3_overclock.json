@@ -1,0 +1,564 @@
+{
+  "format": "kernel-siege-mission/2",
+  "id": "mission3_overclock",
+  "name": "Overclock",
+  "campaign": "Boot Sequence",
+  "level": "level3_overclock",
+  "goal": "The third gate opens: hold the Core on three roads.",
+  "roads": [
+    {
+      "id": "A",
+      "length": 24
+    },
+    {
+      "id": "B",
+      "length": 23
+    },
+    {
+      "id": "C",
+      "length": 10
+    }
+  ],
+  "crystals": 22,
+  "crystalsPerMiss": 1,
+  "stealCarried": true,
+  "changesPerStage": 2,
+  "allowMoves": true,
+  "bestStolen": 12,
+  "towerBudget": 4,
+  "promotionThreshold": 10,
+  "towerTypes": [
+    {
+      "name": "Sentinel",
+      "algorithm": "FCFS",
+      "line": "First come, first served: locks on the earliest arrival."
+    },
+    {
+      "name": "Sniper",
+      "algorithm": "SJF",
+      "line": "Shortest job first: locks on the smallest total HP."
+    },
+    {
+      "name": "Finisher",
+      "algorithm": "SRTF",
+      "line": "Preemptive: every turn it switches to the enemy with the least HP left."
+    },
+    {
+      "name": "Guardian",
+      "algorithm": "Priority",
+      "line": "Priority: locks on the enemy carrying the most crystals."
+    },
+    {
+      "name": "Warden",
+      "algorithm": "PriorityPreemptive",
+      "line": "Preemptive priority: drops its target at once for a more urgent one."
+    },
+    {
+      "name": "Carousel",
+      "algorithm": "RoundRobin",
+      "line": "Round Robin: 2 shots each, then the next in line."
+    }
+  ],
+  "enemyTypes": [
+    {
+      "type": "Scout",
+      "hp": 2,
+      "crystals": 2,
+      "speed": 2,
+      "scale": 1.35
+    },
+    {
+      "type": "Swarm",
+      "hp": 1,
+      "crystals": 0,
+      "speed": 2,
+      "scale": 1.35
+    },
+    {
+      "type": "Carrier",
+      "hp": 4,
+      "crystals": 3,
+      "speed": 1,
+      "scale": 1.35
+    },
+    {
+      "type": "Tank",
+      "hp": 8,
+      "crystals": 1,
+      "speed": 1,
+      "scale": 1.5
+    },
+    {
+      "type": "Boss",
+      "hp": 14,
+      "crystals": 3,
+      "speed": 1,
+      "scale": 1.7
+    }
+  ],
+  "stars": [
+    {
+      "maxStolen": 15,
+      "stars": 3
+    },
+    {
+      "maxStolen": 18,
+      "stars": 2
+    },
+    {
+      "maxStolen": 21,
+      "stars": 1
+    }
+  ],
+  "pads": [
+    {
+      "pad": 1,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "road": "C",
+          "tiles": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 2,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            8,
+            9,
+            18,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 3,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 4,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            7,
+            8,
+            19,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 5,
+      "ranges": [
+        {
+          "road": "C",
+          "tiles": [
+            1,
+            6,
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 6,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            1
+          ]
+        },
+        {
+          "road": "C",
+          "tiles": [
+            0,
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 7,
+      "ranges": [
+        {
+          "road": "A",
+          "tiles": [
+            16,
+            17,
+            18,
+            19
+          ]
+        }
+      ]
+    },
+    {
+      "pad": 8,
+      "ranges": [
+        {
+          "road": "B",
+          "tiles": [
+            19,
+            20,
+            21,
+            22
+          ]
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "name": "Wave 1 - Three Gates",
+      "workload": "Three gates: a Tank convoy on road A, Carriers on road B, data couriers racing down the short road C",
+      "hint": "Road C is short: enemies there reach the Core fast. The Finisher is offline until wave 3",
+      "allowedTowers": [
+        "FCFS",
+        "SJF",
+        "Priority"
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "Tank",
+          "spawn": 0,
+          "road": "A"
+        },
+        {
+          "id": 2,
+          "type": "Carrier",
+          "spawn": 1,
+          "road": "B"
+        },
+        {
+          "id": 3,
+          "type": "Swarm",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 4,
+          "type": "Tank",
+          "spawn": 3,
+          "road": "A"
+        },
+        {
+          "id": 5,
+          "type": "Swarm",
+          "spawn": 3,
+          "road": "B"
+        },
+        {
+          "id": 6,
+          "type": "Swarm",
+          "spawn": 3,
+          "road": "C"
+        },
+        {
+          "id": 7,
+          "type": "Swarm",
+          "spawn": 4,
+          "road": "A"
+        },
+        {
+          "id": 8,
+          "type": "Carrier",
+          "spawn": 4,
+          "road": "B"
+        },
+        {
+          "id": 9,
+          "type": "Swarm",
+          "spawn": 4,
+          "road": "B"
+        },
+        {
+          "id": 10,
+          "type": "Swarm",
+          "spawn": 4,
+          "road": "C"
+        },
+        {
+          "id": 11,
+          "type": "Swarm",
+          "spawn": 5,
+          "road": "A"
+        },
+        {
+          "id": 12,
+          "type": "Swarm",
+          "spawn": 5,
+          "road": "C"
+        },
+        {
+          "id": 13,
+          "type": "Swarm",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 14,
+          "type": "Scout",
+          "spawn": 6,
+          "road": "C"
+        },
+        {
+          "id": 15,
+          "type": "Tank",
+          "spawn": 8,
+          "road": "B"
+        },
+        {
+          "id": 16,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "C"
+        }
+      ]
+    },
+    {
+      "name": "Wave 2 - Priority Inversion",
+      "workload": "Priority inversion: each Tank grabs a tower, then a richer Carrier walks past behind it",
+      "hint": "Warden unlocked: preemptive priority drops the Tank the moment a Carrier arrives",
+      "allowedTowers": [
+        "FCFS",
+        "SJF",
+        "Priority",
+        "PriorityPreemptive"
+      ],
+      "enemies": [
+        {
+          "id": 17,
+          "type": "Tank",
+          "spawn": 0,
+          "road": "A"
+        },
+        {
+          "id": 18,
+          "type": "Carrier",
+          "spawn": 1,
+          "road": "A"
+        },
+        {
+          "id": 19,
+          "type": "Tank",
+          "spawn": 1,
+          "road": "B"
+        },
+        {
+          "id": 20,
+          "type": "Swarm",
+          "spawn": 2,
+          "road": "A"
+        },
+        {
+          "id": 21,
+          "type": "Carrier",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 22,
+          "type": "Swarm",
+          "spawn": 3,
+          "road": "B"
+        },
+        {
+          "id": 23,
+          "type": "Tank",
+          "spawn": 4,
+          "road": "A"
+        },
+        {
+          "id": 24,
+          "type": "Scout",
+          "spawn": 4,
+          "road": "C"
+        },
+        {
+          "id": 25,
+          "type": "Carrier",
+          "spawn": 5,
+          "road": "A"
+        },
+        {
+          "id": 26,
+          "type": "Tank",
+          "spawn": 5,
+          "road": "B"
+        },
+        {
+          "id": 27,
+          "type": "Swarm",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 28,
+          "type": "Carrier",
+          "spawn": 6,
+          "road": "B"
+        },
+        {
+          "id": 29,
+          "type": "Swarm",
+          "spawn": 7,
+          "road": "B"
+        },
+        {
+          "id": 30,
+          "type": "Scout",
+          "spawn": 7,
+          "road": "C"
+        }
+      ]
+    },
+    {
+      "name": "Wave 3 - Overclock",
+      "workload": "Overclock: Tanks hog the CPUs while decoys and couriers starve behind them",
+      "hint": "Finisher back online, Carousel unlocked: Round Robin gives everyone a turn, so nobody starves",
+      "allowedTowers": [
+        "FCFS",
+        "SJF",
+        "SRTF",
+        "Priority",
+        "PriorityPreemptive",
+        "RoundRobin"
+      ],
+      "enemies": [
+        {
+          "id": 31,
+          "type": "Scout",
+          "spawn": 0,
+          "road": "B"
+        },
+        {
+          "id": 32,
+          "type": "Carrier",
+          "spawn": 0,
+          "road": "C"
+        },
+        {
+          "id": 33,
+          "type": "Scout",
+          "spawn": 1,
+          "road": "B"
+        },
+        {
+          "id": 34,
+          "type": "Carrier",
+          "spawn": 1,
+          "road": "C"
+        },
+        {
+          "id": 35,
+          "type": "Scout",
+          "spawn": 2,
+          "road": "B"
+        },
+        {
+          "id": 36,
+          "type": "Scout",
+          "spawn": 6,
+          "road": "A"
+        },
+        {
+          "id": 37,
+          "type": "Tank",
+          "spawn": 6,
+          "road": "C"
+        },
+        {
+          "id": 38,
+          "type": "Swarm",
+          "spawn": 6,
+          "road": "C"
+        },
+        {
+          "id": 39,
+          "type": "Swarm",
+          "spawn": 7,
+          "road": "C"
+        },
+        {
+          "id": 40,
+          "type": "Scout",
+          "spawn": 8,
+          "road": "A"
+        },
+        {
+          "id": 41,
+          "type": "Swarm",
+          "spawn": 8,
+          "road": "C"
+        },
+        {
+          "id": 42,
+          "type": "Scout",
+          "spawn": 10,
+          "road": "A"
+        },
+        {
+          "id": 43,
+          "type": "Tank",
+          "spawn": 10,
+          "road": "B"
+        },
+        {
+          "id": 44,
+          "type": "Scout",
+          "spawn": 12,
+          "road": "A"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "introCloudsOpenSeconds": 2.2,
+    "introCameraSeconds": 2.6,
+    "introStartZoom": 2.2,
+    "introStartYaw": 25,
+    "introCloudCount": 26,
+    "introTowerLightSeconds": 0.9,
+    "introTitleFadeSeconds": 0.6,
+    "introTitleHoldSeconds": 1.4,
+    "deployCameraRotation": [
+      90,
+      0,
+      0
+    ],
+    "playbackSecondsPerTurn": 0.5,
+    "playbackMinZoom": 0.35,
+    "hintConvoyMinHp": 4,
+    "hintConvoyMinWaiting": 2,
+    "hintStarveTurns": 5,
+    "hintIdleUtilization": 0.3
+  }
+}
