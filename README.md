@@ -6,7 +6,7 @@ A 3D turn-based tower defense game that teaches **CPU scheduling**. Every tower 
 algorithm, every enemy is a process, and the Core is the deadline. You win by choosing the right algorithm in the
 right place, then changing your plan as the workload changes.
 
-Operating Systems course project, Zewail City. Team: [m7mdlgd](https://github.com/m7mdlgd) and [anas-refaei](https://github.com/anas-refaei).
+Operating Systems course project, Zewail City. Team: Mohamed Ali, Mohammed Soliman, Anas Refai, Mohamed Salah and Sayed Numan.
 
 ## How the game maps to the OS
 
