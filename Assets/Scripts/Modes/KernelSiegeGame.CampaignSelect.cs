@@ -102,6 +102,11 @@ namespace KernelSiege
             if (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) selectIndex = (selectIndex + n - 1) % n;
             if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) selectIndex = (selectIndex + 1) % n;
             if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) PlaySelectedMission();
+            if (k.uKey.wasPressedThisFrame && k.ctrlKey.isPressed)
+            {
+                CampaignCatalog.DemoUnlockAll = !CampaignCatalog.DemoUnlockAll;   // demo mode: all missions open (this session)
+                KsAudio.Sfx(CampaignCatalog.DemoUnlockAll ? "unlock" : "ui.back");
+            }
             return true;
         }
 
@@ -250,6 +255,15 @@ namespace KernelSiege
             var strip = new Rect(lay.HintArea.center.x - kw / 2, lay.HintArea.y, kw, lay.HintArea.height);
             if (Event.current.type == EventType.Repaint) KsGui.Fill(strip, th.HintGlass);
             KsTheme.Text(strip, keys, S.small, th.Muted, false, TextAnchor.MiddleCenter);
+            if (CampaignCatalog.DemoUnlockAll)
+            {
+                // demo mode badge, top right
+                string demo = T("select.demo");
+                float dw = KsMenuGfx.TextWidth(th.BoldFont, demo, S.label) + 2 * 22;
+                var badge = new Rect(W - 30 - dw, 26, dw, 40);
+                if (Event.current.type == EventType.Repaint) KsGui.Fill(badge, th.HintGlass);
+                KsTheme.Text(badge, demo, S.label, th.Warning, true, TextAnchor.MiddleCenter);
+            }
         }
 
         static Rect Shift(Rect r, float dx) { return new Rect(r.x + dx, r.y, r.width, r.height); }

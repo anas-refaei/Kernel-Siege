@@ -76,10 +76,14 @@ namespace KernelSiege
 
         public CampaignMissionEntry Get(string id) { return Missions.FirstOrDefault(m => m.id == id); }
 
-        // Open = its unlockAfter mission was won (or it has none). Open is not playable: a display-only mission stays "coming soon".
+        // Demo mode (Ctrl+U on the mission select screen, this session only): every mission is open, so a presentation
+        // can jump straight to Mission 2 or 3. Saved progress is not changed.
+        public static bool DemoUnlockAll;
+
+        // Open = its unlockAfter mission was won (or it has none), or demo mode. Open is not playable: a display-only mission stays "coming soon".
         public bool IsOpen(CampaignMissionEntry m, CampaignProgress progress)
         {
-            return string.IsNullOrEmpty(m.unlockAfter) || (progress != null && progress.Won(m.unlockAfter));
+            return DemoUnlockAll || string.IsNullOrEmpty(m.unlockAfter) || (progress != null && progress.Won(m.unlockAfter));
         }
 
         public bool CanPlay(CampaignMissionEntry m, CampaignProgress progress) { return m.playable && IsOpen(m, progress); }

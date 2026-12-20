@@ -949,6 +949,10 @@
    "text": "Arrows  select     Enter  play     Esc  back"
   },
   {
+   "key": "select.demo",
+   "text": "DEMO MODE: all missions open (Ctrl+U)"
+  },
+  {
    "key": "select.notPlayable",
    "text": "This mission is not playable yet"
   },

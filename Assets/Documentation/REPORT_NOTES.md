@@ -1,6 +1,6 @@
 # Kernel Siege – notes for the report and the discussion
 
-Operating Systems course project (Zewail City). Unity 6 (works in 6000.5 and 6000.6), branch `Hashad`.
+Operating Systems course project (Zewail City). Unity 6.6 (6000.6.11f1), branch `Hossam`.
 Every number below is produced by the game's own pure C# simulation and is checked by the self tests
 (**Kernel Siege → Run Logic Self Tests**).
 
@@ -21,7 +21,7 @@ Every number below is produced by the game's own pure C# simulation and is check
 Metrics: CT, TAT = CT − arrival, WT = TAT − burst, RT = first service − arrival; per CPU utilization, throughput,
 average / maximum queue length, target switches. Ties: earlier arrival, then lower ID.
 
-## 2. The five algorithms
+## 2. The six algorithms
 
 | Tower | Algorithm | Kind |
 |---|---|---|
@@ -29,7 +29,8 @@ average / maximum queue length, target switches. Ties: earlier arrival, then low
 | Sniper | SJF (smallest total HP) | non-preemptive |
 | Finisher | SRTF (least HP left) | preemptive |
 | Guardian | Priority (most crystals) | non-preemptive |
-| Carousel | **Round Robin, quantum 2** (bonus, `Scheduling/RoundRobin.cs`) | preemptive |
+| Carousel | **Round Robin, quantum 2** (bonus, `Scheduling/RoundRobin.cs`) | preemptive (time slice) |
+| Warden | **Preemptive Priority** (most crystals, drops its target for a richer one; Mission 3 only) | preemptive |
 
 **Round Robin rules** (stated in the code and tested): FIFO ready queue; the front process runs for
 min(quantum, remaining) turns; when its quantum ends, every process that arrived **up to and including that moment
@@ -54,7 +55,9 @@ within (n−1)·q turns) but worse waiting time than SJF/SRTF – the classic fa
 1. **Scheduler Trials** – one tower, a fixed wave, choose the algorithm (now 5 towers). Winners (self-tested):
    Convoy = SJF, SRTF, Round Robin · The Carrier = Priority · Ambush = SRTF, Round Robin · Mixed Wave = SRTF lowest WT.
 2. **Custom Wave Lab** – your own processes, all five algorithms side by side (Gantt, metrics, comparison, CSV).
-3. **Defense Campaign** – several CPUs on a map, limited range, deadlines.
+3. **Defense Campaign** – several CPUs on a map, limited range, deadlines. Three missions.
+   For a presentation: **Ctrl+U** on the mission select screen opens every mission (demo mode, this session only,
+   saved progress unchanged).
 
 ## 4. Mission 1 "Power On" (FCFS vs SJF, the convoy effect)
 
@@ -96,16 +99,51 @@ game's own simulator; the claims below are self tests in `KernelSiegeMission2Tes
   (the Finisher keeps switching to small enemies while the Boss walks through – preemption has a cost too).
 - The best wave-4 deployment needs a **move** (two towers change pads): the roads demand different splits each wave.
 
-## 6. Engineering
+## 6. Mission 3 "Overclock" (preemptive priority and Round Robin, three waves)
+
+**Map:** a third, short road C (10 tiles) opens next to A (24) and B (23); 8 pads, **4 towers**, 22 crystals.
+Scouts are data couriers here (2 crystals, so a missed Scout steals 3). Up to 2 changes or moves between waves.
+
+| Wave | New tower | Workload | Lesson |
+|---|---|---|---|
+| 1 Three Gates | Sentinel, Sniper, Guardian | a Tank convoy on A, Carriers on B, couriers racing down C | three roads, four CPUs |
+| 2 Priority Inversion | **Warden** (Preemptive Priority) | each Tank grabs a tower, a richer Carrier walks past behind it | priority inversion |
+| 3 Overclock | Finisher back + **Carousel** (Round Robin) | a Tank hogs pad 5 while decoys queue behind it | starvation |
+
+New towers are introduced by a "NEW WEAPON UNLOCKED" card (what it does / when to use it / its catch).
+
+**Round Robin in the campaign** (`MissionSimulator`): each Carousel keeps its own FIFO queue; it serves the head
+for at most 2 turns, then puts it at the back, behind the arrivals of that quantum; enemies another tower took
+this turn are skipped, not moved. Hand test: one Carousel, E1 (HP 3) at t0, E2 (HP 2) at t1 → shots 1,1,2,2,1,
+CT E2 4, E1 5 (FCFS: 1,1,1,2,2, CT 3 and 5) - E2 is answered one turn sooner (RT 1 vs 2).
+
+**Balance** (self tests in `KernelSiegeMission3Tests`):
+- Best run: **12 stolen** (4, 6, 2) → 3 stars (stars 0–15 / 16–18 / 19–21). Waves 1 and 2 cannot do better than
+  4 and 6 (exhaustive), so 12 is the best possible.
+- **Never adapting always loses**: all 5670 first deployments kept for the whole mission end in defeat.
+- Wave 2 (priority inversion): the **Warden on pad 4 loses 6**; a Guardian, Sentinel or Sniper there loses 14
+  (it stays locked on the Tank); no wave-2 placement without a Warden does better than 10.
+- Wave 3 (starvation): the **Carousel on pad 5 loses 2**; Warden / Guardian / Sentinel there lose 3 (the last decoy
+  starves), Finisher / Sniper lose 6 (they chase decoys and a Carrier gets through); no wave-3 placement without
+  a Carousel does better than 3. Honest note: Round Robin's gain here is one crystal - in this model a shot is
+  always 1 damage, so sharing the CPU rarely kills more than focusing it; its real strength is response time.
+
+**WAVE INTEL** (all missions): after every wave a panel shows the next wave per road - spawn timeline, HP, speed,
+crystals (priority), what each enemy steals, crystals at risk vs. what the Core holds now, and the first turn an
+enemy can reach the Core. Facts only, no suggested placement. The map lights the gates in use.
+On defeat the Core (Missions 2–3) cracks and shatters like the Crystal Tower of Mission 1.
+
+## 7. Engineering
 
 - Pure, deterministic C# simulation (no Unity) – the 3D only plays the records back.
 - All tunable numbers in data files: `Assets/GameData/Missions/*.json`, `Levels/*.json`, `UI/campaign_ui.json`,
   `Animation/campaign_animation.json`, `Menu/menu.json`.
-- Self tests: schedulers vs. the proposal tables, Round Robin (hand example + 400 random waves with invariants),
-  Mission 1 and Mission 2 rules and balance, replay, validation, menus and layouts, synthesised audio.
+- Self tests (**292,412 assertions**): schedulers vs. the proposal tables, Round Robin (hand example + 400 random
+  waves with invariants), Missions 1–3 rules and balance, Preemptive Priority and campaign Round Robin hand tests,
+  wave intel, replay, validation, menus and layouts with the real fonts, synthesised audio.
 - Sound: the four recorded effects (laser, bomb, crystal, minigun) plus synthesised UI sounds, shots per tower type,
   destroy / steal / promotion / victory / defeat, and two synthesised music loops (menu, battle); volumes in Settings.
 
-## 7. Screenshots for the report
+## 8. Screenshots for the report
 
-Run a Windows build with `-ksTour <folder>` (Trials and Lab), `-ksMenuShots <folder>` and `-ksCampaignShots <folder>`.
+Run a Windows build with `-ksTour <folder>` (Trials and Lab), `-ksMenuShots <folder>`, `-ksCampaignShots <folder>` and `-ksIntelShots <folder>` (wave intel + defeat per mission).
