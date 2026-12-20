@@ -35,7 +35,7 @@
       "thumbnail": "Thumb_Mission3",
       "silhouette": false,
       "story": "A third road opens into the core.",
-      "topic": "Warden (P-Prio), Carousel (RR)",
+      "topic": "Warden and Carousel",
       "unlockAfter": "mission2_kernel_core"
     }
   ]

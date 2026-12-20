@@ -178,7 +178,7 @@ namespace KernelSiege
                         th.T("select.stagesLine", s.Name, s.Workload.Contains(":") ? s.Workload.Substring(0, s.Workload.IndexOf(':')).Trim() : s.Workload))));
                 add(th.T("select.enemies"), string.Join(", ", ((EnemyPreset[])Enum.GetValues(typeof(EnemyPreset)))
                     .Where(e => def.EnemyTypes.ContainsKey(e)).Select(e => th.T("enemy." + e + ".name"))));
-                add(th.T("select.towers"), string.Join(", ", def.TowerTypes.Select(t => th.T("select.towerItem", t.Name, t.Algorithm))));
+                add(th.T("select.towers"), string.Join(", ", def.TowerTypes.Select(t => th.T("select.towerItem", t.Name, TowerInfo.Tag(t.Algorithm)))));
                 add(th.T("select.bestTitle"), BestLine(th, prog, m));
             }
             else
